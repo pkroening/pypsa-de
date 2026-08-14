@@ -363,6 +363,12 @@ def set_mga_constraint(
     """
     Constrain the system costs to stay within the slack around the cost optimum.
 
+    The rows are scaled by `cost_constraint_factor` to keep their right hand side and
+    coefficients out of the range where gurobi warns about numerics, see
+    <https://support.gurobi.com/hc/en-us/articles/41980341859473-What-does-Model-contains-large-matrix-coefficient-range-objective-coefficients-rhs-bounds-mean>.
+    The bound recorded on the GlobalConstraint stays unscaled, its dual does not: `mu` is
+    off by 1/`cost_constraint_factor`.
+
     Parameters
     ----------
     n : pypsa.Network
@@ -371,6 +377,7 @@ def set_mga_constraint(
     """
     m = n.model
 
+    factor = snakemake.params.mga.get("cost_constraint_factor", 1e-3)
     slack = float(snakemake.wildcards.slack)
     if snakemake.params.foresight == "myopic":
         slack = calculate_slack_myopic(
@@ -440,7 +447,9 @@ def set_mga_constraint(
                 sense="<=",
                 constant=obj_bound,
             )
-        m.add_constraints(expr <= obj_bound, name=f"GlobalConstraint-{c_name}")
+        m.add_constraints(
+            factor * expr <= factor * obj_bound, name=f"GlobalConstraint-{c_name}"
+        )
 
 
 def prepare_mga(
