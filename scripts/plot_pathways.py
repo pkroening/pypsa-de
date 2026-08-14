@@ -189,7 +189,9 @@ def _plot_technology(
     )
 
 
-def _plot_stacked(figure, x, frame, labels, colors, title, ylabel, save_dir, filename):
+def _plot_stacked(
+    figure, x, frame, labels, colors, title, ylabel, save_dir: Path, filename
+):
     """Stacked breakdown over all technologies of a single scenario."""
     fig, axes = _reset(figure)
     values = frame.to_numpy()
@@ -283,7 +285,7 @@ def _plot_pathways(
                     stack_colors,
                     f"{region_str} - {scenario} {slack_label}",
                     ylabel,
-                    f"{save_dir}/stacked",
+                    save_dir / "stacked",
                     f"{run_str}-{scenario}_{slack_label}_{region_str}.png",
                 )
 
