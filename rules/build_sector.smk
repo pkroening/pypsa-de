@@ -1774,3 +1774,31 @@ rule prepare_sector_network:
         "Preparing integrated sector-coupled energy network for {wildcards.clusters} clusters, {wildcards.planning_horizons} planning horizon, {wildcards.opts} electric options and {wildcards.sector_opts} sector options"
     script:
         scripts("prepare_sector_network.py")
+
+
+rule prepare_sector_network_regional:
+    input:
+        network=resources(
+            "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.nc"
+        ),
+    output:
+        network=resources(
+            "networks/regional/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.nc"
+        ),
+    log:
+        logs(
+            "prepare_sector_network_regional_base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.log"
+        ),
+    benchmark:
+        benchmarks(
+            "prepare_sector_network_regional/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}"
+        )
+    threads: 1
+    resources:
+        mem_mb=10000,
+    params:
+        carriers=config_provider("sector", "regionalise_eu_buses", default=[]),
+    message:
+        "Nationalising the EU-wide commodity pools for {wildcards.clusters} clusters, {wildcards.planning_horizons} planning horizons, {wildcards.opts} electric options and {wildcards.sector_opts} sector options"
+    script:
+        scripts("prepare_sector_network_regional.py")

@@ -262,7 +262,7 @@ if __name__ == "__main__":
         from scripts._helpers import mock_snakemake
 
         snakemake = mock_snakemake(
-            "regionalise_network",
+            "prepare_sector_network_regional",
             clusters="5",
             opts="",
             sector_opts="",
