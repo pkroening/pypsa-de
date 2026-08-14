@@ -415,6 +415,29 @@ def set_mga_constraint(
         )
 
 
+def unscale_cost_constraint_duals(n: pypsa.Network, mga_config: dict) -> None:
+    """
+    Undo the scaling of `set_mga_constraint` on the shadow prices.
+
+    `mu` is a price per unit of the right hand side, so scaling the rows by
+    `cost_constraint_factor` inflates it by the inverse. No-op on networks without a
+    cost constraint.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Solved network
+    mga_config : dict
+        Configuration for mga study
+    """
+    gcs = n.global_constraints
+    if gcs.empty:
+        return
+
+    scaled = gcs.index.str.startswith("near_cost_optimality")
+    gcs.loc[scaled, "mu"] *= mga_config.get("cost_constraint_factor", 1e-3)
+
+
 def prepare_mga(
     n: pypsa.Network,
     snapshots: pd.DatetimeIndex,

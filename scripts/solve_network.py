@@ -50,6 +50,7 @@ from scripts._helpers import (
     set_scenario_config,
     update_config_from_wildcards,
 )
+from scripts.prepare_mga import unscale_cost_constraint_duals
 from scripts.prepare_mga_regional import prepare_mga_regional, regionalise_eu_buses
 
 logger = logging.getLogger(__name__)
@@ -1622,6 +1623,10 @@ if __name__ == "__main__":
 
     if status == SolverStatus.warning:
         raise RuntimeError("Solving status 'warning'. Discarding solution.")
+
+    mga = snakemake.params.get("mga", {})
+    if mga:
+        unscale_cost_constraint_duals(n, mga)
 
     n.meta = dict(snakemake.config, **dict(wildcards=dict(snakemake.wildcards)))
     n.export_to_netcdf(snakemake.output.network)
