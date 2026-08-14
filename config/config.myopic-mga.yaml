@@ -17,7 +17,6 @@ solving:
 
 sector:
   regional_coal_demand: true
-  co2_network: false
   methanol:
     regional_methanol_demand: true
   # Reroute EU-wide commodity pools over one bus per country
