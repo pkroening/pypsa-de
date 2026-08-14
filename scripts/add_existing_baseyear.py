@@ -24,6 +24,7 @@ from scripts._helpers import (
     set_scenario_config,
     update_config_from_wildcards,
 )
+from scripts._regional import national_buses
 from scripts.add_electricity import sanitize_carriers
 from scripts.build_energy_totals import cartesian
 from scripts.definitions.heat_system import HeatSystem
@@ -376,6 +377,8 @@ def add_power_capacities_installed_before_baseyear(
             bus0 = vars(spatial)[carrier[generator]].nodes
             if "EU" not in vars(spatial)[carrier[generator]].locations:
                 bus0 = bus0.intersection(capacity.index + " " + carrier[generator])
+            else:
+                bus0 = national_buses(n, bus0[0], capacity.index)
 
             # check for missing bus
             missing_bus = pd.Index(bus0).difference(n.buses.index)
@@ -716,7 +719,7 @@ def add_heating_capacities_installed_before_baseyear(
                 "Link",
                 nodes,
                 suffix=f" {heat_system} oil boiler-{grouping_year}",
-                bus0=spatial.oil.nodes,
+                bus0=national_buses(n, spatial.oil.nodes[0], nodes),
                 bus1=nodes + " " + heat_system.value + " heat",
                 bus2="co2 atmosphere",
                 carrier=heat_system.value + " oil boiler",

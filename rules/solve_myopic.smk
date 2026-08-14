@@ -3,10 +3,38 @@
 # SPDX-License-Identifier: MIT
 
 
-rule add_existing_baseyear:
+rule regionalise_network:
     input:
         network=resources(
             "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.nc"
+        ),
+    output:
+        network=resources(
+            "networks/regional/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.nc"
+        ),
+    log:
+        logs(
+            "regionalise_network_base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.log"
+        ),
+    benchmark:
+        benchmarks(
+            "regionalise_network/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}"
+        )
+    threads: 1
+    resources:
+        mem_mb=10000,
+    params:
+        carriers=config_provider("sector", "regionalise_eu_buses", default=[]),
+    message:
+        "Nationalising the EU-wide commodity pools for {wildcards.clusters} clusters, {wildcards.planning_horizons} planning horizons, {wildcards.opts} electric options and {wildcards.sector_opts} sector options"
+    script:
+        scripts("regionalise_network.py")
+
+
+rule add_existing_baseyear:
+    input:
+        network=resources(
+            "networks/regional/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.nc"
         ),
         powerplants=resources("powerplants_s_{clusters}.csv"),
         costs=lambda w: resources(
@@ -63,7 +91,7 @@ rule add_brownfield:
     input:
         unpack(input_profile_tech_brownfield),
         network=resources(
-            "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.nc"
+            "networks/regional/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.nc"
         ),
         network_p=solved_previous_horizon,  #solved network at previous time step
     output:
@@ -145,9 +173,6 @@ rule solve_sector_network_myopic:
         co2_sequestration_potential=config_provider(
             "sector", "co2_sequestration_potential", default=200
         ),
-        regionalise_eu_buses=config_provider(
-            "sector", "regionalise_eu_buses", default=[]
-        ),
         custom_extra_functionality=input_custom_extra_functionality,
     message:
         "Solving sector-coupled network with myopic foresight for {wildcards.clusters} clusters, {wildcards.planning_horizons} planning horizons, {wildcards.opts} electric options and {wildcards.sector_opts} sector options"
@@ -199,9 +224,6 @@ rule solve_sector_network_myopic_mga:
         planning_horizons=config_provider("scenario", "planning_horizons"),
         co2_sequestration_potential=config_provider(
             "sector", "co2_sequestration_potential", default=200
-        ),
-        regionalise_eu_buses=config_provider(
-            "sector", "regionalise_eu_buses", default=[]
         ),
         custom_extra_functionality=scripts("prepare_mga.py"),
     message:

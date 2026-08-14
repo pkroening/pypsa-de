@@ -164,6 +164,45 @@ def national_name(name: str, country: str) -> str:
     return f"{country} {name.removeprefix('EU ')}"
 
 
+def national_buses(n: pypsa.Network, bus: str, nodes: pd.Index) -> pd.Series:
+    """
+    Resolve an EU-wide commodity bus to the national copy each node draws from.
+
+    Nodes keep the EU-wide bus where its carrier was not nationalised at all. Once
+    it was, every node has to resolve: a node falling back would draw on a pool that
+    is either gone or belongs to no country, and pypsa-eur silently recreates a bare
+    bus for the first case.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Network the buses belong to
+    bus : str
+        Name of the EU-wide commodity bus, e.g. "EU coal"
+    nodes : pd.Index
+        Nodes of the assets drawing from the bus
+
+    Returns
+    -------
+    pd.Series
+        Bus to draw from, per node
+    """
+    national = (
+        nodes.to_series()
+        .map(n.buses["country"])
+        .map(lambda country: national_name(bus, country))
+    )
+    resolved = national.isin(n.buses.index)
+
+    if resolved.any() and not resolved.all():
+        raise ValueError(
+            f"{bus} is nationalised, but there is no copy of it for "
+            f"{sorted(national[~resolved].unique())}"
+        )
+
+    return national.where(resolved, bus)
+
+
 def bus_attrs(n: pypsa.Network, bus: str) -> dict:
     """
     Read the attributes a national copy of a bus inherits.
@@ -191,19 +230,15 @@ def copy_to_country(
     names: pd.Index,
     country: str,
     bus_map: dict[str, str],
-    share: float = 1.0,
     overrides: dict | None = None,
 ) -> None:
     """
     Copy EU-wide components to a country, pointing them at its own buses.
 
-    Components that already exist, because a previous planning horizon carried them
-    over, are left untouched.
-
     Parameters
     ----------
     n : pypsa.Network
-        Network to be optimized, modified in place
+        Network to be regionalised, modified in place
     component : str
         Name of the component class
     names : pd.Index
@@ -212,9 +247,6 @@ def copy_to_country(
         Country to copy them to
     bus_map : dict[str, str]
         Where each EU-wide bus of the chain sits in that country
-    share : float
-        Fraction of already built capacity the country gets, so that capacity is
-        split rather than duplicated
     overrides : dict | None
         Attributes to set on the copies
     """
@@ -228,16 +260,9 @@ def copy_to_country(
     for col, value in (overrides or {}).items():
         copies[col] = value
 
-    # Capacity already built for the whole pool is split, not handed to everyone
-    for attr in ("p_nom", "e_nom"):
-        if f"{attr}_extendable" in copies.columns:
-            copies.loc[~copies[f"{attr}_extendable"], attr] *= share
-
     copies.index = pd.Index([national_name(name, country) for name in copies.index])
 
-    copies = copies[~copies.index.isin(n.components[component].static.index)]
-    if not copies.empty:
-        n.add(component, copies.index, **copies)
+    n.add(component, copies.index, **copies)
 
 
 def regionalise_eu_buses(
@@ -264,13 +289,14 @@ def regionalise_eu_buses(
     rest, coal, lignite and uranium, the only source is the supply every country now
     has, so the pool is dropped rather than left as a way to obscure an import.
 
-    Idempotent, so it can run again on a network that carries the national buses
-    over from a previous planning horizon.
+    Runs on the network as prepared, before existing capacities are added. Every
+    country therefore gets a chain, whether or not it consumes the commodity yet:
+    the plants that draw on lignite or uranium only arrive with those capacities.
 
     Parameters
     ----------
     n : pypsa.Network
-        Network to be optimized, modified in place
+        Network to be regionalised, modified in place
     carriers : list[str]
         Carriers of the EU-wide commodity buses to nationalise
     """
@@ -286,13 +312,13 @@ def regionalise_eu_buses(
         (n.buses["location"] == "EU") & ~n.buses.index.str.contains("co2|atmosphere")
     ]
     bus_cols = [col for col in n.links.columns if col.startswith("bus")]
-    countries = [c for c in n.buses["country"].unique() if c]
+    countries = sorted(c for c in n.buses["country"].unique() if c)
+
+    # Headroom of the interface links, far above any national commodity flow but
+    # small enough to keep the constraint matrix well scaled
+    INTERFACE_P_NOM = 1e7
 
     for eu_bus, bus in commodity_buses.iterrows():
-        interface = f"{bus.carrier} interface"
-        if interface not in n.carriers.index:
-            n.add("Carrier", interface, nice_name=interface)
-
         # Get pool buses
         max_depth = 3
         pool_buses = [eu_bus]
@@ -311,30 +337,9 @@ def regionalise_eu_buses(
             n.links["bus0"].isin(pool_buses) & n.links["bus1"].isin(pool_buses)
         ]
 
-        # A previous horizon carries its assets over already nationalised, but not the
-        # buses they point at. Create those first so the references resolve again.
-        national = {national_name(b, c): (b, c) for b in pool_buses for c in countries}
-
-        referenced = set()
-        for c in ("Link", "Generator", "Store", "StorageUnit"):
-            static = n.components[c].static
-            cols = [col for col in static.columns if col.startswith("bus")]
-            if static.empty or not cols:
-                continue
-            referenced |= set(pd.unique(static[cols].to_numpy().ravel()))
-
-        dangling_buses = sorted(referenced & set(national) - set(n.buses.index))
-        for missing_bus in dangling_buses:
-            source, name = national[missing_bus]
-            n.add(
-                "Bus", missing_bus, country=name, location=name, **bus_attrs(n, source)
-            )
-
-        # Links on the pool, excluding its own supply chain and the interfaces of an
-        # earlier call
+        # Links on the pool, excluding its own supply chain
         on_pool = n.links[bus_cols].isin([eu_bus]).any(axis="columns")
-        connected = n.links.index[on_pool & (n.links["carrier"] != interface)]
-        connected = connected.difference(pool_links)
+        connected = n.links.index[on_pool].difference(pool_links)
         country = country_grouper(n, "Link")[connected]
 
         # Keep the pool as a trade hub only where a country delivers into it
@@ -342,45 +347,42 @@ def regionalise_eu_buses(
         delivers = n.links.loc[connected, out_ports].isin([eu_bus]).any(axis="columns")
         traded = bool((delivers & (country != "")).any())
 
-        # Links without any national port are the pooled supply, they are copied below
+        interface = f"{bus.carrier} interface"
+        if traded and interface not in n.carriers.index:
+            n.add("Carrier", interface, nice_name=interface)
+
         country = country[country != ""]
+        orphaned = connected.difference(country.index)
+        if not traded and not orphaned.empty:
+            raise ValueError(
+                f"Links on {eu_bus} without a country of their own would be left on "
+                f"the dropped pool: {orphaned.to_list()}"
+            )
+
         groups = dict(list(country.groupby(country)))
 
-        # A country may only have assets carried over, without a fresh link on the pool
-        present = sorted(
-            set(groups)
-            | {c for c in countries if national_name(eu_bus, c) in n.buses.index}
-        )
-        share = 1 / len(present) if present else 1.0
-
-        for name in present:
+        for name in countries:
             group = groups.get(name, pd.Series(dtype=object))
             national_bus = national_name(eu_bus, name)
-            if national_bus not in n.buses.index:
-                n.add(
-                    "Bus",
-                    national_bus,
-                    country=name,
-                    location=name,
-                    **bus_attrs(n, eu_bus),
-                )
+            n.add(
+                "Bus",
+                national_bus,
+                country=name,
+                location=name,
+                **bus_attrs(n, eu_bus),
+            )
 
             if traded:
-                link = f"{national_bus} interface"
-                if link not in n.links.index:
-                    # Headroom of the interface links, far above any national commodity flow but
-                    # small enough to keep the constraint matrix well scaled
-                    INTERFACE_P_NOM = 1e7
-                    n.add(
-                        "Link",
-                        link,
-                        bus0=eu_bus,
-                        bus1=national_bus,
-                        carrier=interface,
-                        p_nom=INTERFACE_P_NOM,
-                        p_min_pu=-1,
-                        lifetime=np.inf,
-                    )
+                n.add(
+                    "Link",
+                    f"{national_bus} interface",
+                    bus0=eu_bus,
+                    bus1=national_bus,
+                    carrier=interface,
+                    p_nom=INTERFACE_P_NOM,
+                    p_min_pu=-1,
+                    lifetime=np.inf,
+                )
 
             # Move the national side of every connected link onto the national bus
             ports = n.links.loc[group.index, bus_cols]
@@ -401,8 +403,8 @@ def regionalise_eu_buses(
             for c in ("Generator", "Store"):
                 static = n.components[c].static
                 on_pool = static.index[static["bus"].isin(pool_buses)]
-                copy_to_country(n, c, on_pool, name, bus_map, share)
-            copy_to_country(n, "Link", pool_links, name, bus_map, share)
+                copy_to_country(n, c, on_pool, name, bus_map)
+            copy_to_country(n, "Link", pool_links, name, bus_map)
 
         # Drop the pooled supply now that every country has its own
         n.remove("Link", pool_links)
@@ -412,7 +414,7 @@ def regionalise_eu_buses(
         n.remove("Bus", pool_buses[1:] if traded else pool_buses)
 
         logger.info(
-            f"{eu_bus}: nationalised over {country.nunique()} country/-ies, "
+            f"{eu_bus}: nationalised over {len(countries)} countries, "
             f"{'kept as trade hub' if traded else 'pool dropped'}."
         )
 
