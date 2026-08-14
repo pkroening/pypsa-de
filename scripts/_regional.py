@@ -164,51 +164,6 @@ def national_name(name: str, country: str) -> str:
     return f"{country} {name.removeprefix('EU ')}"
 
 
-def pool_supply(
-    n: pypsa.Network,
-    eu_bus: str,
-    eu_buses: pd.Index,
-    max_depth: int = 3,
-) -> tuple[list[str], pd.Index]:
-    """
-    Find the buses and links making up the supply side of an EU-wide commodity pool.
-
-    Walks upstream from the pool bus over the links delivering into it from another
-    EU-wide bus, as `EU oil` is refined from `EU oil primary`.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Network to be optimized
-    eu_bus : str
-        The EU-wide commodity bus
-    eu_buses : pd.Index
-        The EU-wide buses that may be part of a supply chain
-    max_depth : int
-        How many conversion steps to follow upstream
-
-    Returns
-    -------
-    tuple[list[str], pd.Index]
-        Buses of the pool, starting with `eu_bus`, and the links between them
-    """
-    buses = [eu_bus]
-    frontier = [eu_bus]
-    for _ in range(max_depth):
-        feeding = n.links[
-            n.links["bus1"].isin(frontier) & n.links["bus0"].isin(eu_buses)
-        ]
-        upstream = [b for b in feeding["bus0"].unique() if b not in buses]
-        if not upstream:
-            break
-        buses += upstream
-        frontier = upstream
-
-    links = n.links.index[n.links["bus0"].isin(buses) & n.links["bus1"].isin(buses)]
-
-    return buses, links
-
-
 def bus_attrs(n: pypsa.Network, bus: str) -> dict:
     """
     Read the attributes a national copy of a bus inherits.
@@ -228,36 +183,6 @@ def bus_attrs(n: pypsa.Network, bus: str) -> dict:
     source = n.buses.loc[bus]
 
     return {attr: source[attr] for attr in ("carrier", "unit", "x", "y")}
-
-
-def dangling_buses(n: pypsa.Network, candidates: dict) -> list[str]:
-    """
-    Find bus names that components refer to but that do not exist in the network.
-
-    A planning horizon starts from a freshly pooled network, while the assets carried
-    over from the previous one already point at their national buses.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Network to be optimized
-    candidates : dict
-        Bus names to look for
-
-    Returns
-    -------
-    list[str]
-        The referenced names that are missing
-    """
-    referenced = set()
-    for c in ("Link", "Generator", "Store", "StorageUnit"):
-        static = n.components[c].static
-        cols = [col for col in static.columns if col.startswith("bus")]
-        if static.empty or not cols:
-            continue
-        referenced |= set(pd.unique(static[cols].to_numpy().ravel()))
-
-    return sorted(referenced & set(candidates) - set(n.buses.index))
 
 
 def copy_to_country(
@@ -315,34 +240,6 @@ def copy_to_country(
         n.add(component, copies.index, **copies)
 
 
-def stranded_costs(n: pypsa.Network) -> list[str]:
-    """
-    Find cost-bearing components that belong to no country.
-
-    Their cost is left out of the regional mga cost split, so this should stay empty
-    once the EU-wide commodity chains are nationalised.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Network to be optimized
-
-    Returns
-    -------
-    list[str]
-        Names of the components
-    """
-    stranded = []
-    for c in ("Generator", "Link", "Store", "StorageUnit"):
-        static = n.components[c].static
-        if static.empty:
-            continue
-        costly = (static["capital_cost"] != 0) | (static["marginal_cost"] != 0)
-        stranded += static.index[(country_grouper(n, c) == "") & costly].to_list()
-
-    return stranded
-
-
 def regionalise_eu_buses(
     n: pypsa.Network,
     carriers: list[str],
@@ -396,12 +293,38 @@ def regionalise_eu_buses(
         if interface not in n.carriers.index:
             n.add("Carrier", interface, nice_name=interface)
 
-        pool_buses, pool_links = pool_supply(n, eu_bus, eu_buses)
+        # Get pool buses
+        max_depth = 3
+        pool_buses = [eu_bus]
+        frontier = [eu_bus]
+        for _ in range(max_depth):
+            feeding = n.links[
+                n.links["bus1"].isin(frontier) & n.links["bus0"].isin(eu_buses)
+            ]
+            upstream = [b for b in feeding["bus0"].unique() if b not in pool_buses]
+            if not upstream:
+                break
+            pool_buses += upstream
+            frontier = upstream
+
+        pool_links = n.links.index[
+            n.links["bus0"].isin(pool_buses) & n.links["bus1"].isin(pool_buses)
+        ]
 
         # A previous horizon carries its assets over already nationalised, but not the
         # buses they point at. Create those first so the references resolve again.
         national = {national_name(b, c): (b, c) for b in pool_buses for c in countries}
-        for missing_bus in dangling_buses(n, national):
+
+        referenced = set()
+        for c in ("Link", "Generator", "Store", "StorageUnit"):
+            static = n.components[c].static
+            cols = [col for col in static.columns if col.startswith("bus")]
+            if static.empty or not cols:
+                continue
+            referenced |= set(pd.unique(static[cols].to_numpy().ravel()))
+
+        dangling_buses = sorted(referenced & set(national) - set(n.buses.index))
+        for missing_bus in dangling_buses:
             source, name = national[missing_bus]
             n.add(
                 "Bus", missing_bus, country=name, location=name, **bus_attrs(n, source)
@@ -497,7 +420,15 @@ def regionalise_eu_buses(
     # is used as a boolean mask in add_lossy_bidirectional_link_constraints
     sanitize_custom_columns(n)
 
-    stranded = stranded_costs(n)
+    # Stranded costs
+    stranded = []
+    for c in ("Generator", "Link", "Store", "StorageUnit"):
+        static = n.components[c].static
+        if static.empty:
+            continue
+        costly = (static["capital_cost"] != 0) | (static["marginal_cost"] != 0)
+        stranded += static.index[(country_grouper(n, c) == "") & costly].to_list()
+
     if stranded:
         logger.warning(
             f"Cost-bearing assets on a bus without a country, their cost falls "
