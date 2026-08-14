@@ -15,6 +15,20 @@ clustering:
 solving:
   runtime: 3h
 
+sector:
+  regional_coal_demand: true
+  co2_network: false
+  methanol:
+    regional_methanol_demand: true
+  # Reroute EU-wide commodity pools over one bus per country
+  regionalise_eu_buses:
+  - oil
+  - coal
+  - lignite
+  - methanol
+  - NH3
+  - uranium
+
 scenario:
   planning_horizons:
   - 2025
@@ -36,15 +50,6 @@ scenario:
     # Regional settings
     region:
     - DE
-
-    # Reroute EU-wide commodity pools over one bus per country
-    regionalise_eu_buses:
-    - oil
-    - coal
-    - lignite
-    - methanol
-    - NH3
-    - uranium
 
     # Objective functions
     alternative_objectives:
@@ -162,8 +167,3 @@ scenario:
               p:
                 "H2 Electrolysis": 1
 
-sector:
-  regional_coal_demand: true
-  co2_network: false
-  methanol:
-    regional_methanol_demand: true

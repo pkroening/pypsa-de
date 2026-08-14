@@ -146,7 +146,7 @@ rule solve_sector_network_myopic:
             "sector", "co2_sequestration_potential", default=200
         ),
         regionalise_eu_buses=config_provider(
-            "scenario", "mga", "regionalise_eu_buses", default=[]
+            "sector", "regionalise_eu_buses", default=[]
         ),
         custom_extra_functionality=input_custom_extra_functionality,
     message:
@@ -201,7 +201,7 @@ rule solve_sector_network_myopic_mga:
             "sector", "co2_sequestration_potential", default=200
         ),
         regionalise_eu_buses=config_provider(
-            "scenario", "mga", "regionalise_eu_buses", default=[]
+            "sector", "regionalise_eu_buses", default=[]
         ),
         custom_extra_functionality=scripts("prepare_mga.py"),
     message:
