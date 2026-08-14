@@ -30,6 +30,9 @@ scenario:
     - 0.10
     slack_initial_fraction: 0.5
 
+    # Scales the near-optimal cost constraint away from gurobi's `large rhs` warning.
+    cost_constraint_factor: 1.0e-03
+
     # Regional settings
     region:
     - DE
