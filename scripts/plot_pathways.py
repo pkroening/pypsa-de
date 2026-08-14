@@ -114,8 +114,8 @@ def _finalize(
             if label not in labels:
                 handles.append(handle)
                 labels.append(label)
-        if y_max > 0:
-            ax.set_ylim(0, y_max * 1.1)
+        # if y_max > 0:
+        #     ax.set_ylim(0, y_max * 1.1)
     fig.legend(handles, labels, **legend)
 
     for ax in _bottom_axes(axes):
