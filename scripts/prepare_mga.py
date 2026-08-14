@@ -19,6 +19,8 @@ from scripts.prepare_mga_regional import (
 logger = logging.getLogger(__name__)
 pypsa.network.power_flow.logger.setLevel(logging.WARNING)
 
+NEAR_COST_OPTIMALITY: str = "near_cost_optimality"
+
 
 def parse_optimization_sense(alternative_objective: str) -> int:
     """
@@ -383,19 +385,19 @@ def set_mga_constraint(
             )
 
         constraints = {
-            "near_cost_optimality_in_region": (
+            f"{NEAR_COST_OPTIMALITY}_in_region": (
                 capex_expr_in + opex_expr_in,
                 calc_bound(capex_in, opex_in, capex_const_in),
             ),
             # decision variables just operation -> slack base operation
-            "near_cost_optimality_out_region": (
+            f"{NEAR_COST_OPTIMALITY}_out_region": (
                 opex_expr_out,
                 (1 + slack) * opex_out.sum(),
             ),
         }
     else:
         constraints = {
-            "near_cost_optimality": (
+            NEAR_COST_OPTIMALITY: (
                 capex_expr.sum() + opex_expr.sum(),
                 calc_bound(capex, opex, capex_const),
             )
@@ -437,7 +439,7 @@ def unscale_cost_constraint_duals(n: pypsa.Network, mga_config: dict) -> None:
     if gcs.empty:
         return
 
-    scaled = gcs.index.str.startswith("near_cost_optimality")
+    scaled = gcs.index.str.startswith(NEAR_COST_OPTIMALITY)
     gcs.loc[scaled, "mu"] *= mga_config.get("cost_constraint_factor", 1e-3)
 
 
