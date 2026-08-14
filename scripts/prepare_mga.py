@@ -363,11 +363,9 @@ def set_mga_constraint(
     """
     Constrain the system costs to stay within the slack around the cost optimum.
 
-    The rows are scaled by `cost_constraint_factor` to keep their right hand side and
-    coefficients out of the range where gurobi warns about numerics, see
+    The rows are scaled by `cost_constraint_factor` to avoid large right hand side:
     <https://support.gurobi.com/hc/en-us/articles/41980341859473-What-does-Model-contains-large-matrix-coefficient-range-objective-coefficients-rhs-bounds-mean>.
-    The bound recorded on the GlobalConstraint stays unscaled, its dual does not: `mu` is
-    off by 1/`cost_constraint_factor`.
+    The bound recorded on the GlobalConstraint stays unscaled, its dual does not: `mu` is off by 1/`cost_constraint_factor`.
 
     Parameters
     ----------
@@ -417,19 +415,19 @@ def set_mga_constraint(
             )
 
         constraints = {
-            "near_opt_bound_in_region": (
+            "near_cost_optimality_in_region": (
                 capex_expr_in + opex_expr_in,
                 calc_bound(capex_in, opex_in, capex_const_in),
             ),
             # decision variables just operation -> slack base operation
-            "near_opt_bound_out_region": (
+            "near_cost_optimality_out_region": (
                 opex_expr_out,
                 (1 + slack) * opex_out.sum(),
             ),
         }
     else:
         constraints = {
-            "near_opt_bound": (
+            "near_cost_optimality": (
                 capex_expr.sum() + opex_expr.sum(),
                 calc_bound(capex, opex, capex_const),
             )
@@ -437,18 +435,18 @@ def set_mga_constraint(
 
     del n_opt
 
-    for c_name, (expr, obj_bound) in constraints.items():
+    for cname, (expr, obj_bound) in constraints.items():
         # Add globalconstraint object so dual variable can be registered (if it doesn't already exist)
-        if c_name not in n.global_constraints.index:
+        if cname not in n.global_constraints.index:
             n.add(
                 "GlobalConstraint",
-                name=c_name,
-                type=c_name,
+                name=cname,
+                type=cname,
                 sense="<=",
                 constant=obj_bound,
             )
         m.add_constraints(
-            factor * expr <= factor * obj_bound, name=f"GlobalConstraint-{c_name}"
+            factor * expr <= factor * obj_bound, name=f"GlobalConstraint-{cname}"
         )
 
 
