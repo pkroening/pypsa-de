@@ -50,8 +50,9 @@ from scripts._helpers import (
     set_scenario_config,
     update_config_from_wildcards,
 )
+from scripts._regional import regionalise_eu_buses
 from scripts.prepare_mga import unscale_cost_constraint_duals
-from scripts.prepare_mga_regional import prepare_mga_regional, regionalise_eu_buses
+from scripts.prepare_mga_regional import prepare_mga_regional
 
 logger = logging.getLogger(__name__)
 

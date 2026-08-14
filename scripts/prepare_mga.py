@@ -9,7 +9,7 @@ import pypsa
 from linopy import LinearExpression, merge
 from pypsa.descriptors import nominal_attrs
 
-from scripts.prepare_mga_regional import (
+from scripts._regional import (
     country_grouper,
     get_cross_border_components,
     split_df_by_region,
