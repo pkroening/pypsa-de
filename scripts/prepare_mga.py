@@ -353,7 +353,10 @@ def set_mga_constraint(
     def calc_bound(capex: pd.Series, opex: pd.Series, capex_const: pd.Series) -> float:
         # The expressions cover extendable capacities only, so the constant capex of the
         # non-extendable components is subtracted from the bound instead
-        return (1 + slack) * (capex.sum() + opex.sum()) - capex_const.sum()
+        bound = (1 + slack) * (capex.sum() + opex.sum()) - capex_const.sum()
+        if bound < 0:
+            raise ValueError("Near cost optimal bound is negative.")
+        return bound
 
     # Get cost-optimal network and values
     n_opt = pypsa.Network(snakemake.input.network_opt)
