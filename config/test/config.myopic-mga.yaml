@@ -4,7 +4,7 @@
 
 run:
   name: "test-sector-myopic-mga"
-  default_target_rule: "plot_pathways"
+  default_target_rule: "all_mga"
 
 countries:
 - DE
