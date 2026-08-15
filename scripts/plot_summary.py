@@ -515,11 +515,11 @@ if __name__ == "__main__":
 
     n_header = 3
 
-    plot_costs()
+    plot_costs(snakemake, n_header)
 
-    plot_energy()
+    plot_energy(snakemake, n_header)
 
-    plot_balances()
+    plot_balances(snakemake, n_header)
 
     co2_budget = snakemake.params["co2_budget"]
     if (
