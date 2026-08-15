@@ -107,7 +107,7 @@ set-resources:
   build_industrial_distribution_key:
     mem_mb: 2540
   build_industrial_production_per_country:
-    mem_mb: 7620
+    mem_mb: 20320
   build_nuts3_shapes:
     mem_mb: 2540
   build_solar_thermal_profiles:
