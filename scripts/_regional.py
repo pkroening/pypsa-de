@@ -112,6 +112,10 @@ def country_grouper(
     EU-wide commodity bus without a country: conventional generation is modelled
     as a link from the EU fuel bus, so its costs would fall outside every region.
 
+    The two halves of a lossy bidirectional link are one asset sharing one capacity,
+    so the reversed copy is grouped with its forward link rather than with the
+    country its swapped `bus0` points at.
+
     Parameters
     ----------
     n : pypsa.Network
@@ -134,6 +138,11 @@ def country_grouper(
         country = country.where(
             country != "", static[bus].map(n.buses.country).fillna("")
         )
+
+    backwards = static.index[static.index.str.contains("-reversed")]
+    forwards = backwards.str.replace("-reversed", "")
+    paired = forwards.isin(static.index)
+    country[backwards[paired]] = country[forwards[paired]].to_numpy()
 
     return country.rename("country")
 
