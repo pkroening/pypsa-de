@@ -1295,7 +1295,7 @@ solving:
     atol: 1000000
     rtol: 0.01
   oetc:
-  mem_mb: 128000
+  mem_mb: 166720
   memory_logging_frequency: 5
   runtime: 24h
 
