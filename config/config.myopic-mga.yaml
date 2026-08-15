@@ -59,7 +59,8 @@ scenario:
       # # Self-sufficiency: everything entering the region, from a neighbour over any
       # # connector, or from outside the model over the primary energy each country
       # # buys for itself. Both are needed since nationalising the commodity chains
-      # # moved the fossil purchase off the interface links onto the generators.
+      # # moved the purchase of primary energy off the interface links onto the
+      # # generators.
       min-imports:
         weights:
           varying:
@@ -69,6 +70,7 @@ scenario:
                 coal: 1
                 lignite: 1
                 gas: 1
+                uranium: 1
             Link:
               p:
                 # ignored
