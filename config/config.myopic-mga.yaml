@@ -34,14 +34,14 @@ sector:
 scenario:
   planning_horizons:
   - 2025
-  - 2030
+  # - 2030
   - 2035
-  - 2040
+  # - 2040
   - 2045
-  - 2050
+  # - 2050
   mga:
     slack:
-    - 0.02
+    # - 0.02
     - 0.05
     - 0.10
     slack_initial_fraction: 0.5
@@ -56,25 +56,25 @@ scenario:
     # Objective functions
     alternative_objectives:
 
-      # Self-sufficiency: everything entering the region, from a neighbour over any
-      # connector, or from outside the model over the primary energy each country
-      # buys for itself. Both are needed since nationalising the commodity chains
-      # moved the fossil purchase off the interface links onto the generators.
-      min-imports:
-        weights:
-          varying:
-            Generator:
-              p:
-                "oil primary": 1
-                coal: 1
-                lignite: 1
-                gas: 1
-            Link:
-              p:
-                # ignored
-            Line:
-              s:
-                # ignored
+      # # Self-sufficiency: everything entering the region, from a neighbour over any
+      # # connector, or from outside the model over the primary energy each country
+      # # buys for itself. Both are needed since nationalising the commodity chains
+      # # moved the fossil purchase off the interface links onto the generators.
+      # min-imports:
+      #   weights:
+      #     varying:
+      #       Generator:
+      #         p:
+      #           "oil primary": 1
+      #           coal: 1
+      #           lignite: 1
+      #           gas: 1
+      #       Link:
+      #         p:
+      #           # ignored
+      #       Line:
+      #         s:
+      #           # ignored
 
       # min-imports_elec:
       #   weights:
@@ -148,12 +148,12 @@ scenario:
       #           "methanol interface": 0.405
 
 
-      # Costs
-      # objective function is split
+      # # Costs
+      # # objective function is split
       min-capex:
-      # max-capex:
-      min-opex:
-      # max-opex:
+      # # max-capex:
+      # min-opex:
+      # # max-opex:
 
       # Technology focus
       min-tech_H2_El:
@@ -162,10 +162,10 @@ scenario:
             Link:
               p:
                 "H2 Electrolysis": 1
-      max-tech_H2_El:
-        weights:
-          varying:
-            Link:
-              p:
-                "H2 Electrolysis": 1
+      # max-tech_H2_El:
+      #   weights:
+      #     varying:
+      #       Link:
+      #         p:
+      #           "H2 Electrolysis": 1
 
