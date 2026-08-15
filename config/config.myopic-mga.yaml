@@ -60,21 +60,21 @@ scenario:
       # # connector, or from outside the model over the primary energy each country
       # # buys for itself. Both are needed since nationalising the commodity chains
       # # moved the fossil purchase off the interface links onto the generators.
-      # min-imports:
-      #   weights:
-      #     varying:
-      #       Generator:
-      #         p:
-      #           "oil primary": 1
-      #           coal: 1
-      #           lignite: 1
-      #           gas: 1
-      #       Link:
-      #         p:
-      #           # ignored
-      #       Line:
-      #         s:
-      #           # ignored
+      min-imports:
+        weights:
+          varying:
+            Generator:
+              p:
+                "oil primary": 1
+                coal: 1
+                lignite: 1
+                gas: 1
+            Link:
+              p:
+                # ignored
+            Line:
+              s:
+                # ignored
 
       # min-imports_elec:
       #   weights:
