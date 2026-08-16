@@ -167,14 +167,20 @@ def build_co2_expression(n: pypsa.Network) -> LinearExpression:
 def build_co2_objective(
     n: pypsa.Network,
     mga_config: dict,
+    objective: str,
     sense: int,
 ) -> LinearExpression:
     """
     Build an objective function for the CO2 emitted into the atmosphere.
 
-    Only the region is measured, for the reason given in `build_weighted_objective`.
-    The network-wide CO2 limit is left as it is, so emissions the region avoids stay
-    available to the rest of the model.
+    `co2_emissions` measures the region alone, for the reason given in
+    `build_weighted_objective`. That is the region's own emissions and nothing else:
+    the network-wide CO2 limit frees whatever the region saves, so the rest of the
+    model may emit it instead, which `set_mga_constraint` can rule out.
+
+    `co2_emissions_total` measures the whole network, which has no such leak. It
+    rewards the rest of the model for redispatching too, though, so what it reports is
+    no longer the doing of the region alone.
 
     Parameters
     ----------
@@ -182,6 +188,8 @@ def build_co2_objective(
         Network to be optimized
     mga_config : dict
         Configuration for mga study
+    objective : str
+        Either "co2_emissions" or "co2_emissions_total"
     sense : int
         Optimization sense of alternate objective function
 
@@ -193,7 +201,7 @@ def build_co2_objective(
     expr = build_co2_expression(n)
 
     region = mga_config.get("region", None)
-    if region:
+    if region and objective != "co2_emissions_total":
         new_obj, _ = split_expression_by_region(expr, region)
     else:
         new_obj = expr.sum()
@@ -383,8 +391,8 @@ def set_mga_objective(
 
     if objective in ("capex", "opex"):
         n.model.objective = build_cost_objective(n, mga_config, objective, sense)
-    elif objective == "co2_emissions":
-        n.model.objective = build_co2_objective(n, mga_config, sense)
+    elif objective in ("co2_emissions", "co2_emissions_total"):
+        n.model.objective = build_co2_objective(n, mga_config, objective, sense)
     else:
         n.model.objective = build_weighted_objective(
             n, mga_config, alternative_objective, sense

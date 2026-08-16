@@ -178,3 +178,8 @@ scenario:
       min-co2_emissions:
       # max-co2_emissions:
 
+      # Emissions of the whole network rather than the region's own. Nothing can leak
+      # out of it, but it also rewards what the rest of the model redispatches.
+      min-co2_emissions_total:
+      # max-co2_emissions_total:
+
