@@ -9,7 +9,7 @@ scenario:
       # - from a neighbour over any connector (Link, Line)
       # - from outside the model (Generator)
 
-      # Primary energy
+      # Primary energy (PE)
       min-imports_PE:
         weights:
           varying:
@@ -61,52 +61,52 @@ scenario:
                 "NH3 interface": 1
                 "methanol interface": 1
 
-      # Electricity equivalents
-      # Weights are the efficiency of each fuel's link into an AC bus
-      # Fixed reference, despite drifting by 1-3 % over the horizons
-      min-imports_ELEQ:
-        weights:
-          varying:
-            Generator:
-              p:
-                uranium: 0.326
-                "oil primary": 0.332
-                coal: 0.356
-                lignite: 0.330
-                gas: 0.570
-            Link:
-              p:
-                "oil interface": 0.350
-                "gas pipeline": 0.570
-                "H2 pipeline": 0.500
-                "H2 pipeline retrofitted": 0.500
-                "NH3 interface": 0.342
-                "methanol interface": 0.405
-                DC: 1
-            Line:
-              s:
-                AC: 1
+      # # Electricity equivalents (ELEQ)
+      # # Weights are the efficiency of each fuel's link into an AC bus
+      # # Fixed reference, despite drifting by 1-3 % over the horizons
+      # min-imports_ELEQ:
+      #   weights:
+      #     varying:
+      #       Generator:
+      #         p:
+      #           uranium: 0.326
+      #           "oil primary": 0.332
+      #           coal: 0.356
+      #           lignite: 0.330
+      #           gas: 0.570
+      #       Link:
+      #         p:
+      #           "oil interface": 0.350
+      #           "gas pipeline": 0.570
+      #           "H2 pipeline": 0.500
+      #           "H2 pipeline retrofitted": 0.500
+      #           "NH3 interface": 0.342
+      #           "methanol interface": 0.405
+      #           DC: 1
+      #       Line:
+      #         s:
+      #           AC: 1
 
-      min-imports_fossil_ELEQ:
-        weights:
-          varying:
-            Generator:
-              p:
-                "oil primary": 0.332  # weighted before refining, 0.350 * 0.949
-                coal: 0.356
-                lignite: 0.330
-                gas: 0.570
-            Link:
-              p:
-                "oil interface": 0.350
-                "gas pipeline": 0.570
+      # min-imports_fossil_ELEQ:
+      #   weights:
+      #     varying:
+      #       Generator:
+      #         p:
+      #           "oil primary": 0.332  # weighted before refining, 0.350 * 0.949
+      #           coal: 0.356
+      #           lignite: 0.330
+      #           gas: 0.570
+      #       Link:
+      #         p:
+      #           "oil interface": 0.350
+      #           "gas pipeline": 0.570
 
-      min-imports_synfuel_ELEQ:
-        weights:
-          varying:
-            Link:
-              p:
-                "H2 pipeline": 0.500  # fuel cell
-                "H2 pipeline retrofitted": 0.500
-                "NH3 interface": 0.342  # cracker first: 0.6849 * 0.500
-                "methanol interface": 0.405 # OCGT methanol
+      # min-imports_synfuel_ELEQ:
+      #   weights:
+      #     varying:
+      #       Link:
+      #         p:
+      #           "H2 pipeline": 0.500  # fuel cell
+      #           "H2 pipeline retrofitted": 0.500
+      #           "NH3 interface": 0.342  # cracker first: 0.6849 * 0.500
+      #           "methanol interface": 0.405 # OCGT methanol
