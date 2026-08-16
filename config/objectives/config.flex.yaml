@@ -1,0 +1,21 @@
+# SPDX-FileCopyrightText: Peter Kröning and Contributors to <https://github.com/koen-vg/eu-hydrogen>
+#
+# SPDX-License-Identifier: CC0-1.0
+
+scenario:
+  mga:
+    alternative_objectives:
+      # Technology flexibility
+      min-tech_H2_El:
+        weights:
+          varying:
+            Link:
+              p:
+                "H2 Electrolysis": 1
+      max-tech_H2_El:
+        weights:
+          varying:
+            Link:
+              p:
+                "H2 Electrolysis": 1
+      # TODO

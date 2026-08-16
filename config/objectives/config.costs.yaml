@@ -1,0 +1,12 @@
+# SPDX-FileCopyrightText: Peter Kröning
+#
+# SPDX-License-Identifier: CC0-1.0
+
+scenario:
+  mga:
+    alternative_objectives:
+      # Costs
+      min-capex:
+      max-capex:
+      min-opex:
+      max-opex:

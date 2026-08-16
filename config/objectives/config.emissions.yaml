@@ -1,0 +1,18 @@
+# SPDX-FileCopyrightText: Peter Kröning
+#
+# SPDX-License-Identifier: CC0-1.0
+
+scenario:
+  mga:
+    alternative_objectives:
+      # Emissions
+      # Net CO2 put into the atmosphere inside the region, after direct air capture and
+      # biogenic capture. The network-wide limit is untouched, so what the region avoids
+      # is left for the rest of the model to emit instead.
+      min-co2_emissions:
+      # max-co2_emissions:
+
+      # Emissions of the whole network rather than the region's own. Nothing can leak
+      # out of it, but it also rewards what the rest of the model redispatches.
+      min-co2_emissions_total:
+      # max-co2_emissions_total:
