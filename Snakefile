@@ -110,6 +110,7 @@ if config["foresight"] == "perfect":
 
 rule all_mga:
     input:
+        dump_config.output,
         # Collector rules
         rules.make_all_summaries.input,
         rules.plot_all_summaries.input,
