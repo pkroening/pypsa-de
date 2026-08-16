@@ -199,6 +199,6 @@ rule solve_sector_network_myopic_mga:
         ),
         custom_extra_functionality=scripts("prepare_mga.py"),
     message:
-        "Solving mga sector-coupled network with myopic foresight for {wildcards.clusters} clusters, {wildcards.planning_horizons} planning horizons, {wildcards.opts} electric options and {wildcards.sector_opts} sector options"
+        "Solving near cost-optimal mga with alternative objective function {wildcards.alternative_objectives}"
     script:
         scripts("solve_network.py")
