@@ -140,6 +140,67 @@ def build_cost_objective(
     return new_obj * sense
 
 
+def build_co2_expression(n: pypsa.Network) -> LinearExpression:
+    """
+    Build the net CO2 emissions of the network as a linear expression.
+
+    The counterpart of `n.statistics.energy_balance` on the atmosphere bus, grouped by
+    country in the same way, see `country_grouper`: what the emitting links put into the
+    atmosphere, less what direct air capture and biogenic capture take back out again.
+    Only links reach the bus, the store on it merely accounts for the total.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Network to be optimized
+
+    Returns
+    -------
+    LinearExpression
+        Emissions grouped by component and country
+    """
+    return n.optimize.expressions.energy_balance(
+        components=["Link"], bus_carrier="co2", groupby=country_grouper
+    )
+
+
+def build_co2_objective(
+    n: pypsa.Network,
+    mga_config: dict,
+    sense: int,
+) -> LinearExpression:
+    """
+    Build an objective function for the CO2 emitted into the atmosphere.
+
+    Only the region is measured, for the reason given in `build_weighted_objective`.
+    The network-wide CO2 limit is left as it is, so emissions the region avoids stay
+    available to the rest of the model.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Network to be optimized
+    mga_config : dict
+        Configuration for mga study
+    sense : int
+        Optimization sense of alternate objective function
+
+    Returns
+    -------
+    LinearExpression
+        Alternate objective function
+    """
+    expr = build_co2_expression(n)
+
+    region = mga_config.get("region", None)
+    if region:
+        new_obj, _ = split_expression_by_region(expr, region)
+    else:
+        new_obj = expr.sum()
+
+    return new_obj * sense
+
+
 def carrier_weights(static: pd.DataFrame, carriers: dict | None) -> pd.Series:
     """
     Spread the carrier weights of the mga config over the components.
@@ -318,10 +379,12 @@ def set_mga_objective(
         Name of the alternate objective function
     """
     sense = parse_optimization_sense(alternative_objective)
-    cost_type = alternative_objective.split(sep="-", maxsplit=1)[-1]
+    objective = alternative_objective.split(sep="-", maxsplit=1)[-1]
 
-    if cost_type in ("capex", "opex"):
-        n.model.objective = build_cost_objective(n, mga_config, cost_type, sense)
+    if objective in ("capex", "opex"):
+        n.model.objective = build_cost_objective(n, mga_config, objective, sense)
+    elif objective == "co2_emissions":
+        n.model.objective = build_co2_objective(n, mga_config, sense)
     else:
         n.model.objective = build_weighted_objective(
             n, mga_config, alternative_objective, sense

@@ -171,3 +171,10 @@ scenario:
       #         p:
       #           "H2 Electrolysis": 1
 
+      # Emissions
+      # Net CO2 put into the atmosphere inside the region, after direct air capture and
+      # biogenic capture. The network-wide limit is untouched, so what the region avoids
+      # is left for the rest of the model to emit instead.
+      min-co2_emissions:
+      # max-co2_emissions:
+

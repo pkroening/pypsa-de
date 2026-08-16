@@ -32,8 +32,36 @@ from make_summary import (
     calculate_weighted_prices,  # noqa: F401
 )
 
+from scripts._regional import country_grouper
+
 logger = logging.getLogger(__name__)
 opt_name = {"Store": "e", "Line": "s", "Transformer": "s"}
+
+
+def calculate_co2_emissions(n: pypsa.Network) -> pd.Series:
+    """
+    Calculate the net CO2 put into the atmosphere per country and carrier.
+
+    Split like the `min-co2_emissions` objective measures it, see
+    `prepare_mga.build_co2_expression`, so that what a region avoids and what the rest
+    of the model emits instead can be read off against each other.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Solved network
+
+    Returns
+    -------
+    pd.Series
+        Emissions per country and carrier
+    """
+    return n.statistics.energy_balance(
+        components=["Link"],
+        bus_carrier="co2",
+        groupby=[country_grouper, "carrier"],
+        aggregate_across_components=True,
+    )
 
 
 def make_summaries(networks_dict: dict) -> dict[str, pd.DataFrame]:
@@ -49,7 +77,9 @@ def make_summaries(networks_dict: dict) -> dict[str, pd.DataFrame]:
         ],
     )
 
-    df_dict = {output: pd.DataFrame(columns=columns, dtype=float) for output in OUTPUTS}
+    outputs = OUTPUTS + ["co2_emissions"]
+
+    df_dict = {output: pd.DataFrame(columns=columns, dtype=float) for output in outputs}
     for label, filename in networks_dict.items():
         logger.info(f"Make summary for scenario {label}, using {filename}")
 
@@ -58,7 +88,7 @@ def make_summaries(networks_dict: dict) -> dict[str, pd.DataFrame]:
         assign_carriers(n)
         assign_locations(n)
 
-        for output in OUTPUTS:
+        for output in outputs:
             df_dict[output][label] = globals()["calculate_" + output](n)
 
     return df_dict

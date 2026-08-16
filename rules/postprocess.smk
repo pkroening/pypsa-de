@@ -480,6 +480,7 @@ rule make_summary_mga:
         weighted_prices=RESULTS + "csvs_mga/weighted_prices.csv",
         market_values=RESULTS + "csvs_mga/market_values.csv",
         metrics=RESULTS + "csvs_mga/metrics.csv",
+        co2_emissions=RESULTS + "csvs_mga/co2_emissions.csv",
     log:
         logs("make_summary_mga.log"),
     benchmark:
