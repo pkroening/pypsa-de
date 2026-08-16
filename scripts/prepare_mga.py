@@ -446,6 +446,14 @@ def set_mga_constraint(
     """
     Constrain the system costs to stay within the slack around the cost optimum.
 
+    Outside the region only dispatch is a decision, its capacities being fixed to the
+    cost optimum, so that row is bounded by `slack_out_region` rather than by `slack`.
+    The two measure different things: `slack` is the room the region gets to deviate,
+    `slack_out_region` is the room the rest of the model needs to serve what the region
+    shifts across the border. Tying them together caps a regional objective by how much
+    redispatch its neighbours can afford, which is not the near-optimality the study is
+    about. Falls back to `slack` when the key is unset.
+
     With `co2_constraint_out_region` the emissions outside the region are held near
     their cost-optimal level on top. A regional objective can otherwise be met by
     shifting emissions rather than avoiding them: the network-wide CO2 limit frees
@@ -475,6 +483,12 @@ def set_mga_constraint(
             int(snakemake.wildcards.planning_horizons),
             snakemake.params.planning_horizons,
         )
+
+    slack_out = snakemake.params.mga.get("slack_out_region", None)
+    if slack_out is None:
+        slack_out = slack
+    else:
+        slack_out = float(slack_out)
 
     def calc_bound(capex: pd.Series, opex: pd.Series, capex_const: pd.Series) -> float:
         # The expressions cover extendable capacities only, so the constant capex of the
@@ -516,7 +530,7 @@ def set_mga_constraint(
             # decision variables just operation -> slack base operation
             f"{NEAR_COST_OPTIMALITY}_out_region": (
                 opex_expr_out,
-                (1 + slack) * opex_out.sum(),
+                (1 + slack_out) * opex_out.sum(),
             ),
         }
 
@@ -534,7 +548,7 @@ def set_mga_constraint(
             co2_out_opt = co2_out.sum()
             constraints[NO_CO2_LEAKAGE] = (
                 co2_expr_out,
-                co2_out_opt + slack * abs(co2_out_opt),
+                co2_out_opt + slack_out * abs(co2_out_opt),
             )
     else:
         constraints = {

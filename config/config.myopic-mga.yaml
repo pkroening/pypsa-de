@@ -34,22 +34,19 @@ scenario:
   - 2045
   - 2050
   mga:
+    region:
+    - DE
+
     slack:
     - 0.025
     - 0.050
     - 0.100
     slack_initial_fraction: 0.5
+    slack_out_region: 0.025
+    co2_constraint_out_region: true
 
     # Scales the near-optimal cost constraint away from gurobi's `large rhs` warning.
     cost_constraint_factor: 1.0e-03
-
-    # Regional settings
-    region:
-    - DE
-
-    # Hold the emissions outside the region at their cost-optimal level, so that a
-    # regional objective cannot be met by shifting emissions rather than avoiding them.
-    co2_constraint_out_region: true
 
     # Add objective functions by using snakemake flags:
     # --configfile config/objectives/config.*.yaml
