@@ -61,22 +61,22 @@ scenario:
       # # buys for itself. Both are needed since nationalising the commodity chains
       # # moved the purchase of primary energy off the interface links onto the
       # # generators.
-      min-imports:
-        weights:
-          varying:
-            Generator:
-              p:
-                "oil primary": 1
-                coal: 1
-                lignite: 1
-                gas: 1
-                uranium: 1
-            Link:
-              p:
-                # ignored
-            Line:
-              s:
-                # ignored
+      # min-imports:
+      #   weights:
+      #     varying:
+      #       Generator:
+      #         p:
+      #           "oil primary": 1
+      #           coal: 1
+      #           lignite: 1
+      #           gas: 1
+      #           uranium: 1
+      #       Link:
+      #         p:
+      #           # ignored
+      #       Line:
+      #         s:
+      #           # ignored
 
       # min-imports_elec:
       #   weights:
@@ -152,18 +152,18 @@ scenario:
 
       # # Costs
       # # objective function is split
-      min-capex:
+      # min-capex:
       # # max-capex:
       # min-opex:
       # # max-opex:
 
-      # Technology focus
-      min-tech_H2_El:
-        weights:
-          varying:
-            Link:
-              p:
-                "H2 Electrolysis": 1
+      # # Technology focus
+      # min-tech_H2_El:
+      #   weights:
+      #     varying:
+      #       Link:
+      #         p:
+      #           "H2 Electrolysis": 1
       # max-tech_H2_El:
       #   weights:
       #     varying:
