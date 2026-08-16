@@ -23,13 +23,7 @@ sector:
   methanol:
     regional_methanol_demand: true
   # Reroute EU-wide commodity pools over one bus per country
-  regionalise_eu_buses:
-  - oil
-  - coal
-  - lignite
-  - methanol
-  - NH3
-  - uranium
+  regionalise_eu_buses: true
 
 scenario:
   planning_horizons:

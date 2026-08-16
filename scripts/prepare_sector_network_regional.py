@@ -84,10 +84,60 @@ def copy_to_country(
     n.add(component, copies.index, **copies)
 
 
-def regionalise_eu_buses(
-    n: pypsa.Network,
-    carriers: list[str],
-) -> None:
+def eu_pool_buses(n: pypsa.Network) -> list[str]:
+    """
+    Find the EU-wide buses that a commodity pool hangs off.
+
+    Everything the model pools Europe-wide rather than resolving per node sits at the
+    "EU" location. Three of those are no pool: co2 is accounted for globally, the bus
+    standing in for the location itself carries nothing, and a bus feeding another
+    EU-wide bus is part of the pool below it, like the primary energy of a commodity.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Network to be regionalised
+
+    Returns
+    -------
+    list[str]
+        Names of the buses to nationalise
+    """
+    attached = set()
+    for c in n.components:
+        for col in [col for col in c.static.columns if col.startswith("bus")]:
+            attached |= set(c.static[col].dropna().unique())
+
+    eu_buses = eu_commodity_buses(n)
+    feeding = n.links["bus0"].isin(eu_buses) & n.links["bus1"].isin(eu_buses)
+
+    return [
+        bus
+        for bus in eu_buses.difference(n.links.loc[feeding, "bus0"])
+        if bus in attached
+    ]
+
+
+def eu_commodity_buses(n: pypsa.Network) -> pd.Index:
+    """
+    Find the EU-wide buses that carry a commodity.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Network to be regionalised
+
+    Returns
+    -------
+    pd.Index
+        Names of the EU-wide buses, without the ones accounting for co2
+    """
+    return n.buses.index[
+        (n.buses["location"] == "EU") & ~n.buses.index.str.contains("co2|atmosphere")
+    ]
+
+
+def regionalise_eu_buses(n: pypsa.Network) -> None:
     """
     Give every country its own copy of the EU-wide commodity chains.
 
@@ -116,20 +166,8 @@ def regionalise_eu_buses(
     ----------
     n : pypsa.Network
         Network to be regionalised, modified in place
-    carriers : list[str]
-        Carriers of the EU-wide commodity buses to nationalise
     """
-    commodity_buses = n.buses[
-        (n.buses["location"] == "EU") & n.buses["carrier"].isin(carriers)
-    ]
-    missing = set(carriers) - set(commodity_buses["carrier"])
-    if missing:
-        logger.warning(f"No EU-wide bus for carrier(s) {sorted(missing)}, skipping.")
-
-    # co2 is accounted for globally and never part of a commodity chain
-    eu_buses = n.buses.index[
-        (n.buses["location"] == "EU") & ~n.buses.index.str.contains("co2|atmosphere")
-    ]
+    eu_buses = eu_commodity_buses(n)
     bus_cols = [col for col in n.links.columns if col.startswith("bus")]
     countries = sorted(c for c in n.buses["country"].unique() if c)
 
@@ -137,7 +175,7 @@ def regionalise_eu_buses(
     # small enough to keep the constraint matrix well scaled
     INTERFACE_P_NOM = 1e7
 
-    for eu_bus, bus in commodity_buses.iterrows():
+    for eu_bus in eu_pool_buses(n):
         # Get pool buses
         max_depth = 3
         pool_buses = [eu_bus]
@@ -166,7 +204,7 @@ def regionalise_eu_buses(
         delivers = n.links.loc[connected, out_ports].isin([eu_bus]).any(axis="columns")
         traded = bool((delivers & (country != "")).any())
 
-        interface = f"{bus.carrier} interface"
+        interface = f"{n.buses.at[eu_bus, 'carrier']} interface"
         if traded and interface not in n.carriers.index:
             n.add("Carrier", interface, nice_name=interface)
 
@@ -276,7 +314,8 @@ if __name__ == "__main__":
 
     n = pypsa.Network(snakemake.input.network)
 
-    regionalise_eu_buses(n, snakemake.params.carriers)
+    if snakemake.params.regionalise:
+        regionalise_eu_buses(n)
 
     n.meta = dict(snakemake.config, **dict(wildcards=dict(snakemake.wildcards)))
     n.export_to_netcdf(snakemake.output.network)

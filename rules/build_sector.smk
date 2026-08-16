@@ -1797,7 +1797,7 @@ rule prepare_sector_network_regional:
     resources:
         mem_mb=10000,
     params:
-        carriers=config_provider("sector", "regionalise_eu_buses", default=[]),
+        regionalise=config_provider("sector", "regionalise_eu_buses", default=False),
     message:
         "Nationalising the EU-wide commodity pools for {wildcards.clusters} clusters, {wildcards.planning_horizons} planning horizons, {wildcards.opts} electric options and {wildcards.sector_opts} sector options"
     script:

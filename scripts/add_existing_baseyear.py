@@ -380,16 +380,14 @@ def add_power_capacities_installed_before_baseyear(
             else:
                 bus0 = national_buses(n, bus0[0], capacity.index)
 
-            # check for missing bus
+            # A bus added here would carry no supply, silently leaving the capacities
+            # on it unfuelled, so the carrier has to be built further up the workflow
             missing_bus = pd.Index(bus0).difference(n.buses.index)
             if not missing_bus.empty:
-                logger.info(f"add buses {bus0}")
-                n.add(
-                    "Bus",
-                    bus0,
-                    carrier=generator,
-                    location=vars(spatial)[carrier[generator]].locations,
-                    unit="MWh_el",
+                raise ValueError(
+                    f"No bus to draw {carrier[generator]} from for the existing "
+                    f"{generator} capacities: {sorted(set(missing_bus))}. Add the "
+                    "carrier to existing_capacities: conventional_carriers."
                 )
 
             already_build = n.links.index.intersection(asset_i)
