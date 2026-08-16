@@ -5,14 +5,20 @@
 scenario:
   mga:
     alternative_objectives:
-      # Emissions
-      # Net CO2 put into the atmosphere inside the region, after direct air capture and
-      # biogenic capture. The network-wide limit is untouched, so what the region avoids
-      # is left for the rest of the model to emit instead.
+      # Netto emissions
+
+      # Regional (Scope 1)
+      # Problem:
+      # 1) Network-wide co2 limit is untouched
+      # 2) Cost-reduction wants to emit more
+      # -> What the region avoids is left for the rest of the model
+      # Solution:
+      # A) Outer region near-cost-optimal CO2-constraints
+      # B) CO2 emission costs
       min-co2_emissions:
       # max-co2_emissions:
 
-      # Emissions of the whole network rather than the region's own. Nothing can leak
-      # out of it, but it also rewards what the rest of the model redispatches.
+      # EU (whole network)
+      # Nothing can leak, also rewards what the rest of the model redispatche
       min-co2_emissions_total:
       # max-co2_emissions_total:
