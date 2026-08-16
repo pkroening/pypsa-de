@@ -446,13 +446,13 @@ def set_mga_constraint(
     """
     Constrain the system costs to stay within the slack around the cost optimum.
 
-    With `co2_constraint_out_region` the emissions outside the region are held at their
-    cost-optimal level on top. A regional objective can otherwise be met by shifting
-    emissions rather than avoiding them: the network-wide CO2 limit frees whatever the
-    region saves and the rest of the model, free to redispatch within its share of the
-    slack, may take it up. The bound is one-sided, so it rules out the leak a `min-`
-    objective causes, not the mirror image of a `max-` one. It narrows the near-optimal
-    space for every objective alike, which keeps them comparable.
+    With `co2_constraint_out_region` the emissions outside the region are held near
+    their cost-optimal level on top. A regional objective can otherwise be met by
+    shifting emissions rather than avoiding them: the network-wide CO2 limit frees
+    whatever the region saves and the rest of the model, free to redispatch within its
+    share of the slack, may take it up. The bound is one-sided, so it rules out the leak
+    a `min-` objective causes, not the mirror image of a `max-` one. It narrows the
+    near-optimal space for every objective alike, which keeps them comparable.
 
     The rows are scaled by `cost_constraint_factor` to avoid large right hand side:
     <https://support.gurobi.com/hc/en-us/articles/41980341859473-What-does-Model-contains-large-matrix-coefficient-range-objective-coefficients-rhs-bounds-mean>.
@@ -528,9 +528,13 @@ def set_mga_constraint(
             _, co2_expr_out = split_expression_by_region(
                 build_co2_expression(n), region
             )
+            # Headroom on top of the cost-optimal level, taken off its magnitude rather
+            # than scaling it: once the rest of the model is a net sink, a factor on a
+            # negative bound would push it further down and tighten the constraint
+            co2_out_opt = co2_out.sum()
             constraints[NO_CO2_LEAKAGE] = (
                 co2_expr_out,
-                (1 + slack) * co2_out.sum(),
+                co2_out_opt + slack * abs(co2_out_opt),
             )
     else:
         constraints = {
