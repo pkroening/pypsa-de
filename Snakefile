@@ -307,7 +307,7 @@ rule dump_config:
 rule rulegraph:
     """Generates Rule DAG in DOT, PDF, PNG, and SVG formats using the final configuration."""
     input:
-        config_file=rules.dump_graph_config.output.config_file,
+        config_file=rules.dump_config.output.config_file,
     output:
         dot=resources("dag_rulegraph.dot"),
         pdf=resources("dag_rulegraph.pdf"),
@@ -346,7 +346,7 @@ rule rulegraph:
 rule filegraph:
     """Generates File DAG in DOT, PDF, PNG, and SVG formats using the final configuration."""
     input:
-        config_file=rules.dump_graph_config.output.config_file,
+        config_file=rules.dump_config.output.config_file,
     output:
         dot=resources("dag_filegraph.dot"),
         pdf=resources("dag_filegraph.pdf"),
