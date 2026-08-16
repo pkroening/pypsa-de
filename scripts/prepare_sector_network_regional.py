@@ -162,6 +162,10 @@ def regionalise_eu_buses(n: pypsa.Network) -> None:
     country therefore gets a chain, whether or not it consumes the commodity yet:
     the plants that draw on lignite or uranium only arrive with those capacities.
 
+    Supply reaching the pool from outside the model, the import options among it, is
+    part of that chain: each country buys its own, so the cost of an import belongs
+    to the country making it rather than to the pool it used to arrive on.
+
     Parameters
     ----------
     n : pypsa.Network
@@ -210,13 +214,39 @@ def regionalise_eu_buses(n: pypsa.Network) -> None:
 
         country = country[country != ""]
         orphaned = connected.difference(country.index)
-        if not traded and not orphaned.empty:
+
+        # A link delivering into the pool from no country of its own comes from outside
+        # the model, like an import: that is supply, so every country gets its own
+        supply = orphaned[delivers.reindex(orphaned).to_numpy()]
+        pool_links = pool_links.union(supply)
+
+        stranded = orphaned.difference(supply)
+        if not traded and not stranded.empty:
             raise ValueError(
                 f"Links on {eu_bus} without a country of their own would be left on "
-                f"the dropped pool: {orphaned.to_list()}"
+                f"the dropped pool: {stranded.to_list()}"
             )
 
         groups = dict(list(country.groupby(country)))
+
+        # A stock that is filled from outside the model, an import quota for instance,
+        # is one pool for all of Europe: split it rather than handing it out whole
+        overrides = {}
+        stores = n.stores.index[n.stores["bus"].isin(pool_buses)]
+        capped = ~n.stores.loc[stores, "e_nom_extendable"] & (
+            n.stores.loc[stores, "e_nom"] > 0
+        )
+        if capped.any():
+            overrides["Store"] = {
+                attr: n.stores.loc[stores, attr].where(
+                    ~capped, n.stores.loc[stores, attr] / len(countries)
+                )
+                for attr in ("e_nom", "e_initial")
+            }
+            logger.warning(
+                f"Fixed stock of {stores[capped].to_list()} split evenly over "
+                f"{len(countries)} countries."
+            )
 
         for name in countries:
             group = groups.get(name, pd.Series(dtype=object))
@@ -260,7 +290,7 @@ def regionalise_eu_buses(n: pypsa.Network) -> None:
             for c in ("Generator", "Store"):
                 static = n.components[c].static
                 on_pool = static.index[static["bus"].isin(pool_buses)]
-                copy_to_country(n, c, on_pool, name, bus_map)
+                copy_to_country(n, c, on_pool, name, bus_map, overrides.get(c))
             copy_to_country(n, "Link", pool_links, name, bus_map)
 
         # Drop the pooled supply now that every country has its own

@@ -259,6 +259,53 @@ def in_region(n: pypsa.Network, component: str, region: list[str] | None) -> pd.
     return country_grouper(n, component).isin(region)
 
 
+def import_direction(
+    n: pypsa.Network,
+    component: str,
+    region: list[str] | None,
+    cross_border: dict[str, pd.Series],
+) -> pd.Series:
+    """
+    Weight of a connector by the direction it carries an import in.
+
+    Connectors are counted by the direction they cross the region border in, see
+    `get_cross_border_components`.
+
+    A fuel bought outside the model crosses no border: its connector hangs off the
+    atmosphere it takes the embedded carbon from, which belongs to no country, and
+    reading a direction off that would make every foreign import an export of the
+    region. Such a connector counts wherever it arrives inside the region instead.
+    Its flow is measured at the same atmospheric port, so the efficiency turns it
+    into the energy delivered, the way the import limit reads these links.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Network to be optimized
+    component : str
+        Name of the component class
+    region : list[str] | None
+        Countries being part of region, or None for a study without one
+    cross_border : dict[str, pd.Series]
+        Sign per component, as returned by `get_cross_border_components`
+
+    Returns
+    -------
+    pd.Series
+        Weight per component
+    """
+    static = n.components[component].static
+    direction = cross_border[component].astype(float)
+
+    external = static["carrier"].str.contains("import", na=False)
+    if not external.any():
+        return direction
+
+    arriving = in_region(n, component, region) * static["efficiency"]
+
+    return direction.where(~external, arriving)
+
+
 def build_weighted_objective(
     n: pypsa.Network,
     mga_config: dict,
@@ -269,7 +316,9 @@ def build_weighted_objective(
     Build an objective function from the carrier weights given in the mga config.
 
     Import objectives weight the connectors crossing the region border by their
-    direction, everything else weights components by their carrier.
+    direction, everything else weights components by their carrier. A fuel bought
+    outside the model crosses no border and is counted where it arrives, see
+    `import_direction`.
 
     Only the region is measured. Capacities outside of it are fixed to the cost
     optimum anyway, but their dispatch stays free, so without the restriction a
@@ -328,7 +377,8 @@ def build_weighted_objective(
         for attr, carriers in attrs.items():
             w = carrier_weights(static, carriers)
             if cross_border is not None and component in cross_border:
-                w = cross_border[component].astype(float) * (w if carriers else 1.0)
+                direction = import_direction(n, component, region, cross_border)
+                w = direction * (w if carriers else 1.0)
             else:
                 # Whatever is not a connector counts where it sits: the primary energy
                 # a country buys for itself is an import, and the dispatch of an asset

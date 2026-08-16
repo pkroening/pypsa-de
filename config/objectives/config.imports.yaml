@@ -7,7 +7,9 @@ scenario:
     alternative_objectives:
       # Imports (everything entering the region)
       # - from a neighbour over any connector (Link, Line)
-      # - from outside the model (Generator)
+      # - from outside the model
+      #   - as the primary energy a country buys for itself (Generator)
+      #   - as a green fuel bought ready-made (Generator, Link)
 
       # Primary energy (PE)
       min-imports_PE:
@@ -20,9 +22,11 @@ scenario:
                 lignite: 1
                 gas: 1
                 uranium: 1
+                "import H2": 1
+                "import NH3": 1
             Link:
               p:
-                # ignored
+                # ignored, every crossing connector and every fuel bought outside
             Line:
               s:
                 # ignored
@@ -54,12 +58,19 @@ scenario:
       min-imports_PE_synfuel:
         weights:
           varying:
+            Generator:
+              p:
+                "import H2": 1
+                "import NH3": 1
             Link:
               p:
                 "H2 pipeline": 1
                 "H2 pipeline retrofitted": 1
                 "NH3 interface": 1
                 "methanol interface": 1
+                "import oil": 1
+                "import methanol": 1
+                "import gas": 1
 
       # # Electricity equivalents (ELEQ)
       # # Weights are the efficiency of each fuel's link into an AC bus
@@ -74,6 +85,8 @@ scenario:
       #           coal: 0.356
       #           lignite: 0.330
       #           gas: 0.570
+      #           "import H2": 0.500
+      #           "import NH3": 0.342
       #       Link:
       #         p:
       #           "oil interface": 0.350
@@ -82,6 +95,9 @@ scenario:
       #           "H2 pipeline retrofitted": 0.500
       #           "NH3 interface": 0.342
       #           "methanol interface": 0.405
+      #           "import oil": 0.350
+      #           "import methanol": 0.405
+      #           "import gas": 0.570
       #           DC: 1
       #       Line:
       #         s:
@@ -104,9 +120,16 @@ scenario:
       # min-imports_synfuel_ELEQ:
       #   weights:
       #     varying:
+      #       Generator:
+      #         p:
+      #           "import H2": 0.500
+      #           "import NH3": 0.342
       #       Link:
       #         p:
       #           "H2 pipeline": 0.500  # fuel cell
       #           "H2 pipeline retrofitted": 0.500
       #           "NH3 interface": 0.342  # cracker first: 0.6849 * 0.500
       #           "methanol interface": 0.405 # OCGT methanol
+      #           "import oil": 0.350
+      #           "import methanol": 0.405
+      #           "import gas": 0.570
