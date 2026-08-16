@@ -530,7 +530,7 @@ def set_mga_constraint(
             )
             constraints[NO_CO2_LEAKAGE] = (
                 co2_expr_out,
-                co2_out.sum(),
+                (1 + slack) * co2_out.sum(),
             )
     else:
         constraints = {
