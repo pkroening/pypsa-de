@@ -25,6 +25,8 @@ sector:
   # Reroute EU-wide commodity pools over one bus per country
   regionalise_eu_buses: true
   # Green fuels bought from outside the model, one option per country
+  solid_biomass_import:
+    enable: true
   imports:
     enable: true
 
