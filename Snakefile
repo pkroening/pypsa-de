@@ -292,10 +292,10 @@ rule purge:
             raise Exception(f"Input {do_purge}. Aborting purge.")
 
 
-rule dump_graph_config:
+rule dump_config:
     """Dump the current Snakemake configuration to a YAML file for graph generation."""
     output:
-        config_file=temp(resources("dag_final_config.yaml")),
+        config_file=temp(resources("config.yaml")),
     run:
         import yaml
 
