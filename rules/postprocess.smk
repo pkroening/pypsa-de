@@ -269,6 +269,8 @@ rule make_summary:
         + "csvs/individual/energy_balance_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
         nodal_energy_balance=RESULTS
         + "csvs/individual/nodal_energy_balance_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
+        co2_emissions=RESULTS
+        + "csvs/individual/co2_emissions_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
         prices=RESULTS
         + "csvs/individual/prices_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
         weighted_prices=RESULTS
@@ -356,6 +358,12 @@ rule make_global_summary:
             **config["scenario"],
             allow_missing=True,
         ),
+        co2_emissions=expand(
+            RESULTS
+            + "csvs/individual/co2_emissions_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
+            **config["scenario"],
+            allow_missing=True,
+        ),
         prices=expand(
             RESULTS
             + "csvs/individual/prices_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
@@ -385,6 +393,7 @@ rule make_global_summary:
         capacities=RESULTS + "csvs/capacities.csv",
         energy=RESULTS + "csvs/energy.csv",
         energy_balance=RESULTS + "csvs/energy_balance.csv",
+        co2_emissions=RESULTS + "csvs/co2_emissions.csv",
         capacity_factors=RESULTS + "csvs/capacity_factors.csv",
         metrics=RESULTS + "csvs/metrics.csv",
         curtailment=RESULTS + "csvs/curtailment.csv",
