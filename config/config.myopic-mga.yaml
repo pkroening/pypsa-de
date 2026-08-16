@@ -53,6 +53,10 @@ scenario:
     region:
     - DE
 
+    # Hold the emissions outside the region at their cost-optimal level, so that a
+    # regional objective cannot be met by shifting emissions rather than avoiding them.
+    co2_constraint_out_region: true
+
     # Objective functions
     alternative_objectives:
 

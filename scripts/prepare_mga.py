@@ -20,6 +20,7 @@ logger = logging.getLogger(__name__)
 pypsa.network.power_flow.logger.setLevel(logging.WARNING)
 
 NEAR_COST_OPTIMALITY: str = "near_cost_optimality"
+NO_CO2_LEAKAGE: str = "no_co2_leakage"
 
 
 def parse_optimization_sense(alternative_objective: str) -> int:
@@ -445,6 +446,14 @@ def set_mga_constraint(
     """
     Constrain the system costs to stay within the slack around the cost optimum.
 
+    With `co2_constraint_out_region` the emissions outside the region are held at their
+    cost-optimal level on top. A regional objective can otherwise be met by shifting
+    emissions rather than avoiding them: the network-wide CO2 limit frees whatever the
+    region saves and the rest of the model, free to redispatch within its share of the
+    slack, may take it up. The bound is one-sided, so it rules out the leak a `min-`
+    objective causes, not the mirror image of a `max-` one. It narrows the near-optimal
+    space for every objective alike, which keeps them comparable.
+
     The rows are scaled by `cost_constraint_factor` to avoid large right hand side:
     <https://support.gurobi.com/hc/en-us/articles/41980341859473-What-does-Model-contains-large-matrix-coefficient-range-objective-coefficients-rhs-bounds-mean>.
     The bound recorded on the GlobalConstraint stays unscaled, its dual does not: `mu` is off by 1/`cost_constraint_factor`.
@@ -510,6 +519,19 @@ def set_mga_constraint(
                 (1 + slack) * opex_out.sum(),
             ),
         }
+
+        if snakemake.params.mga.get("co2_constraint_out_region", False):
+            co2 = n_opt.statistics.energy_balance(
+                components=["Link"], bus_carrier="co2", groupby=country_grouper
+            )
+            _, co2_out = split_df_by_region(co2, region)
+            _, co2_expr_out = split_expression_by_region(
+                build_co2_expression(n), region
+            )
+            constraints[NO_CO2_LEAKAGE] = (
+                co2_expr_out,
+                co2_out.sum(),
+            )
     else:
         constraints = {
             NEAR_COST_OPTIMALITY: (
@@ -540,8 +562,8 @@ def unscale_cost_constraint_duals(n: pypsa.Network, mga_config: dict) -> None:
     Undo the scaling of `set_mga_constraint` on the shadow prices.
 
     `mu` is a price per unit of the right hand side, so scaling the rows by
-    `cost_constraint_factor` inflates it by the inverse. No-op on networks without a
-    cost constraint.
+    `cost_constraint_factor` inflates it by the inverse. Covers the emission bound the
+    same way, it is scaled along. No-op on networks without a cost constraint.
 
     Parameters
     ----------
@@ -554,7 +576,7 @@ def unscale_cost_constraint_duals(n: pypsa.Network, mga_config: dict) -> None:
     if gcs.empty:
         return
 
-    scaled = gcs.index.str.startswith(NEAR_COST_OPTIMALITY)
+    scaled = gcs.index.str.startswith((NEAR_COST_OPTIMALITY, NO_CO2_LEAKAGE))
     gcs.loc[scaled, "mu"] *= mga_config.get("cost_constraint_factor", 1e-3)
 
 
