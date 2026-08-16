@@ -163,6 +163,32 @@ def carrier_weights(static: pd.DataFrame, carriers: dict | None) -> pd.Series:
     return weights
 
 
+def in_region(n: pypsa.Network, component: str, region: list[str] | None) -> pd.Series:
+    """
+    Mask of the components that sit inside the region.
+
+    Grouped the same way the costs are, see `country_grouper`.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Network to be optimized
+    component : str
+        Name of the component class
+    region : list[str] | None
+        Countries being part of region, or None for a study without one
+
+    Returns
+    -------
+    pd.Series
+        Whether the component belongs to the region, all True if there is none
+    """
+    if not region:
+        return pd.Series(True, index=n.components[component].static.index)
+
+    return country_grouper(n, component).isin(region)
+
+
 def build_weighted_objective(
     n: pypsa.Network,
     mga_config: dict,
@@ -174,6 +200,10 @@ def build_weighted_objective(
 
     Import objectives weight the connectors crossing the region border by their
     direction, everything else weights components by their carrier.
+
+    Only the region is measured. Capacities outside of it are fixed to the cost
+    optimum anyway, but their dispatch stays free, so without the restriction a
+    regional objective would be met by redispatching the rest of the model.
 
     Parameters
     ----------
@@ -196,6 +226,8 @@ def build_weighted_objective(
         "weights"
     ]
 
+    region = mga_config.get("region", None)
+
     minimize_imports = "import" in alternative_objective
     cross_border = None
     if minimize_imports:
@@ -204,7 +236,6 @@ def build_weighted_objective(
                 "Maximizing imports is not supported: the positive part taken below "
                 "only bounds the flows from above when the objective is minimized."
             )
-        region = mga_config.get("region", None)
         if not region:
             raise ValueError(
                 "For optimization of cross border components a region has to be defined in the mga config."
@@ -216,33 +247,46 @@ def build_weighted_objective(
     for component, attrs in weights_config.get("static", {}).items():
         static = n.components[component].static
         extendable = static[f"{nominal_attrs[component]}_extendable"]
+        inside = in_region(n, component, region)
         for attr, carriers in attrs.items():
             weights[component][attr] = carrier_weights(static, carriers).where(
-                extendable, 0.0
+                extendable & inside, 0.0
             )
 
     for component, attrs in weights_config.get("varying", {}).items():
         static = n.components[component].static
         for attr, carriers in attrs.items():
             w = carrier_weights(static, carriers)
-            if cross_border is None:
-                pass
-            elif component in cross_border:
+            if cross_border is not None and component in cross_border:
                 w = cross_border[component].astype(float) * (w if carriers else 1.0)
             else:
-                # Assets rather than connectors, like the primary energy each country
-                # buys for itself, are an import wherever they sit inside the region
-                w = w.where(country_grouper(n, component).isin(region), 0.0)
+                # Whatever is not a connector counts where it sits: the primary energy
+                # a country buys for itself is an import, and the dispatch of an asset
+                # is only part of a regional objective inside the region
+                w = w.where(in_region(n, component, region), 0.0)
             weights[component][attr] = w
 
     terms = []
     for component, attrs in weights.items():
         for attr, w in attrs.items():
             variable = m[f"{component}-{attr}"]
-            expr = variable * w.reindex(variable.indexes["name"], fill_value=0)
+            # Components left without a weight, by their carrier or by the region, are
+            # dropped rather than carried along at zero: they would add nothing to the
+            # objective but one variable per snapshot to the positive part taken below
+            w = w.reindex(variable.indexes["name"], fill_value=0)
+            w = w[w != 0]
+            if w.empty:
+                continue
+            expr = variable.sel(name=w.index) * w
             if "snapshot" in variable.dims:
                 expr = expr * n.snapshot_weightings.objective
             terms.append(expr * sense)
+
+    if not terms:
+        raise ValueError(
+            f"None of the weights of {alternative_objective} apply to a component "
+            "of the network, inside the region."
+        )
 
     new_obj = merge(terms)
 

@@ -603,7 +603,9 @@ def add_carrier_buses(
     )
 
     fossils = ["coal", "gas", "oil", "lignite"]
-    if options["fossil_fuels"] and carrier in fossils:
+    # Uranium is bought from outside the model like a fossil fuel but is not one, so
+    # switching fossil fuels off must not leave the existing nuclear fleet unfuelled
+    if carrier == "uranium" or (options["fossil_fuels"] and carrier in fossils):
         suffix = ""
 
         if carrier == "oil" and cf_industry["oil_refining_emissions"] > 0:
