@@ -26,6 +26,7 @@ INDEX_COLS = {
     "energy_balance": 3,
     "nodal_energy_balance": 4,
     "co2_emissions": 2,
+    "co2_emissions_scope2": 2,
     "prices": 1,
     "weighted_prices": 1,
     "market_values": 1,
