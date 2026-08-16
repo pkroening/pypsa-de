@@ -1,0 +1,276 @@
+# SPDX-FileCopyrightText: Peter Kröning
+#
+# SPDX-License-Identifier: MIT
+"""
+Consumption based accounting of the CO2 carried along with traded electricity.
+"""
+
+import numpy as np
+import pandas as pd
+import pypsa
+
+from scripts._regional import country_grouper
+
+ELECTRICITY_CARRIERS = ["AC", "low voltage"]
+
+
+def electricity_buses(n: pypsa.Network) -> pd.Index:
+    """
+    Get the buses making up the national electricity pools.
+
+    Transmission and distribution are taken as one pool per country: the link between
+    them never crosses a border, so which of the two an asset hangs on does not matter
+    for the trade between countries, and rooftop generation is not left out.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Solved network
+
+    Returns
+    -------
+    pd.Index
+        Names of the electricity buses
+    """
+    return n.buses.index[n.buses["carrier"].isin(ELECTRICITY_CARRIERS)]
+
+
+def port_injections(n: pypsa.Network, buses: pd.Index) -> pd.DataFrame:
+    """
+    Calculate the power injected into `buses`, per component port and snapshot.
+
+    One-port components inject their dispatch, a branch injects whatever it does not
+    withdraw, so that the two ports of a lossy connector differ by its losses. Negative
+    values are withdrawals.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Solved network
+    buses : pd.Index
+        Buses to report the injections into
+
+    Returns
+    -------
+    pd.DataFrame
+        Snapshots by a ("component", "name", "country") column index
+    """
+    frames = []
+    for c in n.components[n.one_port_components | n.branch_components]:
+        static = c.static
+        if static.empty:
+            continue
+        for col in sorted(x for x in static.columns if x.startswith("bus")):
+            names = static.index[static[col].isin(buses)]
+            if names.empty:
+                continue
+            if c.name in n.one_port_components:
+                p = c.dynamic["p"][names] * static.loc[names, "sign"]
+            else:
+                p = -c.dynamic[f"p{col.removeprefix('bus')}"][names]
+            p.columns = pd.MultiIndex.from_arrays(
+                [
+                    [c.name] * len(names),
+                    names,
+                    static.loc[names, col].map(n.buses["country"]),
+                ],
+                names=["component", "name", "country"],
+            )
+            frames.append(p)
+
+    return pd.concat(frames, axis="columns")
+
+
+def electricity_emissions(n: pypsa.Network) -> pd.DataFrame:
+    """
+    Calculate the CO2 emitted while generating electricity, per country and snapshot.
+
+    A link that emits is charged to electricity in proportion to the energy it delivers
+    to an electricity bus, the usual energy allocation for cogeneration: a gas CHP is
+    split over power and heat, a gas boiler drops out and a plain turbine counts whole.
+    Ports on a CO2 bus stay out of the split, so what a plant captures neither dilutes
+    nor is charged to its output. Direct air capture delivers no energy at all and is
+    therefore left out of the power sector, with the region's own emissions.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Solved network
+
+    Returns
+    -------
+    pd.DataFrame
+        Snapshots by country, in tCO2 per hour
+    """
+    atmosphere = n.buses.index[n.buses["carrier"] == "co2"]
+    carbon = n.buses.index[n.buses["carrier"].str.startswith("co2")]
+    electricity = electricity_buses(n)
+
+    ports = sorted(x for x in n.links.columns if x.startswith("bus"))
+    emitting = n.links.index[n.links[ports].isin(atmosphere).any(axis="columns")]
+
+    zeros = pd.DataFrame(0.0, index=n.snapshots, columns=emitting)
+    emitted, to_electricity, to_energy = zeros.copy(), zeros.copy(), zeros.copy()
+    for col in ports:
+        bus = n.links.loc[emitting, col]
+        injection = -n.links_t[f"p{col.removeprefix('bus')}"][emitting]
+        output = injection.clip(lower=0)
+
+        emitted += injection.mul(bus.isin(atmosphere), axis="columns")
+        to_electricity += output.mul(bus.isin(electricity), axis="columns")
+        to_energy += output.mul(~bus.isin(carbon), axis="columns")
+
+    share = (to_electricity / to_energy).fillna(0.0)
+
+    return (emitted * share).T.groupby(country_grouper(n, "Link")).sum().T
+
+
+def trade_matrix(
+    n: pypsa.Network, injections: pd.DataFrame
+) -> tuple[list[str], pd.DataFrame, np.ndarray]:
+    """
+    Split the injections into what a country generates and what it imports.
+
+    A connector is cross-border when its electricity ports sit in more than one
+    country; everything else supplies the country it stands in. Imports are read off
+    the receiving port, so the losses on the way stay with the exporter.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Solved network
+    injections : pd.DataFrame
+        Injections into the electricity buses, see `port_injections`
+
+    Returns
+    -------
+    tuple[list[str], pd.DataFrame, np.ndarray]
+        Countries, generation as snapshots by country, and imports as an array of
+        snapshots by importing by exporting country
+    """
+    countries = sorted(injections.columns.get_level_values("country").unique())
+    position = {country: i for i, country in enumerate(countries)}
+
+    # The ports of one asset in one country net out first, so that the losses of the
+    # distribution grid are a withdrawal rather than a second, negative injection
+    net = injections.T.groupby(level=["component", "name", "country"], sort=False).sum()
+    sides = net.index.droplevel("country")
+    crossing = sides[sides.duplicated()].unique()
+
+    generation = (
+        net[~sides.isin(crossing)]
+        .clip(lower=0)
+        .groupby(level="country")
+        .sum()
+        .T.reindex(columns=countries, fill_value=0.0)
+    )
+
+    imports = np.zeros((len(n.snapshots), len(countries), len(countries)))
+    for key, connector in net[sides.isin(crossing)].groupby(
+        level=["component", "name"]
+    ):
+        exporters = connector.index.get_level_values("country")
+        if len(exporters) != 2:
+            raise NotImplementedError(
+                f"{key} connects the electricity of {sorted(exporters)} rather than "
+                "of two countries."
+            )
+        for side, other in ((0, 1), (1, 0)):
+            imports[:, position[exporters[side]], position[exporters[other]]] += (
+                connector.iloc[side].clip(lower=0).to_numpy()
+            )
+
+    return countries, generation, imports
+
+
+def consumption_intensity(
+    generation: pd.DataFrame, imports: np.ndarray, emissions: pd.DataFrame
+) -> pd.DataFrame:
+    """
+    Solve for the CO2 intensity of the electricity each country consumes.
+
+    Average participation: a country hands on a single mix, so what a neighbour buys
+    carries the intensity of everything that flowed in, the country's own generation
+    and its own imports alike. The intensities are therefore the solution of a linear
+    system per snapshot rather than a quantity to be read off, and that is what settles
+    transit: power reaching a country over a neighbour keeps the intensity of wherever
+    it was generated.
+
+    Parameters
+    ----------
+    generation : pd.DataFrame
+        Domestic generation, snapshots by country
+    imports : np.ndarray
+        Imports, snapshots by importing by exporting country
+    emissions : pd.DataFrame
+        Emissions of the domestic generation, snapshots by country
+
+    Returns
+    -------
+    pd.DataFrame
+        Snapshots by country, in tCO2 per MWh
+    """
+    inflow = generation.to_numpy() + imports.sum(axis=2)
+
+    # A country without any inflow in an hour consumes nothing and has no intensity,
+    # its row would otherwise be empty and the system singular
+    idle = inflow == 0
+    lhs = -imports.copy()
+    diagonal = np.arange(generation.shape[1])
+    lhs[:, diagonal, diagonal] = np.where(idle, 1.0, inflow)
+
+    rhs = emissions.reindex(columns=generation.columns, fill_value=0.0).to_numpy()
+
+    # numpy reads a two dimensional right hand side as a matrix, not as one vector
+    # per snapshot, so the stack of vectors is spelled out
+    solution = np.linalg.solve(lhs, np.where(idle, 0.0, rhs)[..., np.newaxis])
+
+    return pd.DataFrame(
+        solution[..., 0], index=generation.index, columns=generation.columns
+    )
+
+
+def traded_emissions(n: pypsa.Network) -> pd.DataFrame:
+    """
+    Calculate the CO2 of electricity generation, before and after trade, per country.
+
+    Scope 1 of a country's power sector is what it burns for electricity itself, scope
+    2 of its electricity is what was emitted elsewhere for the electricity it buys.
+    Netting off what it sold on leaves the consumption based figure, which adds up to
+    the same total over the whole network as generation does.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Solved network
+
+    Returns
+    -------
+    pd.DataFrame
+        Countries by "generated", "imported", "exported" and "consumed", in tCO2
+    """
+    injections = port_injections(n, electricity_buses(n))
+    emissions = electricity_emissions(n)
+    countries, generation, imports = trade_matrix(n, injections)
+    intensity = consumption_intensity(generation, imports, emissions)
+
+    weighting = n.snapshot_weightings["objective"].to_numpy()
+    # Every flow leaves its exporter carrying that exporter's intensity
+    traded = imports * intensity.to_numpy()[:, np.newaxis, :] * weighting[:, None, None]
+
+    traded_emissions = pd.DataFrame(
+        {
+            "generated": emissions.reindex(columns=countries, fill_value=0.0)
+            .mul(weighting, axis="index")
+            .sum(),
+            "imported": pd.Series(traded.sum(axis=(0, 2)), index=countries),
+            "exported": pd.Series(traded.sum(axis=(0, 1)), index=countries),
+        }
+    ).rename_axis("country")
+    traded_emissions["consumed"] = (
+        traded_emissions["generated"]
+        + traded_emissions["imported"]
+        - traded_emissions["exported"]
+    )
+
+    return traded_emissions

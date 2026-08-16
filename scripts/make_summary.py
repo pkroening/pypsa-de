@@ -11,6 +11,7 @@ import logging
 import pandas as pd
 import pypsa
 
+from scripts._carbon_flow import traded_emissions
 from scripts._helpers import configure_logging, set_scenario_config
 from scripts._regional import country_grouper
 
@@ -23,6 +24,7 @@ OUTPUTS = [
     "energy",
     "energy_balance",
     "co2_emissions",
+    "co2_emissions_scope2",
     "capacity_factors",
     "metrics",
     "curtailment",
@@ -243,6 +245,29 @@ def calculate_co2_emissions(n: pypsa.Network) -> pd.Series:
         groupby=[country_grouper, "carrier"],
         aggregate_across_components=True,
     )
+
+
+def calculate_co2_emissions_scope2(n: pypsa.Network) -> pd.Series:
+    """
+    Calculate the CO2 of electricity generation, before and after trade, per country.
+
+    "generated" is scope 1 of a country's power sector, "imported" is scope 2 of its
+    electricity, and "consumed" is the two netted against what it sold on, see
+    `_carbon_flow.traded_emissions`. Networks without an atmosphere bus yield nothing,
+    as in `calculate_co2_emissions`.
+
+    Returns
+    -------
+    pd.Series
+        MultiIndex Series with levels ["country", "quantity"]
+    """
+    if "co2" not in n.buses.carrier.values:
+        return pd.Series(
+            index=pd.MultiIndex.from_arrays([[], []], names=["country", "quantity"]),
+            dtype=float,
+        )
+
+    return traded_emissions(n).rename_axis(columns="quantity").stack()
 
 
 def calculate_metrics(n: pypsa.Network) -> pd.Series:

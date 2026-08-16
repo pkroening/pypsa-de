@@ -19,6 +19,7 @@ from make_summary import (
     calculate_capacities,  # noqa: F401
     calculate_capacity_factors,  # noqa: F401
     calculate_co2_emissions,  # noqa: F401
+    calculate_co2_emissions_scope2,  # noqa: F401
     calculate_costs,  # noqa: F401
     calculate_curtailment,  # noqa: F401
     calculate_energy,  # noqa: F401
