@@ -51,7 +51,7 @@ scenario:
     co2_constraint_out_region: true
 
     # Scales the near-optimal cost constraint away from gurobi's `large rhs` warning.
-    cost_constraint_factor: 1.0e-06
+    cost_constraint_factor: 1.0e-03
 
     # Add objective functions by using snakemake flags:
     # --configfile config/objectives/config.*.yaml
