@@ -56,4 +56,4 @@ scenario:
       co2: 1.0
 
     # Add objective functions by using snakemake flags:
-    # --configfile config/objectives/config.*.yaml
+    # --configfile config/objectives/config.obj.*.yaml
