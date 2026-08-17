@@ -530,6 +530,14 @@ def set_mga_constraint(
     row a neighbour may run far past its own cost optimum as long as another neighbour
     saves the same amount, so the deviation is paid out of a budget no actor owns.
 
+    Assets belonging to no country get no cost row: `regionalise_eu_buses` moves every
+    euro to the country that spends it and refuses to leave a cost-bearing asset behind,
+    so all that is left on that group is the `co2 atmosphere` store. Its only marginal
+    cost is the perturbation `noisy_costs` adds and its flow is the emissions of the
+    whole network, so a ceiling on the cost of the group is a floor under those
+    emissions. A foreign country whose cost optimum comes out negative is refused for
+    the same reason. Emissions keep a bound of their own, see below.
+
     With `co2_constraint: slack` the emissions of every foreign country are held near
     their cost-optimal level on top. A national objective can otherwise be met by
     shifting emissions rather than avoiding them: the network-wide CO2 limit frees
@@ -616,9 +624,17 @@ def set_mga_constraint(
 
         opex_foreign_opt = opex_foreign.groupby(level="country").sum()
         for foreign, expr in group_expression_by_country(opex_expr_foreign).items():
-            constraints[f"{NEAR_COST_OPTIMALITY}_{foreign or NO_COUNTRY}"] = (
+            if not foreign:
+                continue
+            bound = opex_foreign_opt.get(foreign, 0.0)
+            if bound < 0:
+                raise ValueError(
+                    f"Operational cost of {foreign} is negative: {bound}. The row would "
+                    "hold down the quantity it measures rather than cap it."
+                )
+            constraints[f"{NEAR_COST_OPTIMALITY}_{foreign}"] = (
                 expr,
-                add_headroom(opex_foreign_opt.get(foreign, 0.0), slack_foreign),
+                add_headroom(bound, slack_foreign),
                 factors["costs"],
             )
 

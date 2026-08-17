@@ -166,6 +166,11 @@ def regionalise_eu_buses(n: pypsa.Network) -> None:
     part of that chain: each country buys its own, so the cost of an import belongs
     to the country making it rather than to the pool it used to arrive on.
 
+    Cost left on an asset without a country afterwards is an error: the mga cost split
+    has no row to catch it, see `set_mga_constraint`. Checked here rather than there
+    because `noisy_costs` perturbs every marginal cost before the split is built, which
+    leaves a bare accounting asset indistinguishable from a cost-bearing one.
+
     Parameters
     ----------
     n : pypsa.Network
@@ -319,7 +324,7 @@ def regionalise_eu_buses(n: pypsa.Network) -> None:
         stranded += static.index[(country_grouper(n, c) == "") & costly].to_list()
 
     if stranded:
-        logger.warning(
+        raise ValueError(
             f"Cost-bearing assets on a bus without a country, their cost falls "
             f"outside every country of the mga split: {stranded}"
         )
