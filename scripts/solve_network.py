@@ -1491,7 +1491,10 @@ if __name__ == "__main__":
 
         snakemake = mock_snakemake(
             "solve_sector_network_myopic_mga",
-            configfiles="config/test/config.myopic-mga.yaml",
+            configfiles=[
+                "config/myopic-mga/config.default.yaml",
+                "config/myopic-mga/config.test.yaml",
+            ],
             clusters="5",
             opts="",
             sector_opts="",
