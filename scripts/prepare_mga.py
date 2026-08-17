@@ -509,7 +509,7 @@ def constraint_factors(mga_config: dict) -> dict[str, float]:
     dict[str, float]
         Factor per quantity, "costs" and "co2"
     """
-    return {"costs": 1e-3, "co2": 1.0} | mga_config.get("constraint_factor", {})
+    return {"costs": 2e-3, "co2": 1.0} | mga_config.get("constraint_factor", {})
 
 
 def set_mga_constraint(

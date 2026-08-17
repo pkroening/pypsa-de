@@ -30,6 +30,9 @@ scenario:
     - 0.05
     - 0.10
 
+    constraint_factor:
+      costs: 5.0e-03
+
 solving:
   solver:
     name: gurobi

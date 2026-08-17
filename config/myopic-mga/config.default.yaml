@@ -51,8 +51,13 @@ scenario:
     co2_constraint_out_region: true
 
     # Scales the near-optimal constraints away from gurobi's `large rhs` warning.
+    # The cost row spans marginal to capital costs, a range no factor can shrink, so
+    # the factor only places that window: small enough to keep the right hand side of
+    # the out-of-region row below 1e9, large enough to keep the marginal cost entries
+    # clear of the feasibility tolerance. Depends on the size of the case, see the
+    # test config for a smaller one.
     constraint_factor:
-      costs: 1.0e-03
+      costs: 2.0e-03
       co2: 1.0
 
     # Add objective functions by using snakemake flags:
