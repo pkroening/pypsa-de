@@ -7,16 +7,8 @@ run:
   default_target_rule: "all_mga"
 
 countries:
-- AT
-- BE
-- CH
-- CZ
 - DE
-- DK
 - FR
-- LU
-- NL
-- PL
 
 snapshots:
   start: "2013-03-01"
@@ -28,7 +20,7 @@ clustering:
 
 scenario:
   clusters:
-  - 11
+  - 6
   planning_horizons:
   - 2030
   - 2040
