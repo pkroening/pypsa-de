@@ -47,7 +47,15 @@ scenario:
     - 0.100
     slack_initial_fraction: 0.5
     slack_foreign: 0.025
-    co2_constraint_foreign: true
+
+    # How to keep a national objective from shifting emissions abroad instead of
+    # avoiding them, the network-wide CO2 limit freeing whatever the country saves:
+    #   slack    - hold the emissions of every foreign country near their cost-optimal
+    #              level, within `slack_foreign`, on top of the network-wide limit
+    #   regional - replace the network-wide limit by one budget per country, each the
+    #              same share of its own 1990 emissions; nothing is freed to begin with
+    #   none     - network-wide limit only, the leak is left open
+    co2_constraint: slack
 
     # Scales the near-optimal constraints away from gurobi's `large rhs` warning.
     # The cost row spans marginal to capital costs, a range no factor can shrink, so

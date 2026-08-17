@@ -50,6 +50,7 @@ from scripts._helpers import (
     set_scenario_config,
     update_config_from_wildcards,
 )
+from scripts._regional import add_national_co2_limits
 from scripts.prepare_mga import unscale_constraint_duals
 from scripts.prepare_mga_regional import prepare_mga_regional
 
@@ -1298,6 +1299,9 @@ def extra_functionality(
         add_retrofit_gas_boiler_constraint(n, snapshots)
     else:
         add_co2_atmosphere_constraint(n, snapshots)
+
+    # No-op unless `add_co2limit` split the budget over the countries
+    add_national_co2_limits(n)
 
     if config["sector"]["enhanced_geothermal"]["enable"]:
         add_flexible_egs_constraint(n)

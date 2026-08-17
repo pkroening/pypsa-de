@@ -10,6 +10,7 @@ from linopy import LinearExpression, merge
 from pypsa.descriptors import nominal_attrs
 
 from scripts._regional import (
+    build_co2_expression,
     country_grouper,
     get_cross_border_components,
     group_expression_by_country,
@@ -139,30 +140,6 @@ def build_cost_objective(
         expr, _ = split_expression_by_country(expr, country)
 
     return expr.sum() * sense
-
-
-def build_co2_expression(n: pypsa.Network) -> LinearExpression:
-    """
-    Build the net CO2 emissions of the network as a linear expression.
-
-    The counterpart of `n.statistics.energy_balance` on the atmosphere bus, grouped by
-    country in the same way, see `country_grouper`: what the emitting links put into the
-    atmosphere, less what direct air capture and biogenic capture take back out again.
-    Only links reach the bus, the store on it merely accounts for the total.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Network to be optimized
-
-    Returns
-    -------
-    LinearExpression
-        Emissions grouped by component and country
-    """
-    return n.optimize.expressions.energy_balance(
-        components=["Link"], bus_carrier="co2", groupby=country_grouper
-    )
 
 
 def build_co2_objective(
@@ -553,13 +530,17 @@ def set_mga_constraint(
     row a neighbour may run far past its own cost optimum as long as another neighbour
     saves the same amount, so the deviation is paid out of a budget no actor owns.
 
-    With `co2_constraint_foreign` the emissions of every foreign country are held near
+    With `co2_constraint: slack` the emissions of every foreign country are held near
     their cost-optimal level on top. A national objective can otherwise be met by
     shifting emissions rather than avoiding them: the network-wide CO2 limit frees
     whatever the country saves and the rest of the model, free to redispatch within its
     share of the slack, may take it up. The bound is one-sided, so it rules out the leak
     a `min-` objective causes, not the mirror image of a `max-` one. It narrows the
     near-optimal space for every objective alike, which keeps them comparable.
+
+    `co2_constraint: regional` closes the same leak at its source instead, by giving
+    every country a CO2 budget of its own, see `add_national_co2_limits`. Nothing is
+    freed for a neighbour to take up, so no row is needed here.
 
     The rows are scaled by `constraint_factors` to avoid large right hand side:
     <https://support.gurobi.com/hc/en-us/articles/41980341859473-What-does-Model-contains-large-matrix-coefficient-range-objective-coefficients-rhs-bounds-mean>.
@@ -641,7 +622,7 @@ def set_mga_constraint(
                 factors["costs"],
             )
 
-        if snakemake.params.mga.get("co2_constraint_foreign", False):
+        if snakemake.params.mga.get("co2_constraint", "none") == "slack":
             co2 = n_opt.statistics.energy_balance(
                 components=["Link"], bus_carrier="co2", groupby=country_grouper
             )

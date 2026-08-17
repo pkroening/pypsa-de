@@ -28,6 +28,7 @@ from scripts._helpers import (
     set_scenario_config,
     update_config_from_wildcards,
 )
+from scripts._regional import NATIONAL_CO2_LIMIT, national_co2_limit_name
 from scripts.add_electricity import (
     attach_storageunits,
     attach_stores,
@@ -1324,7 +1325,7 @@ def add_dac(n, costs, spatial):
     )
 
 
-def add_co2limit(n, options, co2_totals_file, countries, nyears, limit):
+def add_co2limit(n, options, co2_totals_file, countries, nyears, limit, regional=False):
     """
     Add a global CO2 emissions constraint to the network.
 
@@ -1343,6 +1344,13 @@ def add_co2limit(n, options, co2_totals_file, countries, nyears, limit):
         Number of years for the CO2 budget, by default 1.0
     limit : float, optional
         CO2 limit as a fraction of 1990 levels
+    regional : bool, optional
+        Add one limit per country, each on the same share of its own 1990 emissions,
+        instead of a single limit on their sum. Abatement then has to happen where the
+        emissions are rather than wherever it is cheapest, and what one country saves no
+        longer frees the same amount for its neighbours. Materialised per country by
+        `add_national_co2_limits`, the network-wide limit by
+        `add_co2_atmosphere_constraint`.
 
     Returns
     -------
@@ -1367,9 +1375,21 @@ def add_co2limit(n, options, co2_totals_file, countries, nyears, limit):
     # convert Mt to tCO2
     co2_totals = 1e6 * pd.read_csv(co2_totals_file, index_col=0)
 
-    co2_limit = co2_totals.loc[countries, sectors].sum().sum()
+    co2_limit = co2_totals.loc[countries, sectors].sum(axis="columns")
 
     co2_limit *= limit * nyears
+
+    if regional:
+        logger.info(f"Splitting the CO2 budget over {len(co2_limit)} countries")
+        n.add(
+            "GlobalConstraint",
+            [national_co2_limit_name(country) for country in co2_limit.index],
+            carrier_attribute="co2_emissions",
+            sense="<=",
+            type=NATIONAL_CO2_LIMIT,
+            constant=co2_limit.to_numpy(),
+        )
+        return
 
     n.add(
         "GlobalConstraint",
@@ -1377,7 +1397,7 @@ def add_co2limit(n, options, co2_totals_file, countries, nyears, limit):
         carrier_attribute="co2_emissions",
         sense="<=",
         type="co2_atmosphere",
-        constant=co2_limit,
+        constant=co2_limit.sum(),
     )
 
 
@@ -6686,6 +6706,7 @@ if __name__ == "__main__":
         snakemake.params.countries,
         nyears,
         limit,
+        regional=snakemake.params.co2_constraint == "regional",
     )
 
     maxext = snakemake.params["lines"]["max_extension"]
