@@ -489,6 +489,29 @@ def calculate_slack_myopic(
     return slack
 
 
+def constraint_factors(mga_config: dict) -> dict[str, float]:
+    """
+    Row scaling of the near-optimal constraints, one factor per quantity measured.
+
+    The cost rows span marginal to capital costs over a right hand side of the order
+    of the system cost and have to be scaled down. The emission row is a different
+    quantity in a different unit, already close to unity, so it defaults to no scaling:
+    a factor small enough for the costs drags it below the feasibility tolerance of the
+    solver, where the rest of the model stops seeing it.
+
+    Parameters
+    ----------
+    mga_config : dict
+        Configuration for mga study
+
+    Returns
+    -------
+    dict[str, float]
+        Factor per quantity, "costs" and "co2"
+    """
+    return {"costs": 1e-3, "co2": 1.0} | mga_config.get("constraint_factor", {})
+
+
 def set_mga_constraint(
     n: pypsa.Network,
     snakemake,
@@ -512,9 +535,9 @@ def set_mga_constraint(
     a `min-` objective causes, not the mirror image of a `max-` one. It narrows the
     near-optimal space for every objective alike, which keeps them comparable.
 
-    The rows are scaled by `cost_constraint_factor` to avoid large right hand side:
+    The rows are scaled by `constraint_factors` to avoid large right hand side:
     <https://support.gurobi.com/hc/en-us/articles/41980341859473-What-does-Model-contains-large-matrix-coefficient-range-objective-coefficients-rhs-bounds-mean>.
-    The bound recorded on the GlobalConstraint stays unscaled, its dual does not: `mu` is off by 1/`cost_constraint_factor`.
+    The bound recorded on the GlobalConstraint stays unscaled, its dual does not: `mu` is off by 1/factor.
 
     Parameters
     ----------
@@ -524,7 +547,7 @@ def set_mga_constraint(
     """
     m = n.model
 
-    factor = snakemake.params.mga.get("cost_constraint_factor", 1e-3)
+    factors = constraint_factors(snakemake.params.mga)
     slack = float(snakemake.wildcards.slack)
     if snakemake.params.foresight == "myopic":
         slack = calculate_slack_myopic(
@@ -576,11 +599,13 @@ def set_mga_constraint(
             f"{NEAR_COST_OPTIMALITY}_in_region": (
                 capex_expr_in + opex_expr_in,
                 calc_bound(capex_in, opex_in, capex_const_in),
+                factors["costs"],
             ),
             # decision variables just operation -> slack base operation
             f"{NEAR_COST_OPTIMALITY}_out_region": (
                 opex_expr_out,
                 (1 + slack_out) * opex_out.sum(),
+                factors["costs"],
             ),
         }
 
@@ -599,18 +624,20 @@ def set_mga_constraint(
             constraints[NO_CO2_LEAKAGE] = (
                 co2_expr_out,
                 co2_out_opt + slack_out * abs(co2_out_opt),
+                factors["co2"],
             )
     else:
         constraints = {
             NEAR_COST_OPTIMALITY: (
                 capex_expr.sum() + opex_expr.sum(),
                 calc_bound(capex, opex, capex_const),
+                factors["costs"],
             )
         }
 
     del n_opt
 
-    for cname, (expr, obj_bound) in constraints.items():
+    for cname, (expr, obj_bound, factor) in constraints.items():
         # Add globalconstraint object so dual variable can be registered (if it doesn't already exist)
         if cname not in n.global_constraints.index:
             n.add(
@@ -625,13 +652,13 @@ def set_mga_constraint(
         )
 
 
-def unscale_cost_constraint_duals(n: pypsa.Network, mga_config: dict) -> None:
+def unscale_constraint_duals(n: pypsa.Network, mga_config: dict) -> None:
     """
     Undo the scaling of `set_mga_constraint` on the shadow prices.
 
-    `mu` is a price per unit of the right hand side, so scaling the rows by
-    `cost_constraint_factor` inflates it by the inverse. Covers the emission bound the
-    same way, it is scaled along. No-op on networks without a cost constraint.
+    `mu` is a price per unit of the right hand side, so scaling a row by its factor
+    inflates it by the inverse. Each row is undone with the factor it went in with, see
+    `constraint_factors`. No-op on networks without a cost constraint.
 
     Parameters
     ----------
@@ -644,8 +671,9 @@ def unscale_cost_constraint_duals(n: pypsa.Network, mga_config: dict) -> None:
     if gcs.empty:
         return
 
-    scaled = gcs.index.str.startswith((NEAR_COST_OPTIMALITY, NO_CO2_LEAKAGE))
-    gcs.loc[scaled, "mu"] *= mga_config.get("cost_constraint_factor", 1e-3)
+    factors = constraint_factors(mga_config)
+    for prefix, quantity in ((NEAR_COST_OPTIMALITY, "costs"), (NO_CO2_LEAKAGE, "co2")):
+        gcs.loc[gcs.index.str.startswith(prefix), "mu"] *= factors[quantity]
 
 
 def prepare_mga(
