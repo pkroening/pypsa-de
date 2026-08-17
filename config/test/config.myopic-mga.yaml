@@ -14,14 +14,9 @@ countries:
 - DE
 - DK
 - FR
-- GB
 - LU
 - NL
-- "NO"
 - PL
-- SE
-- ES
-- IT
 
 snapshots:
   start: "2013-03-01"
@@ -33,7 +28,7 @@ clustering:
 
 scenario:
   clusters:
-  - 15
+  - 11
   planning_horizons:
   - 2030
   - 2040
