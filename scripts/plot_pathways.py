@@ -34,23 +34,23 @@ def _clean_columns(columns: pd.MultiIndex) -> pd.MultiIndex:
     )
 
 
-def _region_totals(
-    file_path: str, n_header: int, n_index: int, region: tuple, levels: list[str]
+def _country_totals(
+    file_path: str, n_header: int, n_index: int, country: str, levels: list[str]
 ) -> pd.DataFrame:
-    """Sum the rows located in `region` per `levels`."""
+    """Sum the rows located in `country` per `levels`."""
     df = pd.read_csv(
         file_path,
         index_col=list(range(n_index)),
         header=list(range(n_header)),
     )
     totals = (
-        df[df.index.get_level_values("location").str.startswith(region)]
+        df[df.index.get_level_values("location").str.startswith(country)]
         .groupby(level=levels, sort=False)
         .sum()
     )
     totals.columns = _clean_columns(totals.columns)
 
-    # Technologies absent from the region would only yield flat zero lines
+    # Technologies absent from the country would only yield flat zero lines
     return totals[(totals != 0).any(axis="columns")]
 
 
@@ -205,7 +205,7 @@ def _plot_stacked(
 def _plot_pathways(
     quantities: dict[str, pd.DataFrame],
     prop: str,
-    region_str: str,
+    country: str,
     save_path: Path,
     stacked: bool = False,
 ):
@@ -260,10 +260,10 @@ def _plot_pathways(
                     objectives,
                     slacks,
                     slack_range,
-                    region_str,
+                    country,
                     ylabel,
                     save_dir,
-                    f"{run_str}-{'_'.join(row)}_{region_str}.png",
+                    f"{run_str}-{'_'.join(row)}_{country}.png",
                 )
 
             if not stacked:
@@ -283,26 +283,26 @@ def _plot_pathways(
                     frame,
                     stack_labels,
                     stack_colors,
-                    f"{region_str} - {scenario} {slack_label}",
+                    f"{country} - {scenario} {slack_label}",
                     ylabel,
                     save_dir / "stacked",
-                    f"{run_str}-{scenario}_{slack_label}_{region_str}.png",
+                    f"{run_str}-{scenario}_{slack_label}_{country}.png",
                 )
 
     for fig, _ in filter(None, (obj_figure, slack_figure, stack_figure)):
         plt.close(fig)
 
 
-def plot_capacities(file_path: str, n_header: int, region: tuple, save_path: Path):
-    totals = _region_totals(
-        file_path, n_header, 3, region, levels=["component", "carrier"]
+def plot_capacities(file_path: str, n_header: int, country: str, save_path: Path):
+    totals = _country_totals(
+        file_path, n_header, 3, country, levels=["component", "carrier"]
     )
-    _plot_pathways({"": totals}, "capacities", ",".join(region), save_path)
+    _plot_pathways({"": totals}, "capacities", country, save_path)
 
 
-def plot_costs(file_path: str, n_header: int, region: tuple, save_path: Path):
-    totals = _region_totals(
-        file_path, n_header, 4, region, levels=["cost", "component", "carrier"]
+def plot_costs(file_path: str, n_header: int, country: str, save_path: Path):
+    totals = _country_totals(
+        file_path, n_header, 4, country, levels=["cost", "component", "carrier"]
     )
 
     # Not every technology has both cost types
@@ -317,7 +317,7 @@ def plot_costs(file_path: str, n_header: int, region: tuple, save_path: Path):
     _plot_pathways(
         {"capital": capital, "marginal": marginal, "total": capital + marginal},
         "costs",
-        ",".join(region),
+        country,
         save_path,
         stacked=True,
     )
@@ -339,7 +339,7 @@ if __name__ == "__main__":
     set_scenario_config(snakemake)
 
     # Currently, breaks for default (intended)
-    region = tuple(snakemake.params.mga.get("region", None))
+    country = snakemake.params.mga["country"]
 
     n_header = 6
 
@@ -348,13 +348,13 @@ if __name__ == "__main__":
     plot_capacities(
         file_path=snakemake.input.nodal_capacities,
         n_header=n_header,
-        region=region,
+        country=country,
         save_path=save_path,
     )
 
     plot_costs(
         file_path=snakemake.input.nodal_costs,
         n_header=n_header,
-        region=region,
+        country=country,
         save_path=save_path,
     )

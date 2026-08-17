@@ -90,7 +90,7 @@ def electricity_emissions(n: pypsa.Network) -> pd.DataFrame:
     split over power and heat, a gas boiler drops out and a plain turbine counts whole.
     Ports on a CO2 bus stay out of the split, so what a plant captures neither dilutes
     nor is charged to its output. Direct air capture delivers no energy at all and is
-    therefore left out of the power sector, with the region's own emissions.
+    therefore left out of the power sector, with the country's own emissions.
 
     Parameters
     ----------

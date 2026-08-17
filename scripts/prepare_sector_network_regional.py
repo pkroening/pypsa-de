@@ -144,7 +144,7 @@ def regionalise_eu_buses(n: pypsa.Network) -> None:
     PyPSA-Eur pools commodities like oil or coal on a single EU-wide bus that every
     consumer draws from directly, and buys the primary energy there on behalf of the
     whole model. Its cost then belongs to no country, which leaves it outside every
-    region of the mga cost split.
+    country of the mga cost split.
 
     Each country therefore gets its own supply chain: the primary energy generator,
     the conversion links above it and the commodity store, all pointing at a national
@@ -321,7 +321,7 @@ def regionalise_eu_buses(n: pypsa.Network) -> None:
     if stranded:
         logger.warning(
             f"Cost-bearing assets on a bus without a country, their cost falls "
-            f"outside every region of the mga split: {stranded}"
+            f"outside every country of the mga split: {stranded}"
         )
 
 

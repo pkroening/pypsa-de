@@ -6,60 +6,60 @@ import pypsa
 from linopy import LinearExpression
 
 
-def get_buses_of_regions(
+def get_buses_of_country(
     n: pypsa.Network,
-    region: list[str],
+    country: str,
     eu_assignment: str | None = None,
 ) -> tuple[pd.Index, pd.Index]:
     """
-    Get the buses in- and outside of the region.
+    Get the buses of the country and those of the foreign ones.
 
     Parameters
     ----------
     n : pypsa.Network
         Network to be optimized
-    region : list[str]
-        Countries being part of region
+    country : str
+        Country the study is about
     eu_assignment : str | None
-        Whether to assign the EU-wide buses to "in_region", "out_region", "both"
+        Whether to assign the EU-wide buses to "home", "foreign", "both"
         or, if None, to neither
 
     Returns
     -------
     tuple[pd.Index, pd.Index]
-        Buses inside, buses outside of region
+        Buses of the country, buses of the foreign countries
     """
     eu = n.buses["location"] == "EU"
-    inside = n.buses["country"].isin(region) & ~eu
-    outside = ~inside & ~eu
+    home = (n.buses["country"] == country) & ~eu
+    foreign = ~home & ~eu
 
-    if eu_assignment in ("in_region", "both"):
-        inside |= eu
-    if eu_assignment in ("out_region", "both"):
-        outside |= eu
+    if eu_assignment in ("home", "both"):
+        home |= eu
+    if eu_assignment in ("foreign", "both"):
+        foreign |= eu
 
-    return n.buses.index[inside], n.buses.index[outside]
+    return n.buses.index[home], n.buses.index[foreign]
 
 
 def get_cross_border_components(
-    region: list[str],
+    country: str,
     n: pypsa.Network,
     ignore_co2: bool = True,
 ) -> dict[str, pd.Series]:
     """
-    Sign the connectors crossing the region border: +1 into, -1 out of the region.
+    Sign the connectors crossing the border: +1 into, -1 out of the country.
 
     The sign is relative to `bus0`, so that multiplying it with the flow variable
     yields a positive value for an import and a negative one for an export.
 
     Parameters
     ----------
-    region : list[str]
-        Countries being part of region
+    country : str
+        Country the study is about
     n : pypsa.Network
         Network to be optimized
     ignore_co2 : bool
-        Treat co2 and atmosphere buses as being inside the region, so that
+        Treat co2 and atmosphere buses as being inside the country, so that
         emissions are not counted as a traded commodity
 
     Returns
@@ -70,11 +70,11 @@ def get_cross_border_components(
     if not n.transformers.empty:
         raise NotImplementedError("Cross-border transformers are not accounted for.")
 
-    buses_inside, buses_outside = get_buses_of_regions(
-        n=n, region=region, eu_assignment="out_region"
+    buses_home, buses_foreign = get_buses_of_country(
+        n=n, country=country, eu_assignment="foreign"
     )
     if ignore_co2:
-        buses_inside = buses_inside.union(
+        buses_home = buses_home.union(
             n.buses.index[n.buses.index.str.contains("co2|atmosphere")]
         )
 
@@ -82,8 +82,8 @@ def get_cross_border_components(
     for c in ("Line", "Link"):
         static = n.components[c].static
         bus_cols = [col for col in static.columns if col.startswith("bus")]
-        inside = static[bus_cols].isin(buses_inside)
-        outside = static[bus_cols].isin(buses_outside)
+        inside = static[bus_cols].isin(buses_home)
+        outside = static[bus_cols].isin(buses_foreign)
 
         # Unused ports fall in neither set, co2 buses in both; skip both cases
         crossing = inside ^ outside
@@ -110,7 +110,7 @@ def country_grouper(
     `groupby` argument of both `n.statistics` and `n.optimize.expressions`.
     The pypsa grouper reads a single port, which leaves everything anchored on an
     EU-wide commodity bus without a country: conventional generation is modelled
-    as a link from the EU fuel bus, so its costs would fall outside every region.
+    as a link from the EU fuel bus, so its costs would fall outside every country.
 
     The two halves of a lossy bidirectional link are one asset sharing one capacity,
     so the reversed copy is grouped with its forward link rather than with the
@@ -205,56 +205,78 @@ def national_buses(n: pypsa.Network, bus: str, nodes: pd.Index) -> pd.Series:
     return national.where(resolved, bus)
 
 
-def split_df_by_region(
-    df: pd.DataFrame, region: list[str]
+def split_df_by_country(
+    df: pd.DataFrame, country: str
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """
-    Split statistics grouped by country into their in- and out-of-region part.
+    Split statistics grouped by country into the country's and the foreign part.
 
     Parameters
     ----------
     df : pd.DataFrame
         Values with a "country" index level, as returned by the `n.statistics`
         accessor with `groupby=country_grouper`
-    region : list[str]
-        Countries being part of region
+    country : str
+        Country the study is about
 
     Returns
     -------
     tuple[pd.DataFrame, pd.DataFrame]
-        Values inside, values outside of region
+        Values of the country, values of the foreign countries
     """
-    in_region = df.index.get_level_values("country").isin(region)
+    home = df.index.get_level_values("country") == country
 
-    return df.loc[in_region], df.loc[~in_region]
+    return df.loc[home], df.loc[~home]
 
 
-def split_expression_by_region(
-    expr: LinearExpression, region: list[str]
+def split_expression_by_country(
+    expr: LinearExpression, country: str
 ) -> tuple[LinearExpression, LinearExpression]:
     """
-    Split an expression grouped by country into its in- and out-of-region part.
+    Split an expression grouped by country into the country's and the foreign part.
 
-    Uses the same country assignment as `split_df_by_region` does for the
-    corresponding `n.statistics` values.
+    Uses the same country assignment as `split_df_by_country` does for the
+    corresponding `n.statistics` values. Both halves keep their groups, so that the
+    foreign one can still be taken apart per country, see `group_expression_by_country`.
 
     Parameters
     ----------
     expr : LinearExpression
         Expression with a ("component", "country") group index, as returned by
         the `n.optimize.expressions` accessor with `groupby=country_grouper`
-    region : list[str]
-        Countries being part of region
+    country : str
+        Country the study is about
 
     Returns
     -------
     tuple[LinearExpression, LinearExpression]
-        Expression inside, expression outside of region
+        Expression of the country, expression of the foreign countries
     """
     groups = expr.indexes["group"]
-    in_region = groups.get_level_values("country").isin(region)
+    home = groups.get_level_values("country") == country
 
-    return (
-        expr.sel(group=groups[in_region]).sum(),
-        expr.sel(group=groups[~in_region]).sum(),
-    )
+    return expr.sel(group=groups[home]), expr.sel(group=groups[~home])
+
+
+def group_expression_by_country(expr: LinearExpression) -> dict[str, LinearExpression]:
+    """
+    Sum an expression grouped by component and country into one term per country.
+
+    Parameters
+    ----------
+    expr : LinearExpression
+        Expression with a ("component", "country") group index, as returned by
+        the `n.optimize.expressions` accessor with `groupby=country_grouper`
+
+    Returns
+    -------
+    dict[str, LinearExpression]
+        Scalar expression per country, the assets belonging to none under ""
+    """
+    groups = expr.indexes["group"]
+    countries = groups.get_level_values("country")
+
+    return {
+        country: expr.sel(group=groups[countries == country]).sum()
+        for country in countries.unique()
+    }
