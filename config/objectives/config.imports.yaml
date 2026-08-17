@@ -31,46 +31,46 @@ scenario:
               s:
                 # ignored
 
-      min-imports_PE_electricity:
-        weights:
-          varying:
-            Link:
-              p:
-                DC: 1
-            Line:
-              s:
-                AC: 1
+      # min-imports_PE_electricity:
+      #   weights:
+      #     varying:
+      #       Link:
+      #         p:
+      #           DC: 1
+      #       Line:
+      #         s:
+      #           AC: 1
 
-      min-imports_PE_fossil:
-        weights:
-          varying:
-            Generator:
-              p:
-                "oil primary": 1
-                coal: 1
-                lignite: 1
-                gas: 1
-            Link:
-              p:
-                "oil interface": 1
-                "gas pipeline": 1
+      # min-imports_PE_fossil:
+      #   weights:
+      #     varying:
+      #       Generator:
+      #         p:
+      #           "oil primary": 1
+      #           coal: 1
+      #           lignite: 1
+      #           gas: 1
+      #       Link:
+      #         p:
+      #           "oil interface": 1
+      #           "gas pipeline": 1
 
-      min-imports_PE_synfuel:
-        weights:
-          varying:
-            Generator:
-              p:
-                "import H2": 1
-                "import NH3": 1
-            Link:
-              p:
-                "H2 pipeline": 1
-                "H2 pipeline retrofitted": 1
-                "NH3 interface": 1
-                "methanol interface": 1
-                "import oil": 1
-                "import methanol": 1
-                "import gas": 1
+      # min-imports_PE_synfuel:
+      #   weights:
+      #     varying:
+      #       Generator:
+      #         p:
+      #           "import H2": 1
+      #           "import NH3": 1
+      #       Link:
+      #         p:
+      #           "H2 pipeline": 1
+      #           "H2 pipeline retrofitted": 1
+      #           "NH3 interface": 1
+      #           "methanol interface": 1
+      #           "import oil": 1
+      #           "import methanol": 1
+      #           "import gas": 1
 
       # # Electricity equivalents (ELEQ)
       # # Weights are the efficiency of each fuel's link into an AC bus
