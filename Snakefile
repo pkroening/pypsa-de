@@ -297,6 +297,7 @@ rule dump_config:
     """Dump the current Snakemake configuration to a YAML file for graph generation."""
     output:
         config_file=resources("config.yaml"),
+    priority: 101
     run:
         import yaml
 
