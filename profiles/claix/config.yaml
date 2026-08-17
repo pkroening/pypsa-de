@@ -46,7 +46,7 @@ latency-wait: 5
 keep-going: true
 
 default-resources:
-  slurm_account: default
+  slurm_account: thes2299
   runtime: 9min
   threads: 1
   mem_mb: 2540
