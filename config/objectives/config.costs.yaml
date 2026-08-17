@@ -7,6 +7,6 @@ scenario:
     alternative_objectives:
       # Costs
       min-capex:
-      max-capex:
+      # max-capex:
       min-opex:
-      max-opex:
+      # max-opex:
