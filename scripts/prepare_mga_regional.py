@@ -7,7 +7,7 @@ import pypsa
 
 from scripts._regional import (
     country_grouper,
-    get_buses_of_regions,
+    get_buses_of_country,
 )
 
 logger = logging.getLogger(__name__)
@@ -18,10 +18,11 @@ def prepare_mga_regional(
     snakemake,
 ) -> None:
     """
-    Replace everything outside the region by the cost-optimal network.
+    Replace every foreign country by the cost-optimal network.
 
-    Only the region is free to deviate from the cost optimum; outside of it the
-    cost-optimal capacities are fixed and may merely be redispatched.
+    Only the country the study is about is free to deviate from the cost optimum;
+    in the foreign ones the cost-optimal capacities are fixed and may merely be
+    redispatched.
 
     Parameters
     ----------
@@ -29,9 +30,9 @@ def prepare_mga_regional(
         Network to be optimized, modified in place
     snakemake
     """
-    region = snakemake.params.mga["region"]
-    buses_in, buses_out = get_buses_of_regions(
-        n=n, region=region, eu_assignment="in_region"
+    country = snakemake.params.mga["country"]
+    buses_home, buses_foreign = get_buses_of_country(
+        n=n, country=country, eu_assignment="home"
     )
 
     n_opt = pypsa.Network(snakemake.input.network_opt)
@@ -58,13 +59,14 @@ def prepare_mga_regional(
     partition = {}
     for name in names:
         if name == "Bus":
-            partition[name] = (buses_out, buses_in)
+            partition[name] = (buses_foreign, buses_home)
             continue
-        country, country_opt = country_grouper(n, name), country_grouper(n_opt, name)
+        countries = country_grouper(n, name)
+        countries_opt = country_grouper(n_opt, name)
         partition[name] = (
-            n.components[name].static.index[~country.isin(region) & (country != "")],
+            n.components[name].static.index[(countries != country) & (countries != "")],
             n_opt.components[name].static.index[
-                country_opt.isin(region) | (country_opt == "")
+                (countries_opt == country) | (countries_opt == "")
             ],
         )
 
@@ -80,14 +82,14 @@ def prepare_mga_regional(
         comp_opt.static[attrs] = comp_opt.static[[f"{attr}_opt" for attr in attrs]]
         comp_opt.static[[f"{attr}_extendable" for attr in attrs]] = False
 
-        out_region, in_region_opt = partition[name]
-        overlap = out_region.intersection(in_region_opt)
+        foreign, home_opt = partition[name]
+        overlap = foreign.intersection(home_opt)
         if not overlap.empty:
             raise RuntimeError(
-                f"There are {name}s both inside and outside of the region: {overlap.to_list()}"
+                f"There are {name}s both in {country} and abroad: {overlap.to_list()}"
             )
 
-        n.remove(name, out_region)
-        n_opt.remove(name, in_region_opt)
+        n.remove(name, foreign)
+        n_opt.remove(name, home_opt)
 
     n.merge(n_opt, components_to_skip=components_to_skip, inplace=True)

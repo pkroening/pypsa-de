@@ -7,13 +7,13 @@ scenario:
     alternative_objectives:
       # Netto emissions
 
-      # Regional (Scope 1)
+      # National (Scope 1)
       # Problem:
       # 1) Network-wide co2 limit is untouched
       # 2) Cost-reduction wants to emit more
-      # -> What the region avoids is left for the rest of the model
+      # -> What the country avoids is left for the rest of the model
       # Solution:
-      # A) Outer region near-cost-optimal CO2-constraints
+      # A) Near-cost-optimal CO2-constraints per foreign country
       # B) CO2 emission costs
       min-co2_emissions:
       # max-co2_emissions:

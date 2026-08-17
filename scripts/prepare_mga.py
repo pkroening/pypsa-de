@@ -10,10 +10,12 @@ from linopy import LinearExpression, merge
 from pypsa.descriptors import nominal_attrs
 
 from scripts._regional import (
+    build_co2_expression,
     country_grouper,
     get_cross_border_components,
-    split_df_by_region,
-    split_expression_by_region,
+    group_expression_by_country,
+    split_df_by_country,
+    split_expression_by_country,
 )
 
 logger = logging.getLogger(__name__)
@@ -21,6 +23,7 @@ pypsa.network.power_flow.logger.setLevel(logging.WARNING)
 
 NEAR_COST_OPTIMALITY: str = "near_cost_optimality"
 NO_CO2_LEAKAGE: str = "no_co2_leakage"
+NO_COUNTRY: str = "no_country"
 
 
 def parse_optimization_sense(alternative_objective: str) -> int:
@@ -132,37 +135,11 @@ def build_cost_objective(
     """
     expr = build_cost_expression(n, cost_type)
 
-    region = mga_config.get("region", None)
-    if region:
-        new_obj, _ = split_expression_by_region(expr, region)
-    else:
-        new_obj = expr.sum()
+    country = mga_config.get("country", None)
+    if country:
+        expr, _ = split_expression_by_country(expr, country)
 
-    return new_obj * sense
-
-
-def build_co2_expression(n: pypsa.Network) -> LinearExpression:
-    """
-    Build the net CO2 emissions of the network as a linear expression.
-
-    The counterpart of `n.statistics.energy_balance` on the atmosphere bus, grouped by
-    country in the same way, see `country_grouper`: what the emitting links put into the
-    atmosphere, less what direct air capture and biogenic capture take back out again.
-    Only links reach the bus, the store on it merely accounts for the total.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Network to be optimized
-
-    Returns
-    -------
-    LinearExpression
-        Emissions grouped by component and country
-    """
-    return n.optimize.expressions.energy_balance(
-        components=["Link"], bus_carrier="co2", groupby=country_grouper
-    )
+    return expr.sum() * sense
 
 
 def build_co2_objective(
@@ -174,14 +151,14 @@ def build_co2_objective(
     """
     Build an objective function for the CO2 emitted into the atmosphere.
 
-    `co2_emissions` measures the region alone, for the reason given in
-    `build_weighted_objective`. That is the region's own emissions and nothing else:
-    the network-wide CO2 limit frees whatever the region saves, so the rest of the
+    `co2_emissions` measures the country alone, for the reason given in
+    `build_weighted_objective`. That is the country's own emissions and nothing else:
+    the network-wide CO2 limit frees whatever the country saves, so the rest of the
     model may emit it instead, which `set_mga_constraint` can rule out.
 
     `co2_emissions_total` measures the whole network, which has no such leak. It
     rewards the rest of the model for redispatching too, though, so what it reports is
-    no longer the doing of the region alone.
+    no longer the doing of the country alone.
 
     Parameters
     ----------
@@ -201,13 +178,11 @@ def build_co2_objective(
     """
     expr = build_co2_expression(n)
 
-    region = mga_config.get("region", None)
-    if region and objective != "co2_emissions_total":
-        new_obj, _ = split_expression_by_region(expr, region)
-    else:
-        new_obj = expr.sum()
+    country = mga_config.get("country", None)
+    if country and objective != "co2_emissions_total":
+        expr, _ = split_expression_by_country(expr, country)
 
-    return new_obj * sense
+    return expr.sum() * sense
 
 
 def carrier_weights(static: pd.DataFrame, carriers: dict | None) -> pd.Series:
@@ -233,9 +208,9 @@ def carrier_weights(static: pd.DataFrame, carriers: dict | None) -> pd.Series:
     return weights
 
 
-def in_region(n: pypsa.Network, component: str, region: list[str] | None) -> pd.Series:
+def in_country(n: pypsa.Network, component: str, country: str | None) -> pd.Series:
     """
-    Mask of the components that sit inside the region.
+    Mask of the components that sit in the country.
 
     Grouped the same way the costs are, see `country_grouper`.
 
@@ -245,36 +220,36 @@ def in_region(n: pypsa.Network, component: str, region: list[str] | None) -> pd.
         Network to be optimized
     component : str
         Name of the component class
-    region : list[str] | None
-        Countries being part of region, or None for a study without one
+    country : str | None
+        Country the study is about, or None for a study without one
 
     Returns
     -------
     pd.Series
-        Whether the component belongs to the region, all True if there is none
+        Whether the component belongs to the country, all True if there is none
     """
-    if not region:
+    if not country:
         return pd.Series(True, index=n.components[component].static.index)
 
-    return country_grouper(n, component).isin(region)
+    return country_grouper(n, component) == country
 
 
 def import_direction(
     n: pypsa.Network,
     component: str,
-    region: list[str] | None,
+    country: str | None,
     cross_border: dict[str, pd.Series],
 ) -> pd.Series:
     """
     Weight of a connector by the direction it carries an import in.
 
-    Connectors are counted by the direction they cross the region border in, see
+    Connectors are counted by the direction they cross the border in, see
     `get_cross_border_components`.
 
     A fuel bought outside the model crosses no border: its connector hangs off the
     atmosphere it takes the embedded carbon from, which belongs to no country, and
     reading a direction off that would make every foreign import an export of the
-    region. Such a connector counts wherever it arrives inside the region instead.
+    country. Such a connector counts wherever it arrives in the country instead.
     Its flow is measured at the same atmospheric port, so the efficiency turns it
     into the energy delivered, the way the import limit reads these links.
 
@@ -284,8 +259,8 @@ def import_direction(
         Network to be optimized
     component : str
         Name of the component class
-    region : list[str] | None
-        Countries being part of region, or None for a study without one
+    country : str | None
+        Country the study is about, or None for a study without one
     cross_border : dict[str, pd.Series]
         Sign per component, as returned by `get_cross_border_components`
 
@@ -301,7 +276,7 @@ def import_direction(
     if not external.any():
         return direction
 
-    arriving = in_region(n, component, region) * static["efficiency"]
+    arriving = in_country(n, component, country) * static["efficiency"]
 
     return direction.where(~external, arriving)
 
@@ -315,14 +290,13 @@ def build_weighted_objective(
     """
     Build an objective function from the carrier weights given in the mga config.
 
-    Import objectives weight the connectors crossing the region border by their
-    direction, everything else weights components by their carrier. A fuel bought
-    outside the model crosses no border and is counted where it arrives, see
-    `import_direction`.
+    Import objectives weight the connectors crossing the border by their direction,
+    everything else weights components by their carrier. A fuel bought outside the
+    model crosses no border and is counted where it arrives, see `import_direction`.
 
-    Only the region is measured. Capacities outside of it are fixed to the cost
-    optimum anyway, but their dispatch stays free, so without the restriction a
-    regional objective would be met by redispatching the rest of the model.
+    Only the country is measured. Capacities abroad are fixed to the cost optimum
+    anyway, but their dispatch stays free, so without the restriction a national
+    objective would be met by redispatching the rest of the model.
 
     Parameters
     ----------
@@ -345,7 +319,7 @@ def build_weighted_objective(
         "weights"
     ]
 
-    region = mga_config.get("region", None)
+    country = mga_config.get("country", None)
 
     minimize_imports = "import" in alternative_objective
     cross_border = None
@@ -355,21 +329,21 @@ def build_weighted_objective(
                 "Maximizing imports is not supported: the positive part taken below "
                 "only bounds the flows from above when the objective is minimized."
             )
-        if not region:
+        if not country:
             raise ValueError(
-                "For optimization of cross border components a region has to be defined in the mga config."
+                "For optimization of cross border components a country has to be defined in the mga config."
             )
-        cross_border = get_cross_border_components(region, n)
+        cross_border = get_cross_border_components(country, n)
 
     weights = defaultdict(dict)
 
     for component, attrs in weights_config.get("static", {}).items():
         static = n.components[component].static
         extendable = static[f"{nominal_attrs[component]}_extendable"]
-        inside = in_region(n, component, region)
+        home = in_country(n, component, country)
         for attr, carriers in attrs.items():
             weights[component][attr] = carrier_weights(static, carriers).where(
-                extendable & inside, 0.0
+                extendable & home, 0.0
             )
 
     for component, attrs in weights_config.get("varying", {}).items():
@@ -377,13 +351,13 @@ def build_weighted_objective(
         for attr, carriers in attrs.items():
             w = carrier_weights(static, carriers)
             if cross_border is not None and component in cross_border:
-                direction = import_direction(n, component, region, cross_border)
+                direction = import_direction(n, component, country, cross_border)
                 w = direction * (w if carriers else 1.0)
             else:
                 # Whatever is not a connector counts where it sits: the primary energy
                 # a country buys for itself is an import, and the dispatch of an asset
-                # is only part of a regional objective inside the region
-                w = w.where(in_region(n, component, region), 0.0)
+                # is only part of a national objective inside the country
+                w = w.where(in_country(n, component, country), 0.0)
             weights[component][attr] = w
 
     terms = []
@@ -405,7 +379,7 @@ def build_weighted_objective(
     if not terms:
         raise ValueError(
             f"None of the weights of {alternative_objective} apply to a component "
-            "of the network, inside the region."
+            "of the network, inside the country."
         )
 
     new_obj = merge(terms)
@@ -512,6 +486,30 @@ def constraint_factors(mga_config: dict) -> dict[str, float]:
     return {"costs": 2e-3, "co2": 1.0} | mga_config.get("constraint_factor", {})
 
 
+def add_headroom(value: float, slack: float) -> float:
+    """
+    Relax a bound by a share of its magnitude.
+
+    The headroom is taken off the magnitude rather than scaling the value: once the
+    quantity is negative, a country being a net carbon sink or earning on its
+    dispatch, a factor on the bound would push it further down and tighten the
+    constraint instead of loosening it.
+
+    Parameters
+    ----------
+    value : float
+        Cost-optimal level of the quantity
+    slack : float
+        Share of its magnitude to grant on top
+
+    Returns
+    -------
+    float
+        Relaxed bound
+    """
+    return value + slack * abs(value)
+
+
 def set_mga_constraint(
     n: pypsa.Network,
     snakemake,
@@ -519,21 +517,30 @@ def set_mga_constraint(
     """
     Constrain the system costs to stay within the slack around the cost optimum.
 
-    Outside the region only dispatch is a decision, its capacities being fixed to the
-    cost optimum, so that row is bounded by `slack_out_region` rather than by `slack`.
-    The two measure different things: `slack` is the room the region gets to deviate,
-    `slack_out_region` is the room the rest of the model needs to serve what the region
-    shifts across the border. Tying them together caps a regional objective by how much
-    redispatch its neighbours can afford, which is not the near-optimality the study is
-    about. Falls back to `slack` when the key is unset.
+    The country the study is about gets one row over its capital and operational costs,
+    bounded by `slack`. In every foreign country only dispatch is a decision, its
+    capacities being fixed to the cost optimum, so those are bounded by
+    `slack_foreign` rather than by `slack`. The two measure different things: `slack`
+    is the room the country gets to deviate, `slack_foreign` is the room a neighbour
+    needs to serve what the country shifts across the border. Tying them together caps
+    a national objective by how much redispatch its neighbours can afford, which is not
+    the near-optimality the study is about. Falls back to `slack` when the key is unset.
 
-    With `co2_constraint_out_region` the emissions outside the region are held near
-    their cost-optimal level on top. A regional objective can otherwise be met by
+    The foreign countries get a row each rather than one over all of them: on a shared
+    row a neighbour may run far past its own cost optimum as long as another neighbour
+    saves the same amount, so the deviation is paid out of a budget no actor owns.
+
+    With `co2_constraint: slack` the emissions of every foreign country are held near
+    their cost-optimal level on top. A national objective can otherwise be met by
     shifting emissions rather than avoiding them: the network-wide CO2 limit frees
-    whatever the region saves and the rest of the model, free to redispatch within its
+    whatever the country saves and the rest of the model, free to redispatch within its
     share of the slack, may take it up. The bound is one-sided, so it rules out the leak
     a `min-` objective causes, not the mirror image of a `max-` one. It narrows the
     near-optimal space for every objective alike, which keeps them comparable.
+
+    `co2_constraint: regional` closes the same leak at its source instead, by giving
+    every country a CO2 budget of its own, see `add_national_co2_limits`. Nothing is
+    freed for a neighbour to take up, so no row is needed here.
 
     The rows are scaled by `constraint_factors` to avoid large right hand side:
     <https://support.gurobi.com/hc/en-us/articles/41980341859473-What-does-Model-contains-large-matrix-coefficient-range-objective-coefficients-rhs-bounds-mean>.
@@ -557,11 +564,11 @@ def set_mga_constraint(
             snakemake.params.planning_horizons,
         )
 
-    slack_out = snakemake.params.mga.get("slack_out_region", None)
-    if slack_out is None:
-        slack_out = slack
+    slack_foreign = snakemake.params.mga.get("slack_foreign", None)
+    if slack_foreign is None:
+        slack_foreign = slack
     else:
-        slack_out = float(slack_out)
+        slack_foreign = float(slack_foreign)
 
     def calc_bound(capex: pd.Series, opex: pd.Series, capex_const: pd.Series) -> float:
         # The expressions cover extendable capacities only, so the constant capex of the
@@ -581,51 +588,55 @@ def set_mga_constraint(
     opex_expr = build_cost_expression(n, "opex")
     capex_const = non_extendable_capex(n)
 
-    # Check whether to split by region
-    region = snakemake.params.mga.get("region", None)
-    if region:
-        capex_in, capex_out = split_df_by_region(capex, region)
-        opex_in, opex_out = split_df_by_region(opex, region)
-        capex_const_in, capex_const_out = split_df_by_region(capex_const, region)
-        capex_expr_in, capex_expr_out = split_expression_by_region(capex_expr, region)
-        opex_expr_in, opex_expr_out = split_expression_by_region(opex_expr, region)
+    # Check whether to split by country
+    country = snakemake.params.mga.get("country", None)
+    if country:
+        capex_home, _ = split_df_by_country(capex, country)
+        opex_home, opex_foreign = split_df_by_country(opex, country)
+        capex_const_home, _ = split_df_by_country(capex_const, country)
+        capex_expr_home, capex_expr_foreign = split_expression_by_country(
+            capex_expr, country
+        )
+        opex_expr_home, opex_expr_foreign = split_expression_by_country(
+            opex_expr, country
+        )
 
-        if not capex_expr_out.flat.empty:
+        if not capex_expr_foreign.flat.empty:
             raise RuntimeError(
-                "Decion variables outside the region are expected to not carry capital cost."
+                "Decision variables of the foreign countries are expected to not carry capital cost."
             )
 
         constraints = {
-            f"{NEAR_COST_OPTIMALITY}_in_region": (
-                capex_expr_in + opex_expr_in,
-                calc_bound(capex_in, opex_in, capex_const_in),
+            f"{NEAR_COST_OPTIMALITY}_{country}": (
+                capex_expr_home.sum() + opex_expr_home.sum(),
+                calc_bound(capex_home, opex_home, capex_const_home),
                 factors["costs"],
-            ),
-            # decision variables just operation -> slack base operation
-            f"{NEAR_COST_OPTIMALITY}_out_region": (
-                opex_expr_out,
-                (1 + slack_out) * opex_out.sum(),
-                factors["costs"],
-            ),
+            )
         }
 
-        if snakemake.params.mga.get("co2_constraint_out_region", False):
+        opex_foreign_opt = opex_foreign.groupby(level="country").sum()
+        for foreign, expr in group_expression_by_country(opex_expr_foreign).items():
+            constraints[f"{NEAR_COST_OPTIMALITY}_{foreign or NO_COUNTRY}"] = (
+                expr,
+                add_headroom(opex_foreign_opt.get(foreign, 0.0), slack_foreign),
+                factors["costs"],
+            )
+
+        if snakemake.params.mga.get("co2_constraint", "none") == "slack":
             co2 = n_opt.statistics.energy_balance(
                 components=["Link"], bus_carrier="co2", groupby=country_grouper
             )
-            _, co2_out = split_df_by_region(co2, region)
-            _, co2_expr_out = split_expression_by_region(
-                build_co2_expression(n), region
+            _, co2_foreign = split_df_by_country(co2, country)
+            _, co2_expr_foreign = split_expression_by_country(
+                build_co2_expression(n), country
             )
-            # Headroom on top of the cost-optimal level, taken off its magnitude rather
-            # than scaling it: once the rest of the model is a net sink, a factor on a
-            # negative bound would push it further down and tighten the constraint
-            co2_out_opt = co2_out.sum()
-            constraints[NO_CO2_LEAKAGE] = (
-                co2_expr_out,
-                co2_out_opt + slack_out * abs(co2_out_opt),
-                factors["co2"],
-            )
+            co2_foreign_opt = co2_foreign.groupby(level="country").sum()
+            for foreign, expr in group_expression_by_country(co2_expr_foreign).items():
+                constraints[f"{NO_CO2_LEAKAGE}_{foreign or NO_COUNTRY}"] = (
+                    expr,
+                    add_headroom(co2_foreign_opt.get(foreign, 0.0), slack_foreign),
+                    factors["co2"],
+                )
     else:
         constraints = {
             NEAR_COST_OPTIMALITY: (

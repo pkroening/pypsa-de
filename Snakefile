@@ -293,29 +293,6 @@ rule purge:
             raise Exception(f"Input {do_purge}. Aborting purge.")
 
 
-# fmt: off[next]
-rule purge_networks:
-    run:
-        import builtins
-
-        do_purge = builtins.input(
-            "Do you really want to delete all generated networks and results?\n"
-            "Delete all files in the folders above? [y/N] "
-        )
-        if do_purge == "y":
-
-            # Remove the directories and recreate them with .gitkeep
-            for dir_path in [r"resources/" + f"{RDIR}/networks", RESULTS]:
-                rmtree(dir_path, ignore_errors=True)
-                Path(dir_path).mkdir(parents=True, exist_ok=True)
-
-            print(
-                "Purging all generated networks."
-            )
-        else:
-            raise Exception(f"Input {do_purge}. Aborting purge.")
-
-
 rule dump_config:
     """Dump the current Snakemake configuration to a YAML file for graph generation."""
     output:

@@ -50,6 +50,7 @@ from scripts._helpers import (
     set_scenario_config,
     update_config_from_wildcards,
 )
+from scripts._regional import add_national_co2_limits
 from scripts.prepare_mga import unscale_constraint_duals
 from scripts.prepare_mga_regional import prepare_mga_regional
 
@@ -584,7 +585,7 @@ def prepare_network(
         n.stores.e_cyclic = False
         n.stores.e_initial = 0
 
-    if snakemake.params.get("mga", {}).get("region", None):
+    if snakemake.params.get("mga", {}).get("country", None):
         prepare_mga_regional(n, snakemake)
 
 
@@ -1299,6 +1300,9 @@ def extra_functionality(
     else:
         add_co2_atmosphere_constraint(n, snapshots)
 
+    # No-op unless `add_co2limit` split the budget over the countries
+    add_national_co2_limits(n)
+
     if config["sector"]["enhanced_geothermal"]["enable"]:
         add_flexible_egs_constraint(n)
 
@@ -1491,7 +1495,10 @@ if __name__ == "__main__":
 
         snakemake = mock_snakemake(
             "solve_sector_network_myopic_mga",
-            configfiles="config/test/config.myopic-mga.yaml",
+            configfiles=[
+                "config/myopic-mga/config.default.yaml",
+                "config/myopic-mga/config.test.yaml",
+            ],
             clusters="5",
             opts="",
             sector_opts="",

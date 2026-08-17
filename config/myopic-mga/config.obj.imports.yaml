@@ -5,7 +5,7 @@
 scenario:
   mga:
     alternative_objectives:
-      # Imports (everything entering the region)
+      # Imports (everything entering the country)
       # - from a neighbour over any connector (Link, Line)
       # - from outside the model
       #   - as the primary energy a country buys for itself (Generator)
