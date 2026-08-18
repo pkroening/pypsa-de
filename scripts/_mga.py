@@ -1,0 +1,319 @@
+# SPDX-FileCopyrightText: Peter Kröning
+#
+# SPDX-License-Identifier: MIT
+"""
+The quantities the mga study optimizes for and measures afterwards.
+
+A feature is defined once, by the carrier weights of the mga config, and is read twice:
+`prepare_mga` turns it into an objective function over the decision variables and
+`evaluate_feature` measures it on the solved network. Both go through
+`objective_weights`, so that what a run is optimized for is what is reported for it.
+"""
+
+import logging
+
+import pandas as pd
+import pypsa
+from pypsa.descriptors import nominal_attrs
+
+from scripts._regional import country_grouper, get_cross_border_components
+
+logger = logging.getLogger(__name__)
+
+NO_COUNTRY: str = "no_country"
+STATIC: str = "static"
+VARYING: str = "varying"
+
+
+def parse_optimization_sense(alternative_objective: str) -> int:
+    """
+    Parse the optimization sense of an alternate objective function.
+
+    Parameters
+    ----------
+    alternative_objective : str
+        Name of the alternate objective function, e.g. "min-capex"
+
+    Returns
+    -------
+    int
+        +1 for minimization, -1 for maximization
+    """
+    sense = alternative_objective.split(sep="-")[0]
+    if sense.startswith("min"):
+        return +1
+    if sense.startswith("max"):
+        return -1
+    raise ValueError(f"Could not parse optimization sense {sense}")
+
+
+def parse_feature(alternative_objective: str) -> str:
+    """
+    Parse the feature an alternate objective function optimizes for.
+
+    Parameters
+    ----------
+    alternative_objective : str
+        Name of the alternate objective function, e.g. "min-imports_PE"
+
+    Returns
+    -------
+    str
+        Name of the feature, e.g. "imports_PE"
+    """
+    return alternative_objective.split(sep="-", maxsplit=1)[-1]
+
+
+def measures_imports(feature: str) -> bool:
+    """
+    Whether a feature counts what enters the country rather than what happens in it.
+
+    Parameters
+    ----------
+    feature : str
+        Name of the feature or of the objective function measuring it
+
+    Returns
+    -------
+    bool
+        Whether the feature is about imports
+    """
+    return "import" in feature
+
+
+def get_feature_weights(mga_config: dict, feature: str) -> dict:
+    """
+    Look up the carrier weights a feature is defined by.
+
+    Parameters
+    ----------
+    mga_config : dict
+        Configuration for mga study
+    feature : str
+        Name of the feature, e.g. "imports_PE"
+
+    Returns
+    -------
+    dict
+        Weights per component, split into "static" and "varying" attributes
+    """
+    features = mga_config.get("features", None) or {}
+    if feature not in features:
+        raise ValueError(
+            f"There is no feature {feature} in the mga config to take weights from."
+        )
+
+    return (features[feature] or {})["weights"]
+
+
+def get_objective_weights(mga_config: dict, alternative_objective: str) -> dict:
+    """
+    Look up the carrier weights an alternate objective function is built from.
+
+    An objective without weights of its own optimizes for the feature of the same name,
+    so that a study measuring a quantity can search along it without defining it twice.
+
+    Parameters
+    ----------
+    mga_config : dict
+        Configuration for mga study
+    alternative_objective : str
+        Name of the alternate objective function, e.g. "min-imports_PE"
+
+    Returns
+    -------
+    dict
+        Weights per component, split into "static" and "varying" attributes
+    """
+    objective = mga_config["alternative_objectives"][alternative_objective] or {}
+    weights = objective.get("weights", None)
+    if weights is not None:
+        return weights
+
+    return get_feature_weights(mga_config, parse_feature(alternative_objective))
+
+
+def carrier_weights(static: pd.DataFrame, carriers: dict | None) -> pd.Series:
+    """
+    Spread the carrier weights of the mga config over the components.
+
+    Parameters
+    ----------
+    static : pd.DataFrame
+        Static data of the component class
+    carriers : dict | None
+        Weight per carrier, or None to weight nothing
+
+    Returns
+    -------
+    pd.Series
+        Weight per component
+    """
+    weights = pd.Series(0.0, index=static.index)
+    for carrier, const in (carriers or {}).items():
+        weights[static["carrier"] == carrier] = const
+
+    return weights
+
+
+def in_country(
+    n: pypsa.Network,
+    component: str,
+    country: str | None,
+    groupers: dict[str, pd.Series] | None = None,
+) -> pd.Series:
+    """
+    Mask of the components that sit in the country.
+
+    Grouped the same way the costs are, see `country_grouper`. That grouping is the
+    expensive part of measuring a feature and is the same for every country, so a caller
+    walking over more than one hands in a dictionary to keep it in.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Network to be measured
+    component : str
+        Name of the component class
+    country : str | None
+        Country the study is about, or None for a study without one
+    groupers : dict[str, pd.Series] | None
+        Country per component of the classes grouped so far, extended in place
+
+    Returns
+    -------
+    pd.Series
+        Whether the component belongs to the country, all True if there is none
+    """
+    if not country:
+        return pd.Series(True, index=n.components[component].static.index)
+
+    if groupers is None:
+        return country_grouper(n, component) == country
+
+    if component not in groupers:
+        groupers[component] = country_grouper(n, component)
+
+    return groupers[component] == country
+
+
+def import_direction(
+    n: pypsa.Network,
+    component: str,
+    country: str | None,
+    cross_border: dict[str, pd.Series],
+    groupers: dict[str, pd.Series] | None = None,
+) -> pd.Series:
+    """
+    Weight of a connector by the direction it carries an import in.
+
+    Connectors are counted by the direction they cross the border in, see
+    `get_cross_border_components`.
+
+    A fuel bought outside the model crosses no border: its connector hangs off the
+    atmosphere it takes the embedded carbon from, which belongs to no country, and
+    reading a direction off that would make every foreign import an export of the
+    country. Such a connector counts wherever it arrives in the country instead.
+    Its flow is measured at the same atmospheric port, so the efficiency turns it
+    into the energy delivered, the way the import limit reads these links.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Network to be measured
+    component : str
+        Name of the component class
+    country : str | None
+        Country the study is about, or None for a study without one
+    cross_border : dict[str, pd.Series]
+        Sign per component, as returned by `get_cross_border_components`
+    groupers : dict[str, pd.Series] | None
+        Country per component of the classes grouped so far, extended in place
+
+    Returns
+    -------
+    pd.Series
+        Weight per component
+    """
+    static = n.components[component].static
+    direction = cross_border[component].astype(float)
+
+    external = static["carrier"].str.contains("import", na=False)
+    if not external.any():
+        return direction
+
+    arriving = in_country(n, component, country, groupers) * static["efficiency"]
+
+    return direction.where(~external, arriving)
+
+
+def objective_weights(
+    n: pypsa.Network,
+    weights_config: dict,
+    country: str | None,
+    imports: bool = False,
+    groupers: dict[str, pd.Series] | None = None,
+) -> dict[tuple[str, str, str], pd.Series]:
+    """
+    Spread the carrier weights of the mga config over the decision variables.
+
+    Import features weight the connectors crossing the border by their direction,
+    everything else weights components by their carrier. A fuel bought outside the
+    model crosses no border and is counted where it arrives, see `import_direction`.
+
+    Only the country is measured. Capacities abroad are fixed to the cost optimum
+    anyway, but their dispatch stays free, so without the restriction a national
+    objective would be met by redispatching the rest of the model.
+
+    Components left without a weight, by their carrier or by the region, are dropped
+    rather than carried along at zero: they would add nothing but one variable per
+    snapshot to the positive part an import objective is taken over.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Network to be optimized or measured
+    weights_config : dict
+        Weights per component, see `get_weights_config`
+    country : str | None
+        Country the study is about, or None for a study without one
+    imports : bool
+        Whether to count the connectors crossing the border by their direction
+    groupers : dict[str, pd.Series] | None
+        Country per component of the classes grouped so far, extended in place
+
+    Returns
+    -------
+    dict[tuple[str, str, str], pd.Series]
+        Weight per component, keyed by attribute kind, component class and attribute
+    """
+    cross_border = get_cross_border_components(country, n) if imports else {}
+
+    weights = {}
+    for kind in (STATIC, VARYING):
+        for component, attrs in (weights_config.get(kind) or {}).items():
+            static = n.components[component].static
+            home = in_country(n, component, country, groupers)
+            direction = (
+                import_direction(n, component, country, cross_border, groupers)
+                if kind == VARYING and component in cross_border
+                else None
+            )
+            for attr, carriers in (attrs or {}).items():
+                w = carrier_weights(static, carriers)
+                if kind == STATIC:
+                    extendable = static[f"{nominal_attrs[component]}_extendable"]
+                    w = w.where(extendable & home, 0.0)
+                elif direction is not None:
+                    w = direction * (w if carriers else 1.0)
+                else:
+                    # Whatever is not a connector counts where it sits: the primary
+                    # energy a country buys for itself is an import, and the dispatch
+                    # of an asset is only part of a national objective inside the country
+                    w = w.where(home, 0.0)
+
+                w = w[w != 0]
+                if not w.empty:
+                    weights[(kind, component, attr)] = w
+
+    return weights

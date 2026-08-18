@@ -138,6 +138,7 @@ rule make_all_summaries:
         expand(RESULTS + "csvs/costs.csv"),
         expand(RESULTS + "csvs_mga/costs.csv"),
         expand(RESULTS + "csvs_mga/cumulative_costs.csv"),
+        expand(RESULTS + "csvs_mga/features.csv"),
 
 
 rule plot_all_summaries:

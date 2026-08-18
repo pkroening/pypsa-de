@@ -6,16 +6,7 @@ scenario:
   mga:
     alternative_objectives:
       # Technology flexibility
+      # Weights are those of the feature of the same name, see the default config
       min-tech_H2_El:
-        weights:
-          varying:
-            Link:
-              p:
-                "H2 Electrolysis": 1
       max-tech_H2_El:
-        weights:
-          varying:
-            Link:
-              p:
-                "H2 Electrolysis": 1
       # TODO

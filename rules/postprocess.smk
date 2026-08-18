@@ -518,6 +518,69 @@ rule make_summary_mga:
         scripts("make_summary_mga.py")
 
 
+rule evaluate_feature:
+    input:
+        networks=expand(
+            RESULTS
+            + "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.nc",
+            planning_horizons=config["scenario"]["planning_horizons"],
+            allow_missing=True,
+        ),
+    output:
+        features=RESULTS
+        + "csvs_mga/individual/features_s_{clusters}_{opts}_{sector_opts}{mga}.csv",
+    log:
+        RESULTS
+        + "logs/evaluate_feature/base_s_{clusters}_{opts}_{sector_opts}{mga}.log",
+    benchmark:
+        (
+            RESULTS
+            + "benchmarks/evaluate_feature/base_s_{clusters}_{opts}_{sector_opts}{mga}"
+        )
+    threads: 1
+    resources:
+        mem_mb=10000,
+    params:
+        mga=config_provider("scenario", "mga"),
+        planning_horizons=config_provider("scenario", "planning_horizons"),
+    message:
+        "Measuring the features of the pathway of {wildcards.clusters} clusters, {wildcards.opts} electric options and {wildcards.sector_opts} sector options"
+    script:
+        scripts("evaluate_feature.py")
+
+
+rule make_feature_summary:
+    input:
+        features=expand(
+            RESULTS
+            + "csvs_mga/individual/features_s_{clusters}_{opts}_{sector_opts}{mga}.csv",
+            **{
+                k: v
+                for k, v in scenario_wildcards().items()
+                if k != "planning_horizons"
+            },
+            allow_missing=True,
+        ),
+    output:
+        features=RESULTS + "csvs_mga/features.csv",
+    log:
+        logs("make_feature_summary.log"),
+    benchmark:
+        benchmarks("make_feature_summary")
+    localrule: True
+    threads: 1
+    resources:
+        mem_mb=4000,
+    params:
+        scenario=config_provider("scenario"),
+        mga=config_provider("scenario", "mga"),
+        RDIR=RDIR,
+    message:
+        "Collecting the measured features of all near optimal pathways"
+    script:
+        scripts("make_feature_summary.py")
+
+
 rule make_cumulative_costs:
     input:
         costs=RESULTS + "csvs/costs.csv",

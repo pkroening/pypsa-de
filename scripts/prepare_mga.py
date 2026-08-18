@@ -2,17 +2,23 @@
 #
 # SPDX-License-Identifier: MIT
 import logging
-from collections import defaultdict
 
 import pandas as pd
 import pypsa
 from linopy import LinearExpression, merge
 from pypsa.descriptors import nominal_attrs
 
+from scripts._mga import (
+    NO_COUNTRY,
+    get_objective_weights,
+    measures_imports,
+    objective_weights,
+    parse_feature,
+    parse_optimization_sense,
+)
 from scripts._regional import (
     build_co2_expression,
     country_grouper,
-    get_cross_border_components,
     group_expression_by_country,
     split_df_by_country,
     split_expression_by_country,
@@ -23,29 +29,6 @@ pypsa.network.power_flow.logger.setLevel(logging.WARNING)
 
 NEAR_COST_OPTIMALITY: str = "near_cost_optimality"
 NO_CO2_LEAKAGE: str = "no_co2_leakage"
-NO_COUNTRY: str = "no_country"
-
-
-def parse_optimization_sense(alternative_objective: str) -> int:
-    """
-    Parse the optimization sense of an alternate objective function.
-
-    Parameters
-    ----------
-    alternative_objective : str
-        Name of the alternate objective function, e.g. "min-capex"
-
-    Returns
-    -------
-    int
-        +1 for minimization, -1 for maximization
-    """
-    sense = alternative_objective.split(sep="-")[0]
-    if sense.startswith("min"):
-        return +1
-    if sense.startswith("max"):
-        return -1
-    raise ValueError(f"Could not parse optimization sense {sense}")
 
 
 def build_cost_expression(
@@ -185,102 +168,6 @@ def build_co2_objective(
     return expr.sum() * sense
 
 
-def carrier_weights(static: pd.DataFrame, carriers: dict | None) -> pd.Series:
-    """
-    Spread the carrier weights of the mga config over the components.
-
-    Parameters
-    ----------
-    static : pd.DataFrame
-        Static data of the component class
-    carriers : dict | None
-        Weight per carrier, or None to weight nothing
-
-    Returns
-    -------
-    pd.Series
-        Weight per component
-    """
-    weights = pd.Series(0.0, index=static.index)
-    for carrier, const in (carriers or {}).items():
-        weights[static["carrier"] == carrier] = const
-
-    return weights
-
-
-def in_country(n: pypsa.Network, component: str, country: str | None) -> pd.Series:
-    """
-    Mask of the components that sit in the country.
-
-    Grouped the same way the costs are, see `country_grouper`.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Network to be optimized
-    component : str
-        Name of the component class
-    country : str | None
-        Country the study is about, or None for a study without one
-
-    Returns
-    -------
-    pd.Series
-        Whether the component belongs to the country, all True if there is none
-    """
-    if not country:
-        return pd.Series(True, index=n.components[component].static.index)
-
-    return country_grouper(n, component) == country
-
-
-def import_direction(
-    n: pypsa.Network,
-    component: str,
-    country: str | None,
-    cross_border: dict[str, pd.Series],
-) -> pd.Series:
-    """
-    Weight of a connector by the direction it carries an import in.
-
-    Connectors are counted by the direction they cross the border in, see
-    `get_cross_border_components`.
-
-    A fuel bought outside the model crosses no border: its connector hangs off the
-    atmosphere it takes the embedded carbon from, which belongs to no country, and
-    reading a direction off that would make every foreign import an export of the
-    country. Such a connector counts wherever it arrives in the country instead.
-    Its flow is measured at the same atmospheric port, so the efficiency turns it
-    into the energy delivered, the way the import limit reads these links.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Network to be optimized
-    component : str
-        Name of the component class
-    country : str | None
-        Country the study is about, or None for a study without one
-    cross_border : dict[str, pd.Series]
-        Sign per component, as returned by `get_cross_border_components`
-
-    Returns
-    -------
-    pd.Series
-        Weight per component
-    """
-    static = n.components[component].static
-    direction = cross_border[component].astype(float)
-
-    external = static["carrier"].str.contains("import", na=False)
-    if not external.any():
-        return direction
-
-    arriving = in_country(n, component, country) * static["efficiency"]
-
-    return direction.where(~external, arriving)
-
-
 def build_weighted_objective(
     n: pypsa.Network,
     mga_config: dict,
@@ -290,13 +177,8 @@ def build_weighted_objective(
     """
     Build an objective function from the carrier weights given in the mga config.
 
-    Import objectives weight the connectors crossing the border by their direction,
-    everything else weights components by their carrier. A fuel bought outside the
-    model crosses no border and is counted where it arrives, see `import_direction`.
-
-    Only the country is measured. Capacities abroad are fixed to the cost optimum
-    anyway, but their dispatch stays free, so without the restriction a national
-    objective would be met by redispatching the rest of the model.
+    The weights are spread over the decision variables by `objective_weights`, which
+    `evaluate_feature` reads the same way off the solved network.
 
     Parameters
     ----------
@@ -315,14 +197,9 @@ def build_weighted_objective(
         Alternate objective function
     """
     m = n.model
-    weights_config = mga_config["alternative_objectives"][alternative_objective][
-        "weights"
-    ]
-
     country = mga_config.get("country", None)
 
-    minimize_imports = "import" in alternative_objective
-    cross_border = None
+    minimize_imports = measures_imports(alternative_objective)
     if minimize_imports:
         if sense < 0:
             raise NotImplementedError(
@@ -333,48 +210,25 @@ def build_weighted_objective(
             raise ValueError(
                 "For optimization of cross border components a country has to be defined in the mga config."
             )
-        cross_border = get_cross_border_components(country, n)
 
-    weights = defaultdict(dict)
-
-    for component, attrs in weights_config.get("static", {}).items():
-        static = n.components[component].static
-        extendable = static[f"{nominal_attrs[component]}_extendable"]
-        home = in_country(n, component, country)
-        for attr, carriers in attrs.items():
-            weights[component][attr] = carrier_weights(static, carriers).where(
-                extendable & home, 0.0
-            )
-
-    for component, attrs in weights_config.get("varying", {}).items():
-        static = n.components[component].static
-        for attr, carriers in attrs.items():
-            w = carrier_weights(static, carriers)
-            if cross_border is not None and component in cross_border:
-                direction = import_direction(n, component, country, cross_border)
-                w = direction * (w if carriers else 1.0)
-            else:
-                # Whatever is not a connector counts where it sits: the primary energy
-                # a country buys for itself is an import, and the dispatch of an asset
-                # is only part of a national objective inside the country
-                w = w.where(in_country(n, component, country), 0.0)
-            weights[component][attr] = w
+    weights = objective_weights(
+        n,
+        get_objective_weights(mga_config, alternative_objective),
+        country,
+        imports=minimize_imports,
+    )
 
     terms = []
-    for component, attrs in weights.items():
-        for attr, w in attrs.items():
-            variable = m[f"{component}-{attr}"]
-            # Components left without a weight, by their carrier or by the region, are
-            # dropped rather than carried along at zero: they would add nothing to the
-            # objective but one variable per snapshot to the positive part taken below
-            w = w.reindex(variable.indexes["name"], fill_value=0)
-            w = w[w != 0]
-            if w.empty:
-                continue
-            expr = variable.sel(name=w.index) * w
-            if "snapshot" in variable.dims:
-                expr = expr * n.snapshot_weightings.objective
-            terms.append(expr * sense)
+    for (_, component, attr), w in weights.items():
+        variable = m[f"{component}-{attr}"]
+        w = w.reindex(variable.indexes["name"], fill_value=0)
+        w = w[w != 0]
+        if w.empty:
+            continue
+        expr = variable.sel(name=w.index) * w
+        if "snapshot" in variable.dims:
+            expr = expr * n.snapshot_weightings.objective
+        terms.append(expr * sense)
 
     if not terms:
         raise ValueError(
@@ -412,7 +266,7 @@ def set_mga_objective(
         Name of the alternate objective function
     """
     sense = parse_optimization_sense(alternative_objective)
-    objective = alternative_objective.split(sep="-", maxsplit=1)[-1]
+    objective = parse_feature(alternative_objective)
 
     if objective in ("capex", "opex"):
         n.model.objective = build_cost_objective(n, mga_config, objective, sense)
