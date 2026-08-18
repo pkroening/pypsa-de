@@ -57,11 +57,33 @@ scenario:
     #   none     - network-wide limit only, the leak is left open
     co2_constraint: regional
 
-    # Quantities measured on every solved network by `evaluate_feature`, on top of the
-    # built-in costs and emissions. Same schema as the alternative objectives: an
-    # objective named `min-`/`max-` after a feature, and carrying no weights of its own,
-    # searches along exactly what is measured here.
+    # Quantities measured on every solved network by `evaluate_feature`, per country and
+    # for the network as a whole. Comment one out to stop measuring it.
+    #
+    # A feature carrying weights is measured from them, in the schema of the alternative
+    # objectives: an objective named `min-`/`max-` after it, and carrying no weights of
+    # its own, then searches along exactly what is measured here. Everything else is
+    # measured by a function of `evaluate_feature` reserving its name, which is what a
+    # quantity no objective can express, for want of a linear one, is to be added as.
+
     features:
+      # System costs
+      # Cover the non-extendable capacities as well, unlike the `capex` objective
+      cost:
+      capex:
+      opex:
+
+      # Emissions the country puts into the atmosphere itself (scope 1)
+      co2_emissions:
+
+      # Emissions of the power sector, followed across the border: what a country buys
+      # is scope 2 of its electricity, netting off what it sold on leaves the
+      # consumption based figure. Solves a linear system per snapshot, see `_carbon_flow`
+      co2_electricity_generated:
+      co2_electricity_imported:
+      co2_electricity_exported:
+      co2_electricity_consumed:
+
       # Imports (everything entering the country)
       # - from a neighbour over any connector (Link, Line)
       # - from outside the model

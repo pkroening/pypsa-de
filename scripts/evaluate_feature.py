@@ -12,6 +12,7 @@ therefore reports its own objective value under that feature.
 """
 
 import logging
+from collections.abc import Callable
 
 import pandas as pd
 import pypsa
@@ -167,16 +168,11 @@ def cost_features(n: pypsa.Network) -> dict[str, pd.Series]:
 
 def co2_features(n: pypsa.Network) -> dict[str, pd.Series]:
     """
-    Measure what the network emits, per country.
+    Measure the CO2 a country puts into the atmosphere itself, its scope 1.
 
-    `co2_emissions` is the CO2 a country puts into the atmosphere itself, its scope 1,
-    and the counterpart of the `co2_emissions` objective. The `co2_electricity` features
-    split the power sector off it and follow it across the border, see
-    `_carbon_flow.traded_emissions`: what a country buys is scope 2 of its electricity,
-    and netting it against what it sold on leaves the consumption based figure.
-
-    Networks without an atmosphere bus, electricity only ones, yield nothing: their
-    emissions are an attribute of the generator carriers rather than a flow.
+    The counterpart of the `co2_emissions` objective. Networks without an atmosphere
+    bus, electricity only ones, yield nothing: their emissions are an attribute of the
+    generator carriers rather than a flow.
 
     Parameters
     ----------
@@ -191,23 +187,72 @@ def co2_features(n: pypsa.Network) -> dict[str, pd.Series]:
     if "co2" not in n.buses.carrier.values:
         return {}
 
-    emissions = (
-        n.statistics.energy_balance(
-            components=["Link"], bus_carrier="co2", groupby=country_grouper
-        )
-        .groupby(level="country")
-        .sum()
+    emissions = n.statistics.energy_balance(
+        components=["Link"], bus_carrier="co2", groupby=country_grouper
     )
+
+    return {"co2_emissions": emissions.groupby(level="country").sum()}
+
+
+def co2_electricity_features(n: pypsa.Network) -> dict[str, pd.Series]:
+    """
+    Measure the CO2 of the power sector, before and after trade, per country.
+
+    Splits the power sector off the emissions of a country and follows it across the
+    border, see `_carbon_flow.traded_emissions`: what a country buys is scope 2 of its
+    electricity, and netting it against what it sold on leaves the consumption based
+    figure. Yields nothing on a network without an atmosphere bus, as `co2_features`.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Solved network
+
+    Returns
+    -------
+    dict[str, pd.Series]
+        Emissions per country, per feature
+    """
+    if "co2" not in n.buses.carrier.values:
+        return {}
+
     traded = traded_emissions(n)
 
-    return {"co2_emissions": emissions} | {
+    return {
         f"co2_electricity_{quantity}": traded[quantity] for quantity in traded.columns
+    }
+
+
+def built_in_features() -> dict[str, Callable[[pypsa.Network], dict[str, pd.Series]]]:
+    """
+    The features measured by a function of their own rather than by carrier weights.
+
+    Their names are reserved: a feature of the mga config is measured this way unless it
+    carries weights. Features sharing a function are measured in one go, so that leaving
+    one of them in the config is enough to pay for the whole group.
+
+    Returns
+    -------
+    dict[str, Callable[[pypsa.Network], dict[str, pd.Series]]]
+        Function measuring the feature, per feature
+    """
+    return {
+        "capex": cost_features,
+        "opex": cost_features,
+        "cost": cost_features,
+        "co2_emissions": co2_features,
+        "co2_electricity_generated": co2_electricity_features,
+        "co2_electricity_imported": co2_electricity_features,
+        "co2_electricity_exported": co2_electricity_features,
+        "co2_electricity_consumed": co2_electricity_features,
     }
 
 
 def evaluate_features(n: pypsa.Network, mga_config: dict) -> pd.Series:
     """
-    Measure every feature of the solved network.
+    Measures what the mga config asks for, in the order it asks for it. A feature
+    carrying weights is measured from them, everything else by the function reserving
+    its name, see `built_in_features`.
 
     Imports are the one quantity that has no total: what a country buys from a
     neighbour is not something the network as a whole imports, and adding the countries
@@ -229,15 +274,37 @@ def evaluate_features(n: pypsa.Network, mga_config: dict) -> pd.Series:
     countries = sorted(filter(None, n.buses["country"].dropna().unique()))
     regions = [*countries, NO_COUNTRY, TOTAL]
 
-    features = {}
-    for feature, values in (cost_features(n) | co2_features(n)).items():
-        measured = values.rename(index={"": NO_COUNTRY}).reindex(regions)
-        measured[TOTAL] = values.sum()
-        features[feature] = measured
+    requested = mga_config.get("features", None) or {}
+    built_in = built_in_features()
+    weighted = {
+        feature: "weights" in (spec or {}) for feature, spec in requested.items()
+    }
+
+    unknown = [f for f in requested if not weighted[f] and f not in built_in]
+    if unknown:
+        raise ValueError(
+            f"The features {unknown} carry no weights and none of them is measured by "
+            f"a function of its own. Available are {sorted(built_in)}."
+        )
+
+    measured = {}
+    for group in dict.fromkeys(
+        built_in[f] for f in requested if not weighted[f]
+    ):  # every group once, in the order the config asks for it
+        measured |= group(n)
 
     groupers = {}
-    for feature in mga_config.get("features", None) or {}:
-        measured = pd.Series(
+    features = {}
+    for feature in requested:
+        if not weighted[feature]:
+            # The group of a feature yields nothing where the network cannot carry it
+            values = measured.get(feature, pd.Series(dtype=float))
+            values = values.rename(index={"": NO_COUNTRY})
+            features[feature] = values.reindex(regions)
+            features[feature][TOTAL] = values.sum(min_count=1)
+            continue
+
+        values = pd.Series(
             {
                 country: evaluate_weighted_feature(
                     n, mga_config, feature, country, groupers
@@ -248,8 +315,8 @@ def evaluate_features(n: pypsa.Network, mga_config: dict) -> pd.Series:
         if not measures_imports(feature):
             # Measured without a country, which leaves every component weighted, rather
             # than added up over the countries, which would drop what belongs to none
-            measured[TOTAL] = evaluate_weighted_feature(n, mga_config, feature, None)
-        features[feature] = measured
+            values[TOTAL] = evaluate_weighted_feature(n, mga_config, feature, None)
+        features[feature] = values
 
     return pd.concat(features, names=["feature", "region"])
 
@@ -262,6 +329,9 @@ def check_objective(
 
     The two are the same quantity read off either side of the optimization, so they
     agree up to what the solver leaves between the flows and the variable bounding them.
+    Only the features measured from their weights are checked this way: a built-in one
+    is read off `n.statistics`, which the objective is built to match rather than to
+    reproduce, and the `capex` objective leaves out the non-extendable capacities.
 
     Parameters
     ----------
@@ -276,7 +346,8 @@ def check_objective(
     """
     feature = parse_feature(alternative_objective)
     country = mga_config.get("country", None)
-    if feature not in (mga_config.get("features", None) or {}) or not country:
+    spec = (mga_config.get("features", None) or {}).get(feature, None) or {}
+    if "weights" not in spec or not country:
         return
 
     value = parse_optimization_sense(alternative_objective) * features[feature, country]
