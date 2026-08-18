@@ -139,6 +139,15 @@ rule make_all_summaries:
         expand(RESULTS + "csvs_mga/costs.csv"),
         expand(RESULTS + "csvs_mga/cumulative_costs.csv"),
         expand(RESULTS + "csvs_mga/features.csv"),
+        expand(
+            RESULTS
+            + "csvs_mga/individual/constraints_s_{clusters}_{opts}_{sector_opts}{mga}.csv",
+            **{
+                k: v
+                for k, v in scenario_wildcards().items()
+                if k != "planning_horizons"
+            },
+        ),
 
 
 rule plot_all_summaries:

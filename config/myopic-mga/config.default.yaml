@@ -14,6 +14,11 @@ clustering:
 
 solving:
   runtime: 3h
+  options:
+    # Write the shadow price of every constraint back onto the network, rather than
+    # only the ones with a designated place, so `evaluate_constraint` sees the bounds
+    # of the components as well
+    assign_all_duals: true
 
 sector:
   regional_oil_demand: true

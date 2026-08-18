@@ -549,6 +549,36 @@ rule evaluate_feature:
         scripts("evaluate_feature.py")
 
 
+rule evaluate_constraint:
+    input:
+        networks=expand(
+            RESULTS
+            + "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.nc",
+            planning_horizons=config["scenario"]["planning_horizons"],
+            allow_missing=True,
+        ),
+    output:
+        constraints=RESULTS
+        + "csvs_mga/individual/constraints_s_{clusters}_{opts}_{sector_opts}{mga}.csv",
+    log:
+        RESULTS
+        + "logs/evaluate_constraint/base_s_{clusters}_{opts}_{sector_opts}{mga}.log",
+    benchmark:
+        (
+            RESULTS
+            + "benchmarks/evaluate_constraint/base_s_{clusters}_{opts}_{sector_opts}{mga}"
+        )
+    threads: 1
+    resources:
+        mem_mb=10000,
+    params:
+        planning_horizons=config_provider("scenario", "planning_horizons"),
+    message:
+        "Ranking the active constraints of the pathway of {wildcards.clusters} clusters, {wildcards.opts} electric options and {wildcards.sector_opts} sector options"
+    script:
+        scripts("evaluate_constraint.py")
+
+
 rule make_feature_summary:
     input:
         features=expand(
