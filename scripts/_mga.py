@@ -22,7 +22,7 @@ logger = logging.getLogger(__name__)
 
 NO_COUNTRY: str = "no_country"
 STATIC: str = "static"
-VARYING: str = "varying"
+DYNAMIC: str = "dynamic"
 
 
 def parse_optimization_sense(alternative_objective: str) -> int:
@@ -95,7 +95,7 @@ def get_feature_weights(mga_config: dict, feature: str) -> dict:
     Returns
     -------
     dict
-        Weights per component, split into "static" and "varying" attributes
+        Weights per component, split into "static" and "dynamic" attributes
     """
     features = mga_config.get("features", None) or {}
     if feature not in features:
@@ -123,7 +123,7 @@ def get_objective_weights(mga_config: dict, alternative_objective: str) -> dict:
     Returns
     -------
     dict
-        Weights per component, split into "static" and "varying" attributes
+        Weights per component, split into "static" and "dynamic" attributes
     """
     objective = mga_config["alternative_objectives"][alternative_objective] or {}
     weights = objective.get("weights", None)
@@ -287,16 +287,23 @@ def objective_weights(
     dict[tuple[str, str, str], pd.Series]
         Weight per component, keyed by attribute kind, component class and attribute
     """
+    unknown = set(weights_config) - {STATIC, DYNAMIC}
+    if unknown:
+        raise ValueError(
+            f"Weights are split into the {STATIC} and {DYNAMIC} attributes of a "
+            f"component, in the terms pypsa keeps them in, not into {sorted(unknown)}."
+        )
+
     cross_border = get_cross_border_components(country, n) if imports else {}
 
     weights = {}
-    for kind in (STATIC, VARYING):
+    for kind in (STATIC, DYNAMIC):
         for component, attrs in (weights_config.get(kind) or {}).items():
             static = n.components[component].static
             home = in_country(n, component, country, groupers)
             direction = (
                 import_direction(n, component, country, cross_border, groupers)
-                if kind == VARYING and component in cross_border
+                if kind == DYNAMIC and component in cross_border
                 else None
             )
             for attr, carriers in (attrs or {}).items():

@@ -54,12 +54,12 @@ def solved_values(
     attr : str
         Name of the attribute
     kind : str
-        Either "static" or "varying"
+        Either "static" or "dynamic"
 
     Returns
     -------
     pd.DataFrame | pd.Series
-        Snapshots by component for a varying attribute, value per component for a
+        Snapshots by component for a dynamic attribute, value per component for a
         static one
     """
     c = n.components[component]
