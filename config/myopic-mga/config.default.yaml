@@ -55,7 +55,7 @@ scenario:
     #   regional - replace the network-wide limit by one budget per country, each the
     #              same share of its own 1990 emissions; nothing is freed to begin with
     #   none     - network-wide limit only, the leak is left open
-    co2_constraint: slack
+    co2_constraint: regional
 
     # Scales the near-optimal constraints away from gurobi's `large rhs` warning.
     # The cost row spans marginal to capital costs, a range no factor can shrink, so
