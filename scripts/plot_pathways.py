@@ -11,12 +11,13 @@ import numpy as np
 import pandas as pd
 
 from scripts._helpers import configure_logging, set_scenario_config
+from scripts.make_global_summary import LEVELS
 
 logger = logging.getLogger(__name__)
 plt.switch_backend("Agg")
 plt.style.use("bmh")
 
-SCENARIO_LEVELS = ["cluster", "opt", "alternative_objectives", "slack"]
+SCENARIO_LEVELS = LEVELS[:-1]
 DEFAULT_LEGEND = {"loc": "outside right center"}
 STACKED_LEGEND = {"loc": "outside lower center", "ncol": 6, "fontsize": "small"}
 GRID_MAX_ROWS = 5
@@ -64,7 +65,7 @@ def _by_scenario(
     }
 
 
-def _panel_grid(n_panels: int, figsize: tuple = None):
+def _panel_grid(n_panels: int, figsize: tuple | None = None):
     """Wrap the panels into columns so they stay legible for many objectives."""
     ncols = ceil(n_panels / GRID_MAX_ROWS)
     nrows = ceil(n_panels / ncols)
@@ -103,7 +104,7 @@ def _reset(figure: tuple):
 
 
 def _finalize(
-    fig, axes, y_max, title, ylabel, save_dir: Path, filename, legend=DEFAULT_LEGEND
+    fig, axes, title, ylabel, save_dir: Path, filename, legend=DEFAULT_LEGEND
 ):
     fig.suptitle(title)
     fig.supylabel(ylabel)
@@ -114,8 +115,6 @@ def _finalize(
             if label not in labels:
                 handles.append(handle)
                 labels.append(label)
-        # if y_max > 0:
-        #     ax.set_ylim(0, y_max * 1.1)
     fig.legend(handles, labels, **legend)
 
     for ax in _bottom_axes(axes):
@@ -143,10 +142,6 @@ def _plot_technology(
     """One figure comparing objectives per slack, one comparing slacks per objective."""
     fig_obj, axes_obj = _reset(obj_figure)
     fig_slack, axes_slack = _reset(slack_figure)
-
-    y_max = max(
-        (y.max() for y in (*y_mga.values(), y_default) if y is not None), default=0
-    )
 
     for ax, slack in zip(axes_obj, slacks):
         ax.set_ylabel(f"s={float(slack):.0%}")
@@ -183,10 +178,8 @@ def _plot_technology(
                 zorder=2.01,
             )
 
-    _finalize(fig_obj, axes_obj, y_max, title, ylabel, save_dir / "comp_obj", filename)
-    _finalize(
-        fig_slack, axes_slack, y_max, title, ylabel, save_dir / "comp_slack", filename
-    )
+    _finalize(fig_obj, axes_obj, title, ylabel, save_dir / "comp_obj", filename)
+    _finalize(fig_slack, axes_slack, title, ylabel, save_dir / "comp_slack", filename)
 
 
 def _plot_stacked(
@@ -194,12 +187,8 @@ def _plot_stacked(
 ):
     """Stacked breakdown over all technologies of a single scenario."""
     fig, axes = _reset(figure)
-    values = frame.to_numpy()
-    axes[0].stackplot(x, values, labels=labels, colors=colors)
-    y_max = values.sum(axis=0).max() if len(values) else 0
-    _finalize(
-        fig, axes, y_max, title, ylabel, save_dir, filename, legend=STACKED_LEGEND
-    )
+    axes[0].stackplot(x, frame.to_numpy(), labels=labels, colors=colors)
+    _finalize(fig, axes, title, ylabel, save_dir, filename, legend=STACKED_LEGEND)
 
 
 def _plot_pathways(
@@ -341,7 +330,7 @@ if __name__ == "__main__":
     # Currently, breaks for default (intended)
     country = snakemake.params.mga["country"]
 
-    n_header = 5
+    n_header = len(LEVELS)
 
     save_path = Path(snakemake.output.pathways)
 
