@@ -534,7 +534,6 @@ rule plot_summary:
         balances=RESULTS + "graphs/balances-energy.pdf",
     log:
         RESULTS + "logs/plot_summary.log",
-    localrule: True
     threads: 2
     resources:
         mem_mb=10000,
