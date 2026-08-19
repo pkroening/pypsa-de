@@ -269,10 +269,6 @@ rule make_summary:
         + "csvs/individual/energy_balance_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
         nodal_energy_balance=RESULTS
         + "csvs/individual/nodal_energy_balance_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
-        co2_emissions=RESULTS
-        + "csvs/individual/co2_emissions_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
-        co2_emissions_scope2=RESULTS
-        + "csvs/individual/co2_emissions_scope2_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
         prices=RESULTS
         + "csvs/individual/prices_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
         weighted_prices=RESULTS
@@ -360,18 +356,6 @@ rule make_global_summary:
             **scenario_wildcards(),
             allow_missing=True,
         ),
-        co2_emissions=expand(
-            RESULTS
-            + "csvs/individual/co2_emissions_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
-            **scenario_wildcards(),
-            allow_missing=True,
-        ),
-        co2_emissions_scope2=expand(
-            RESULTS
-            + "csvs/individual/co2_emissions_scope2_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
-            **scenario_wildcards(),
-            allow_missing=True,
-        ),
         prices=expand(
             RESULTS
             + "csvs/individual/prices_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
@@ -401,8 +385,6 @@ rule make_global_summary:
         capacities=RESULTS + "csvs/capacities.csv",
         energy=RESULTS + "csvs/energy.csv",
         energy_balance=RESULTS + "csvs/energy_balance.csv",
-        co2_emissions=RESULTS + "csvs/co2_emissions.csv",
-        co2_emissions_scope2=RESULTS + "csvs/co2_emissions_scope2.csv",
         capacity_factors=RESULTS + "csvs/capacity_factors.csv",
         metrics=RESULTS + "csvs/metrics.csv",
         curtailment=RESULTS + "csvs/curtailment.csv",
