@@ -169,7 +169,7 @@ class _SolvingOptionsConfig(BaseModel):
     )
     transmission_losses: dict[str, str | int] = Field(
         {"mode": "tangents", "segments": 2},
-        description="Add piecewise linear approximation of transmission losses based on n segments with mode. Defaults to 0, which means losses are ignored.",
+        description="Piecewise linear approximation of transmission losses: `mode` is either 'tangents' or 'secants', `segments` the number of pieces. Set `segments: 0` to ignore losses.",
     )
     linearized_unit_commitment: bool = Field(
         True,

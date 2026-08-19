@@ -1138,7 +1138,7 @@ adjustments:
   electricity: false
   sector:
     factor:
-      links:
+      Link:
         electricity distribution grid:
           capital_cost: 1.0
     absolute: false
