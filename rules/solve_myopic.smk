@@ -6,7 +6,7 @@
 rule add_existing_baseyear:
     input:
         network=resources(
-            "networks/regional/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.nc"
+            "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_regional.nc"
         ),
         powerplants=resources("powerplants_s_{clusters}.csv"),
         costs=lambda w: resources(
@@ -63,7 +63,7 @@ rule add_brownfield:
     input:
         unpack(input_profile_tech_brownfield),
         network=resources(
-            "networks/regional/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.nc"
+            "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_regional.nc"
         ),
         network_p=solved_previous_horizon,  #solved network at previous time step
     output:

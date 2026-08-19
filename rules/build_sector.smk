@@ -1786,7 +1786,7 @@ rule prepare_sector_network_regional:
         ),
     output:
         network=resources(
-            "networks/regional/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.nc"
+            "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_regional.nc"
         ),
     log:
         logs(
