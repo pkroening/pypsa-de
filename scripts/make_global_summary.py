@@ -35,11 +35,16 @@ LEVELS = ["cluster", "opt", "alternative_objectives", "slack", "planning_horizon
 
 
 def alternatives(mga: dict) -> dict[tuple[str, str], str]:
-    """Wildcards of the cost optimal solution and of every near optimal one."""
+    """
+    Wildcards of the cost optimal solution and of every near optimal one.
+
+    Objectives are added by a config of their own, see `config/myopic-mga`, so a run
+    without one yields the cost optimal pathway alone.
+    """
     return {("", ""): ""} | {
         (alternative_objectives, slack): f"_{alternative_objectives}_{slack}"
-        for alternative_objectives in mga["alternative_objectives"]
-        for slack in mga["slack"]
+        for alternative_objectives in mga.get("alternative_objectives") or {}
+        for slack in mga.get("slack") or []
     }
 
 
