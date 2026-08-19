@@ -45,8 +45,8 @@ def get_buses_of_country(
     country : str
         Country the study is about
     eu_assignment : str | None
-        Whether to assign the EU-wide buses to "home", "foreign", "both"
-        or, if None, to neither
+        Whether to assign the EU-wide buses to "home", to "foreign" or, if None,
+        to neither
 
     Returns
     -------
@@ -57,9 +57,9 @@ def get_buses_of_country(
     home = (n.buses["country"] == country) & ~eu
     foreign = ~home & ~eu
 
-    if eu_assignment in ("home", "both"):
+    if eu_assignment == "home":
         home |= eu
-    if eu_assignment in ("foreign", "both"):
+    elif eu_assignment == "foreign":
         foreign |= eu
 
     return n.buses.index[home], n.buses.index[foreign]
