@@ -4,7 +4,6 @@
 
 run:
   name: "myopic-mga"
-  default_target_rule: "all_mga"
 
 foresight: myopic
 

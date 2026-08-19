@@ -4,7 +4,6 @@
 
 run:
   name: "test-sector-myopic-mga-feature"
-  default_target_rule: "all_mga"
 
 countries:
 - DE
