@@ -185,27 +185,24 @@ def regionalise_eu_buses(n: pypsa.Network) -> None:
     INTERFACE_P_NOM = 1e7
 
     for eu_bus in eu_pool_buses(n):
-        # Get pool buses
-        max_depth = 3
+        # Walk up the chain feeding the pool, the primary energy of a commodity and
+        # whatever converts it, until nothing EU-wide delivers into it any more
         pool_buses = [eu_bus]
         frontier = [eu_bus]
-        for _ in range(max_depth):
+        while frontier:
             feeding = n.links[
                 n.links["bus1"].isin(frontier) & n.links["bus0"].isin(eu_buses)
             ]
-            upstream = [b for b in feeding["bus0"].unique() if b not in pool_buses]
-            if not upstream:
-                break
-            pool_buses += upstream
-            frontier = upstream
+            frontier = [b for b in feeding["bus0"].unique() if b not in pool_buses]
+            pool_buses += frontier
 
         pool_links = n.links.index[
             n.links["bus0"].isin(pool_buses) & n.links["bus1"].isin(pool_buses)
         ]
 
         # Links on the pool, excluding its own supply chain
-        on_pool = n.links[bus_cols].isin([eu_bus]).any(axis="columns")
-        connected = n.links.index[on_pool].difference(pool_links)
+        touching = n.links[bus_cols].isin([eu_bus]).any(axis="columns")
+        connected = n.links.index[touching].difference(pool_links)
         country = country_grouper(n, "Link")[connected]
 
         # Keep the pool as a trade hub only where a country delivers into it
@@ -232,29 +229,25 @@ def regionalise_eu_buses(n: pypsa.Network) -> None:
                 f"the dropped pool: {stranded.to_list()}"
             )
 
-        groups = dict(list(country.groupby(country)))
+        groups = country.groupby(country).groups
 
         # A stock that is filled from outside the model, an import quota for instance,
         # is one pool for all of Europe: split it rather than handing it out whole
         overrides = {}
-        stores = n.stores.index[n.stores["bus"].isin(pool_buses)]
-        capped = ~n.stores.loc[stores, "e_nom_extendable"] & (
-            n.stores.loc[stores, "e_nom"] > 0
-        )
+        stores = n.stores.loc[n.stores["bus"].isin(pool_buses)]
+        capped = ~stores["e_nom_extendable"] & (stores["e_nom"] > 0)
         if capped.any():
             overrides["Store"] = {
-                attr: n.stores.loc[stores, attr].where(
-                    ~capped, n.stores.loc[stores, attr] / len(countries)
-                )
+                attr: stores[attr].mask(capped, stores[attr] / len(countries))
                 for attr in ("e_nom", "e_initial")
             }
             logger.warning(
-                f"Fixed stock of {stores[capped].to_list()} split evenly over "
+                f"Fixed stock of {stores.index[capped].to_list()} split evenly over "
                 f"{len(countries)} countries."
             )
 
         for name in countries:
-            group = groups.get(name, pd.Series(dtype=object))
+            group = groups.get(name, pd.Index([]))
             national_bus = national_name(eu_bus, name)
             n.add(
                 "Bus",
@@ -277,10 +270,8 @@ def regionalise_eu_buses(n: pypsa.Network) -> None:
                 )
 
             # Move the national side of every connected link onto the national bus
-            ports = n.links.loc[group.index, bus_cols]
-            n.links.loc[group.index, bus_cols] = ports.mask(
-                ports == eu_bus, national_bus
-            )
+            ports = n.links.loc[group, bus_cols]
+            n.links.loc[group, bus_cols] = ports.mask(ports == eu_bus, national_bus)
 
             # Give the country the supply chain that used to serve the whole model
             bus_map = {b: national_name(b, name) for b in pool_buses}
@@ -294,8 +285,14 @@ def regionalise_eu_buses(n: pypsa.Network) -> None:
             )
             for c in ("Generator", "Store"):
                 static = n.components[c].static
-                on_pool = static.index[static["bus"].isin(pool_buses)]
-                copy_to_country(n, c, on_pool, name, bus_map, overrides.get(c))
+                copy_to_country(
+                    n,
+                    c,
+                    static.index[static["bus"].isin(pool_buses)],
+                    name,
+                    bus_map,
+                    overrides.get(c),
+                )
             copy_to_country(n, "Link", pool_links, name, bus_map)
 
         # Drop the pooled supply now that every country has its own
