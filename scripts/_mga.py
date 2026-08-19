@@ -189,12 +189,9 @@ def in_country(
         return pd.Series(True, index=n.components[component].static.index)
 
     if groupers is None:
-        return country_grouper(n, component) == country
+        groupers = {}
 
-    if component not in groupers:
-        groupers[component] = country_grouper(n, component)
-
-    return groupers[component] == country
+    return groupers.setdefault(component, country_grouper(n, component)) == country
 
 
 def import_direction(
