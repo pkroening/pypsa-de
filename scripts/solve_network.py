@@ -1477,7 +1477,7 @@ def create_optimization_model(
     # Create optimization model
     logger.info("Creating optimization model...")
     n.optimize.create_model(
-        include_objective_constant=False,  # TODO: check for correctness
+        include_objective_constant=False,
         **model_kwargs,
     )
 
