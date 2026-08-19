@@ -287,10 +287,9 @@ def evaluate_features(n: pypsa.Network, mga_config: dict) -> pd.Series:
             f"a function of its own. Available are {sorted(built_in)}."
         )
 
+    # Every group once, in the order the config asks for it
     measured = {}
-    for group in dict.fromkeys(
-        built_in[f] for f in requested if not weighted[f]
-    ):  # every group once, in the order the config asks for it
+    for group in dict.fromkeys(built_in[f] for f in requested if not weighted[f]):
         measured |= group(n)
 
     groupers = {}
