@@ -69,6 +69,50 @@ scenario:
     # its own, then searches along exactly what is measured here. Everything else is
     # measured by a function of `evaluate_feature` reserving its name, which is what a
     # quantity no objective can express, for want of a linear one, is to be added as.
+    alternative_objectives:
+      # Costs
+      min-capex:
+      # max-capex:
+      min-opex:
+      # max-opex:
+
+      # Netto emissions
+      # National (Scope 1)
+      # Problem:
+      # 1) Network-wide co2 limit is untouched
+      # 2) Cost-reduction wants to emit more
+      # -> What the country avoids is left for the rest of the model
+      # Solution:
+      # A) Near-cost-optimal CO2-constraints per foreign country
+      # B) CO2 emission costs
+      min-co2_emissions:
+      # max-co2_emissions:
+
+      # EU (whole network)
+      # Nothing can leak, also rewards what the rest of the model redispatche
+      min-co2_emissions_total:
+      # max-co2_emissions_total:
+
+      # Technology flexibility
+      # Weights are those of the feature of the same name, see the default config
+      min-tech_H2_El:
+      max-tech_H2_El:
+
+      
+      # Imports, weighted by the feature of the same name, see the default config.
+      # Every one of them is measured on every solved network either way; searching
+      # along one costs a run per slack and planning horizon.
+
+      # Primary energy (PE)
+      min-imports_PE:
+      # min-imports_PE_electricity:
+      # min-imports_PE_fossil:
+      # min-imports_PE_synfuel:
+
+      # Electricity equivalents (ELEQ)
+      # min-imports_ELEQ:
+      # min-imports_ELEQ_fossil:
+      # min-imports_ELEQ_synfuel:
 
     features:
       # System costs
