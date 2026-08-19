@@ -496,11 +496,7 @@ rule make_feature_summary:
         features=expand(
             RESULTS
             + "csvs/individual/features_s_{clusters}_{opts}_{sector_opts}{mga}.csv",
-            **{
-                k: v
-                for k, v in scenario_wildcards().items()
-                if k != "planning_horizons"
-            },
+            **scenario_wildcards("planning_horizons"),
             allow_missing=True,
         ),
     output:

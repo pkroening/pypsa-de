@@ -100,8 +100,10 @@ rule solve_sector_networks_perfect:
         "Collecting solved sector-coupled network files with perfect foresight"
 
 
-def scenario_wildcards():
-    swc = {k: v for k, v in config["scenario"].items() if k != "mga"}
+def scenario_wildcards(*exclude):
+    swc = {
+        k: v for k, v in config["scenario"].items() if k != "mga" and k not in exclude
+    }
 
     swc["mga"] = [""]
     if "mga" in config["scenario"]:

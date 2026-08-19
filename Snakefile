@@ -246,11 +246,7 @@ rule all:
             RESULTS
             + "csvs/individual/constraints_s_{clusters}_{opts}_{sector_opts}{mga}.csv",
             run=config["run"]["name"],
-            **{
-                k: v
-                for k, v in scenario_wildcards().items()
-                if k != "planning_horizons"
-            },
+            **scenario_wildcards("planning_horizons"),
         ),
         expand(RESULTS + "pathways", run=config["run"]["name"]),
 
