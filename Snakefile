@@ -240,16 +240,17 @@ rule all:
         ),
         lambda w: balance_map_paths("static", w),
         lambda w: balance_map_paths("interactive", w),
-        # Near optimal results
-        resources("config.yaml"),
-        expand(RESULTS + "csvs/features.csv", run=config["run"]["name"]),
+        # Thesis additions
         expand(
             RESULTS
             + "csvs/individual/constraints_s_{clusters}_{opts}_{sector_opts}{mga}.csv",
             run=config["run"]["name"],
             **scenario_wildcards("planning_horizons"),
         ),
+        expand(RESULTS + "csvs/features.csv", run=config["run"]["name"]),
         expand(RESULTS + "pathways", run=config["run"]["name"]),
+        # Config
+        resources("config.yaml"),
 
 
 rule create_scenarios:
