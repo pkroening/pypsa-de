@@ -108,22 +108,6 @@ if config["foresight"] == "perfect":
     include: "rules/solve_perfect.smk"
 
 
-rule all_mga:
-    input:
-        resources("config.yaml"),
-        # Collector rules
-        rules.make_all_summaries.input,
-        rules.plot_all_summaries.input,
-        # rules.plot_balance_maps.input,
-        # rules.plot_all_balance_timeseries.input,
-        # rules.plot_all_heatmap_timeseries.input,
-        # rules.plot_all_interactive_bus_balance.input,
-        # Non collector rules
-        rules.plot_pathways.output,
-    message:
-        "Collecting all near optimal results"
-
-
 rule all:
     input:
         expand(RESULTS + "graphs/costs.pdf", run=config["run"]["name"]),
@@ -135,9 +119,9 @@ rule all:
         ),
         expand(
             RESULTS
-            + "maps/static/base_s_{clusters}_{opts}_{sector_opts}-costs-all_{planning_horizons}.pdf",
+            + "maps/static/base_s_{clusters}_{opts}_{sector_opts}-costs-all_{planning_horizons}{mga}.pdf",
             run=config["run"]["name"],
-            **config["scenario"],
+            **scenario_wildcards(),
         ),
         # COP profiles plots
         expand(
@@ -148,22 +132,22 @@ rule all:
         lambda w: expand(
             (
                 RESULTS
-                + "maps/static/base_s_{clusters}_{opts}_{sector_opts}-h2_network_{planning_horizons}.pdf"
+                + "maps/static/base_s_{clusters}_{opts}_{sector_opts}-h2_network_{planning_horizons}{mga}.pdf"
                 if config_provider("sector", "H2_network")(w)
                 else []
             ),
             run=config["run"]["name"],
-            **config["scenario"],
+            **scenario_wildcards(),
         ),
         lambda w: expand(
             (
                 RESULTS
-                + "maps/static/base_s_{clusters}_{opts}_{sector_opts}-ch4_network_{planning_horizons}.pdf"
+                + "maps/static/base_s_{clusters}_{opts}_{sector_opts}-ch4_network_{planning_horizons}{mga}.pdf"
                 if config_provider("sector", "gas_network")(w)
                 else []
             ),
             run=config["run"]["name"],
-            **config["scenario"],
+            **scenario_wildcards(),
         ),
         lambda w: expand(
             (
@@ -175,15 +159,15 @@ rule all:
         ),
         expand(
             RESULTS
-            + "graphics/balance_timeseries/s_{clusters}_{opts}_{sector_opts}_{planning_horizons}",
+            + "graphics/balance_timeseries/s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}",
             run=config["run"]["name"],
-            **config["scenario"],
+            **scenario_wildcards(),
         ),
         expand(
             RESULTS
-            + "graphics/heatmap_timeseries/s_{clusters}_{opts}_{sector_opts}_{planning_horizons}",
+            + "graphics/heatmap_timeseries/s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}",
             run=config["run"]["name"],
-            **config["scenario"],
+            **scenario_wildcards(),
         ),
         # Explicitly list heat source types for temperature maps
         lambda w: expand(
@@ -237,24 +221,38 @@ rule all:
         ),
         expand(
             RESULTS
-            + "graphics/balance_timeseries/s_{clusters}_{opts}_{sector_opts}_{planning_horizons}",
+            + "graphics/balance_timeseries/s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}",
             run=config["run"]["name"],
-            **config["scenario"],
+            **scenario_wildcards(),
         ),
         expand(
             RESULTS
-            + "graphics/heatmap_timeseries/s_{clusters}_{opts}_{sector_opts}_{planning_horizons}",
+            + "graphics/heatmap_timeseries/s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}",
             run=config["run"]["name"],
-            **config["scenario"],
+            **scenario_wildcards(),
         ),
         expand(
             RESULTS
-            + "graphics/interactive_bus_balance/s_{clusters}_{opts}_{sector_opts}_{planning_horizons}",
+            + "graphics/interactive_bus_balance/s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}",
             run=config["run"]["name"],
-            **config["scenario"],
+            **scenario_wildcards(),
         ),
         lambda w: balance_map_paths("static", w),
         lambda w: balance_map_paths("interactive", w),
+        # Near optimal results
+        resources("config.yaml"),
+        expand(RESULTS + "csvs/features.csv", run=config["run"]["name"]),
+        expand(
+            RESULTS
+            + "csvs/individual/constraints_s_{clusters}_{opts}_{sector_opts}{mga}.csv",
+            run=config["run"]["name"],
+            **{
+                k: v
+                for k, v in scenario_wildcards().items()
+                if k != "planning_horizons"
+            },
+        ),
+        expand(RESULTS + "pathways", run=config["run"]["name"]),
 
 
 rule create_scenarios:

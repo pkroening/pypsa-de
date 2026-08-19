@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 plt.switch_backend("Agg")
 plt.style.use("bmh")
 
-SCENARIO_LEVELS = ["cluster", "opt", "sector_opt", "alternative_objectives", "slack"]
+SCENARIO_LEVELS = ["cluster", "opt", "alternative_objectives", "slack"]
 DEFAULT_LEGEND = {"loc": "outside right center"}
 STACKED_LEGEND = {"loc": "outside lower center", "ncol": 6, "fontsize": "small"}
 GRID_MAX_ROWS = 5
@@ -341,7 +341,7 @@ if __name__ == "__main__":
     # Currently, breaks for default (intended)
     country = snakemake.params.mga["country"]
 
-    n_header = 6
+    n_header = 5
 
     save_path = Path(snakemake.output.pathways)
 

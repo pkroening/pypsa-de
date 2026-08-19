@@ -133,29 +133,6 @@ def balance_map_paths(kind, w):
     )
 
 
-rule make_all_summaries:
-    input:
-        expand(RESULTS + "csvs/costs.csv"),
-        expand(RESULTS + "csvs_mga/costs.csv"),
-        expand(RESULTS + "csvs_mga/cumulative_costs.csv"),
-        expand(RESULTS + "csvs_mga/features.csv"),
-        expand(
-            RESULTS
-            + "csvs_mga/individual/constraints_s_{clusters}_{opts}_{sector_opts}{mga}.csv",
-            **{
-                k: v
-                for k, v in scenario_wildcards().items()
-                if k != "planning_horizons"
-            },
-        ),
-
-
-rule plot_all_summaries:
-    input:
-        expand(RESULTS + "graphs/costs.pdf"),
-        expand(RESULTS + "graphs_mga/costs.pdf"),
-
-
 rule plot_balance_maps:
     input:
         static=lambda w: balance_map_paths("static", w),
@@ -172,42 +149,6 @@ rule plot_balance_maps_static:
 rule plot_balance_maps_interactive:
     input:
         lambda w: balance_map_paths("interactive", w),
-
-
-rule plot_all_balance_timeseries:
-    input:
-        expand(
-            RESULTS
-            + "graphics/balance_timeseries/s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}",
-            **scenario_wildcards(),
-            run=config["run"]["name"],
-        ),
-    message:
-        "Plotting energy balance time series"
-
-
-rule plot_all_heatmap_timeseries:
-    input:
-        expand(
-            RESULTS
-            + "graphics/heatmap_timeseries/s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}",
-            **scenario_wildcards(),
-            run=config["run"]["name"],
-        ),
-    message:
-        "Plotting heatmap time series"
-
-
-rule plot_all_interactive_bus_balance:
-    input:
-        expand(
-            RESULTS
-            + "graphics/interactive_bus_balance/s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}",
-            **scenario_wildcards(),
-            run=config["run"]["name"],
-        ),
-    message:
-        "Plotting interactive bus balances"
 
 
 rule plot_power_networks_clustered:

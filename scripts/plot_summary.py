@@ -12,6 +12,7 @@ import matplotlib.pyplot as plt
 import pandas as pd
 
 from scripts._helpers import configure_logging, rename_techs, set_scenario_config
+from scripts.make_global_summary import LEVELS
 from scripts.prepare_sector_network import co2_emissions_year
 
 logger = logging.getLogger(__name__)
@@ -72,7 +73,7 @@ def check_tech_colors(tech_colors, keys):
         )
 
 
-def plot_costs(snakemake, n_header):
+def plot_costs():
     cost_df = pd.read_csv(
         snakemake.input.costs, index_col=list(range(3)), header=list(range(n_header))
     )
@@ -133,7 +134,7 @@ def plot_costs(snakemake, n_header):
     plt.close(fig)
 
 
-def plot_energy(snakemake, n_header):
+def plot_energy():
     energy_df = pd.read_csv(
         snakemake.input.energy, index_col=list(range(2)), header=list(range(n_header))
     )
@@ -209,7 +210,7 @@ def plot_energy(snakemake, n_header):
     plt.close(fig)
 
 
-def plot_balances(snakemake, n_header):
+def plot_balances():
     co2_carriers = ["co2", "co2 stored", "process emissions"]
 
     balances_df = pd.read_csv(
@@ -513,13 +514,13 @@ if __name__ == "__main__":
     configure_logging(snakemake)
     set_scenario_config(snakemake)
 
-    n_header = snakemake.params.get("n_header", 3)
+    n_header = len(LEVELS)
 
-    plot_costs(snakemake, n_header)
+    plot_costs()
 
-    plot_energy(snakemake, n_header)
+    plot_energy()
 
-    plot_balances(snakemake, n_header)
+    plot_balances()
 
     co2_budget = snakemake.params["co2_budget"]
     if (

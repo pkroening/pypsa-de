@@ -10,17 +10,9 @@ import logging
 import pandas as pd
 
 from scripts._helpers import configure_logging, set_scenario_config
+from scripts.make_global_summary import LEVELS, alternatives
 
 logger = logging.getLogger(__name__)
-
-LEVELS = [
-    "cluster",
-    "opt",
-    "sector_opt",
-    "planning_horizon",
-    "alternative_objectives",
-    "slack",
-]
 
 
 def pathway_files(scenario: dict, mga: dict, rdir: str) -> dict[tuple, str]:
@@ -41,26 +33,14 @@ def pathway_files(scenario: dict, mga: dict, rdir: str) -> dict[tuple, str]:
     dict[tuple, str]
         File per pathway, keyed by the wildcards it was measured for
     """
-    runs = [
-        (cluster, opt, sector_opt)
+    return {
+        (cluster, opt + sector_opt, *alternative): (
+            f"results/{rdir}csvs/individual/features_s_{cluster}_{opt}_{sector_opt}{suffix}.csv"
+        )
         for cluster in scenario["clusters"]
         for opt in scenario["opts"]
         for sector_opt in scenario["sector_opts"]
-    ]
-    alternatives = [("", "")] + [
-        (alternative_objectives, slack)
-        for alternative_objectives in mga["alternative_objectives"]
-        for slack in mga["slack"]
-    ]
-
-    return {
-        (*run, alternative_objectives, slack): (
-            f"results/{rdir}csvs_mga/individual/features_s_{'_'.join(map(str, run))}"
-            + (f"_{alternative_objectives}_{slack}" if alternative_objectives else "")
-            + ".csv"
-        )
-        for run in runs
-        for alternative_objectives, slack in alternatives
+        for alternative, suffix in alternatives(mga).items()
     }
 
 
@@ -88,20 +68,8 @@ if __name__ == "__main__":
         logger.info(f"Collecting features of pathway {label}, from {filename}")
 
         features = pd.read_csv(filename, index_col=[0, 1])
-        cluster, opt, sector_opt, alternative_objectives, slack = label
         features.columns = pd.MultiIndex.from_tuples(
-            [
-                (
-                    cluster,
-                    opt,
-                    sector_opt,
-                    horizon,
-                    alternative_objectives,
-                    slack,
-                )
-                for horizon in features.columns
-            ],
-            names=LEVELS,
+            [(*label, horizon) for horizon in features.columns], names=LEVELS
         )
         pathways.append(features)
 

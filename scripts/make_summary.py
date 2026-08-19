@@ -365,6 +365,7 @@ if __name__ == "__main__":
             opts="",
             sector_opts="",
             planning_horizons="2030",
+            mga="",
             configfiles="config/test/config.overnight.yaml",
         )
 

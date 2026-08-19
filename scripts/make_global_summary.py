@@ -33,6 +33,18 @@ INDEX_COLS = {
     "metrics": 1,
 }
 
+LEVELS = ["cluster", "opt", "alternative_objectives", "slack", "planning_horizon"]
+
+
+def alternatives(mga: dict) -> dict[tuple[str, str], str]:
+    """Wildcards of the cost optimal solution and of every near optimal one."""
+    return {("", ""): ""} | {
+        (alternative_objectives, slack): f"_{alternative_objectives}_{slack}"
+        for alternative_objectives in mga["alternative_objectives"]
+        for slack in mga["slack"]
+    }
+
+
 if __name__ == "__main__":
     if "snakemake" not in globals():
         from scripts._helpers import mock_snakemake
@@ -46,18 +58,19 @@ if __name__ == "__main__":
         logger.info(f"Creating global summary for {kind}")
 
         summaries_dict = {
-            (cluster, opt + sector_opt, planning_horizon): "results/"
+            (cluster, opt + sector_opt, *alternative, planning_horizon): "results/"
             + snakemake.params.RDIR
-            + f"csvs/individual/{kind}_s_{cluster}_{opt}_{sector_opt}_{planning_horizon}.csv"
+            + f"csvs/individual/{kind}_s_{cluster}_{opt}_{sector_opt}_{planning_horizon}{suffix}.csv"
             for cluster in snakemake.params.scenario["clusters"]
             for opt in snakemake.params.scenario["opts"]
             for sector_opt in snakemake.params.scenario["sector_opts"]
             for planning_horizon in snakemake.params.scenario["planning_horizons"]
+            for alternative, suffix in alternatives(snakemake.params.mga).items()
         }
 
         columns = pd.MultiIndex.from_tuples(
             summaries_dict.keys(),
-            names=["cluster", "opt", "planning_horizon"],
+            names=LEVELS,
         )
 
         summaries = []

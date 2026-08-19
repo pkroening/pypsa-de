@@ -247,47 +247,47 @@ if config["foresight"] == "perfect":
 rule make_summary:
     input:
         network=RESULTS
-        + "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.nc",
+        + "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.nc",
     output:
         nodal_costs=RESULTS
-        + "csvs/individual/nodal_costs_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
+        + "csvs/individual/nodal_costs_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
         nodal_capacities=RESULTS
-        + "csvs/individual/nodal_capacities_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
+        + "csvs/individual/nodal_capacities_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
         nodal_capacity_factors=RESULTS
-        + "csvs/individual/nodal_capacity_factors_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
+        + "csvs/individual/nodal_capacity_factors_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
         capacity_factors=RESULTS
-        + "csvs/individual/capacity_factors_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
+        + "csvs/individual/capacity_factors_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
         costs=RESULTS
-        + "csvs/individual/costs_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
+        + "csvs/individual/costs_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
         capacities=RESULTS
-        + "csvs/individual/capacities_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
+        + "csvs/individual/capacities_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
         curtailment=RESULTS
-        + "csvs/individual/curtailment_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
+        + "csvs/individual/curtailment_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
         energy=RESULTS
-        + "csvs/individual/energy_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
+        + "csvs/individual/energy_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
         energy_balance=RESULTS
-        + "csvs/individual/energy_balance_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
+        + "csvs/individual/energy_balance_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
         nodal_energy_balance=RESULTS
-        + "csvs/individual/nodal_energy_balance_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
+        + "csvs/individual/nodal_energy_balance_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
         co2_emissions=RESULTS
-        + "csvs/individual/co2_emissions_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
+        + "csvs/individual/co2_emissions_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
         co2_emissions_scope2=RESULTS
-        + "csvs/individual/co2_emissions_scope2_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
+        + "csvs/individual/co2_emissions_scope2_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
         prices=RESULTS
-        + "csvs/individual/prices_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
+        + "csvs/individual/prices_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
         weighted_prices=RESULTS
-        + "csvs/individual/weighted_prices_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
+        + "csvs/individual/weighted_prices_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
         market_values=RESULTS
-        + "csvs/individual/market_values_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
+        + "csvs/individual/market_values_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
         metrics=RESULTS
-        + "csvs/individual/metrics_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
+        + "csvs/individual/metrics_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
     log:
         RESULTS
-        + "logs/make_summary_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.log",
+        + "logs/make_summary_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log",
     benchmark:
         (
             RESULTS
-            + "benchmarks/make_summary_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}"
+            + "benchmarks/make_summary_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
         )
     threads: 1
     resources:
@@ -302,98 +302,98 @@ rule make_global_summary:
     input:
         nodal_costs=expand(
             RESULTS
-            + "csvs/individual/nodal_costs_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
-            **config["scenario"],
+            + "csvs/individual/nodal_costs_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
+            **scenario_wildcards(),
             allow_missing=True,
         ),
         nodal_capacities=expand(
             RESULTS
-            + "csvs/individual/nodal_capacities_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
-            **config["scenario"],
+            + "csvs/individual/nodal_capacities_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
+            **scenario_wildcards(),
             allow_missing=True,
         ),
         nodal_capacity_factors=expand(
             RESULTS
-            + "csvs/individual/nodal_capacity_factors_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
-            **config["scenario"],
+            + "csvs/individual/nodal_capacity_factors_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
+            **scenario_wildcards(),
             allow_missing=True,
         ),
         capacity_factors=expand(
             RESULTS
-            + "csvs/individual/capacity_factors_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
-            **config["scenario"],
+            + "csvs/individual/capacity_factors_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
+            **scenario_wildcards(),
             allow_missing=True,
         ),
         costs=expand(
             RESULTS
-            + "csvs/individual/costs_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
-            **config["scenario"],
+            + "csvs/individual/costs_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
+            **scenario_wildcards(),
             allow_missing=True,
         ),
         capacities=expand(
             RESULTS
-            + "csvs/individual/capacities_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
-            **config["scenario"],
+            + "csvs/individual/capacities_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
+            **scenario_wildcards(),
             allow_missing=True,
         ),
         curtailment=expand(
             RESULTS
-            + "csvs/individual/curtailment_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
-            **config["scenario"],
+            + "csvs/individual/curtailment_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
+            **scenario_wildcards(),
             allow_missing=True,
         ),
         energy=expand(
             RESULTS
-            + "csvs/individual/energy_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
-            **config["scenario"],
+            + "csvs/individual/energy_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
+            **scenario_wildcards(),
             allow_missing=True,
         ),
         energy_balance=expand(
             RESULTS
-            + "csvs/individual/energy_balance_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
-            **config["scenario"],
+            + "csvs/individual/energy_balance_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
+            **scenario_wildcards(),
             allow_missing=True,
         ),
         nodal_energy_balance=expand(
             RESULTS
-            + "csvs/individual/nodal_energy_balance_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
-            **config["scenario"],
+            + "csvs/individual/nodal_energy_balance_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
+            **scenario_wildcards(),
             allow_missing=True,
         ),
         co2_emissions=expand(
             RESULTS
-            + "csvs/individual/co2_emissions_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
-            **config["scenario"],
+            + "csvs/individual/co2_emissions_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
+            **scenario_wildcards(),
             allow_missing=True,
         ),
         co2_emissions_scope2=expand(
             RESULTS
-            + "csvs/individual/co2_emissions_scope2_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
-            **config["scenario"],
+            + "csvs/individual/co2_emissions_scope2_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
+            **scenario_wildcards(),
             allow_missing=True,
         ),
         prices=expand(
             RESULTS
-            + "csvs/individual/prices_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
-            **config["scenario"],
+            + "csvs/individual/prices_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
+            **scenario_wildcards(),
             allow_missing=True,
         ),
         weighted_prices=expand(
             RESULTS
-            + "csvs/individual/weighted_prices_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
-            **config["scenario"],
+            + "csvs/individual/weighted_prices_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
+            **scenario_wildcards(),
             allow_missing=True,
         ),
         market_values=expand(
             RESULTS
-            + "csvs/individual/market_values_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
-            **config["scenario"],
+            + "csvs/individual/market_values_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
+            **scenario_wildcards(),
             allow_missing=True,
         ),
         metrics=expand(
             RESULTS
-            + "csvs/individual/metrics_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
-            **config["scenario"],
+            + "csvs/individual/metrics_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
+            **scenario_wildcards(),
             allow_missing=True,
         ),
     output:
@@ -422,100 +422,12 @@ rule make_global_summary:
         mem_mb=8000,
     params:
         scenario=config_provider("scenario"),
+        mga=config_provider("scenario", "mga"),
         RDIR=RDIR,
     message:
         "Creating global summary of optimization results for all scenarios"
     script:
         scripts("make_global_summary.py")
-
-
-rule make_summary_mga:
-    input:
-        networks=expand(
-            RESULTS
-            + "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_{alternative_objectives}_{slack}.nc",
-            **config["scenario"],
-            **config["scenario"]["mga"],
-            allow_missing=True,
-        ),
-        costs=lambda w: (
-            resources(
-                "costs_{}_processed.csv".format(config_provider("costs", "year")(w))
-            )
-            if config_provider("foresight")(w) == "overnight"
-            else resources(
-                "costs_{}_processed.csv".format(
-                    config_provider("scenario", "planning_horizons", 0)(w)
-                )
-            )
-        ),
-        ac_plot=expand(
-            resources("maps/power-network-s-{clusters}.pdf"),
-            **config["scenario"],
-            allow_missing=True,
-        ),
-        costs_plot=expand(
-            RESULTS
-            + "maps/static/base_s_{clusters}_{opts}_{sector_opts}-costs-all_{planning_horizons}_{alternative_objectives}_{slack}.pdf",
-            **config["scenario"],
-            **config["scenario"]["mga"],
-            allow_missing=True,
-        ),
-        h2_plot=lambda w: expand(
-            (
-                RESULTS
-                + "maps/static/base_s_{clusters}_{opts}_{sector_opts}-h2_network_{planning_horizons}_{alternative_objectives}_{slack}.pdf"
-                if config_provider("sector", "H2_network")(w)
-                else []
-            ),
-            **config["scenario"],
-            **config["scenario"]["mga"],
-            allow_missing=True,
-        ),
-        ch4_plot=lambda w: expand(
-            (
-                RESULTS
-                + "maps/static/base_s_{clusters}_{opts}_{sector_opts}-ch4_network_{planning_horizons}_{alternative_objectives}_{slack}.pdf"
-                if config_provider("sector", "gas_network")(w)
-                else []
-            ),
-            **config["scenario"],
-            **config["scenario"]["mga"],
-            allow_missing=True,
-        ),
-    output:
-        nodal_costs=RESULTS + "csvs_mga/nodal_costs.csv",
-        nodal_capacities=RESULTS + "csvs_mga/nodal_capacities.csv",
-        nodal_capacity_factors=RESULTS + "csvs_mga/nodal_capacity_factors.csv",
-        capacity_factors=RESULTS + "csvs_mga/capacity_factors.csv",
-        costs=RESULTS + "csvs_mga/costs.csv",
-        capacities=RESULTS + "csvs_mga/capacities.csv",
-        curtailment=RESULTS + "csvs_mga/curtailment.csv",
-        energy=RESULTS + "csvs_mga/energy.csv",
-        energy_balance=RESULTS + "csvs_mga/energy_balance.csv",
-        nodal_energy_balance=RESULTS + "csvs_mga/nodal_energy_balance.csv",
-        prices=RESULTS + "csvs_mga/prices.csv",
-        weighted_prices=RESULTS + "csvs_mga/weighted_prices.csv",
-        market_values=RESULTS + "csvs_mga/market_values.csv",
-        metrics=RESULTS + "csvs_mga/metrics.csv",
-        co2_emissions=RESULTS + "csvs_mga/co2_emissions.csv",
-        co2_emissions_scope2=RESULTS + "csvs_mga/co2_emissions_scope2.csv",
-    log:
-        logs("make_summary_mga.log"),
-    benchmark:
-        benchmarks("make_summary_mga")
-    localrule: True
-    threads: 2
-    resources:
-        mem_mb=10000,
-    params:
-        scenario=config_provider("scenario"),
-        mga=config_provider("scenario", "mga"),
-        RDIR=RDIR,
-    message:
-        "Creating global summary of near optimal optimization results"
-    script:
-        scripts("make_summary_mga.py")
 
 
 rule evaluate_feature:
@@ -528,7 +440,7 @@ rule evaluate_feature:
         ),
     output:
         features=RESULTS
-        + "csvs_mga/individual/features_s_{clusters}_{opts}_{sector_opts}{mga}.csv",
+        + "csvs/individual/features_s_{clusters}_{opts}_{sector_opts}{mga}.csv",
     log:
         RESULTS
         + "logs/evaluate_feature/base_s_{clusters}_{opts}_{sector_opts}{mga}.log",
@@ -559,7 +471,7 @@ rule evaluate_constraint:
         ),
     output:
         constraints=RESULTS
-        + "csvs_mga/individual/constraints_s_{clusters}_{opts}_{sector_opts}{mga}.csv",
+        + "csvs/individual/constraints_s_{clusters}_{opts}_{sector_opts}{mga}.csv",
     log:
         RESULTS
         + "logs/evaluate_constraint/base_s_{clusters}_{opts}_{sector_opts}{mga}.log",
@@ -583,7 +495,7 @@ rule make_feature_summary:
     input:
         features=expand(
             RESULTS
-            + "csvs_mga/individual/features_s_{clusters}_{opts}_{sector_opts}{mga}.csv",
+            + "csvs/individual/features_s_{clusters}_{opts}_{sector_opts}{mga}.csv",
             **{
                 k: v
                 for k, v in scenario_wildcards().items()
@@ -592,7 +504,7 @@ rule make_feature_summary:
             allow_missing=True,
         ),
     output:
-        features=RESULTS + "csvs_mga/features.csv",
+        features=RESULTS + "csvs/features.csv",
     log:
         logs("make_feature_summary.log"),
     benchmark:
@@ -631,27 +543,6 @@ rule make_cumulative_costs:
         scripts("make_cumulative_costs.py")
 
 
-rule make_cumulative_costs_mga:
-    input:
-        costs=RESULTS + "csvs_mga/costs.csv",
-    output:
-        cumulative_costs=RESULTS + "csvs_mga/cumulative_costs.csv",
-    log:
-        RESULTS + "logs/make_cumulative_costs_mga.log",
-    benchmark:
-        RESULTS + "benchmarks/make_cumulative_costs_mga"
-    localrule: True
-    threads: 1
-    resources:
-        mem_mb=4000,
-    params:
-        scenario=config_provider("scenario"),
-    message:
-        "Calculating cumulative near optimal costs over time horizon"
-    script:
-        scripts("make_cumulative_costs_mga.py")
-
-
 rule plot_summary:
     input:
         costs=RESULTS + "csvs/costs.csv",
@@ -665,6 +556,7 @@ rule plot_summary:
         balances=RESULTS + "graphs/balances-energy.pdf",
     log:
         RESULTS + "logs/plot_summary.log",
+    localrule: True
     threads: 2
     resources:
         mem_mb=10000,
@@ -683,41 +575,10 @@ rule plot_summary:
         scripts("plot_summary.py")
 
 
-rule plot_summary_mga:
-    input:
-        costs=RESULTS + "csvs_mga/costs.csv",
-        energy=RESULTS + "csvs_mga/energy.csv",
-        balances=RESULTS + "csvs_mga/energy_balance.csv",
-        eurostat=resources("eurostat_energy_balances.csv"),
-        co2=rules.retrieve_ghg_emissions.output["csv"],
-    output:
-        costs=RESULTS + "graphs_mga/costs.pdf",
-        energy=RESULTS + "graphs_mga/energy.pdf",
-        balances=RESULTS + "graphs_mga/balances-energy.pdf",
-    log:
-        RESULTS + "logs/plot_summary_mga.log",
-    localrule: True
-    threads: 2
-    resources:
-        mem_mb=10000,
-    params:
-        countries=config_provider("countries"),
-        planning_horizons=config_provider("scenario", "planning_horizons"),
-        emissions_scope=config_provider("energy", "emissions"),
-        plotting=config_provider("plotting"),
-        foresight=config_provider("foresight"),
-        co2_budget=config_provider("co2_budget"),
-        sector=config_provider("sector"),
-        n_header=6,
-        RDIR=RDIR,
-    script:
-        scripts("plot_summary.py")
-
-
 rule plot_pathways:
     input:
-        nodal_costs=RESULTS + "csvs_mga/nodal_costs.csv",
-        nodal_capacities=RESULTS + "csvs_mga/nodal_capacities.csv",
+        nodal_costs=RESULTS + "csvs/nodal_costs.csv",
+        nodal_capacities=RESULTS + "csvs/nodal_capacities.csv",
     output:
         pathways=directory(RESULTS + "pathways"),
     log:
