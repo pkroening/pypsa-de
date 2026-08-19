@@ -91,83 +91,6 @@ def non_extendable_capex(n: pypsa.Network) -> pd.Series:
     return pd.concat(capex)
 
 
-def build_cost_objective(
-    n: pypsa.Network,
-    mga_config: dict,
-    cost_type: str,
-    sense: int,
-) -> LinearExpression:
-    """
-    Build an objective function for capital or operational expenditures.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Network to be optimized
-    mga_config : dict
-        Configuration for mga study
-    cost_type : str
-        Either "capex" or "opex"
-    sense : int
-        Optimization sense of alternate objective function
-
-    Returns
-    -------
-    LinearExpression
-        Alternate objective function
-    """
-    expr = build_cost_expression(n, cost_type)
-
-    country = mga_config.get("country", None)
-    if country:
-        expr, _ = split_expression_by_country(expr, country)
-
-    return expr.sum() * sense
-
-
-def build_co2_objective(
-    n: pypsa.Network,
-    mga_config: dict,
-    objective: str,
-    sense: int,
-) -> LinearExpression:
-    """
-    Build an objective function for the CO2 emitted into the atmosphere.
-
-    `co2_emissions` measures the country alone, for the reason given in
-    `build_weighted_objective`. That is the country's own emissions and nothing else:
-    the network-wide CO2 limit frees whatever the country saves, so the rest of the
-    model may emit it instead, which `set_mga_constraint` can rule out.
-
-    `co2_emissions_total` measures the whole network, which has no such leak. It
-    rewards the rest of the model for redispatching too, though, so what it reports is
-    no longer the doing of the country alone.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Network to be optimized
-    mga_config : dict
-        Configuration for mga study
-    objective : str
-        Either "co2_emissions" or "co2_emissions_total"
-    sense : int
-        Optimization sense of alternate objective function
-
-    Returns
-    -------
-    LinearExpression
-        Alternate objective function
-    """
-    expr = build_co2_expression(n)
-
-    country = mga_config.get("country", None)
-    if country and objective != "co2_emissions_total":
-        expr, _ = split_expression_by_country(expr, country)
-
-    return expr.sum() * sense
-
-
 def build_weighted_objective(
     n: pypsa.Network,
     mga_config: dict,
@@ -256,6 +179,18 @@ def set_mga_objective(
     """
     Set the new objective function for modelling to generate alternatives.
 
+    Costs and emissions come from the expressions the near-optimal rows are built from,
+    everything else from the carrier weights of the mga config, see
+    `build_weighted_objective`. All but `co2_emissions_total` measure the country alone,
+    for the reason given there.
+
+    `co2_emissions` is therefore the country's own emissions and nothing else: the
+    network-wide CO2 limit frees whatever the country saves, so the rest of the model
+    may emit it instead, which `set_mga_constraint` can rule out. `co2_emissions_total`
+    measures the whole network, which has no such leak, but rewards the rest of the
+    model for redispatching too, so what it reports is no longer the doing of the
+    country alone.
+
     Parameters
     ----------
     n : pypsa.Network
@@ -269,13 +204,20 @@ def set_mga_objective(
     objective = parse_feature(alternative_objective)
 
     if objective in ("capex", "opex"):
-        n.model.objective = build_cost_objective(n, mga_config, objective, sense)
+        expr = build_cost_expression(n, objective)
     elif objective in ("co2_emissions", "co2_emissions_total"):
-        n.model.objective = build_co2_objective(n, mga_config, objective, sense)
+        expr = build_co2_expression(n)
     else:
         n.model.objective = build_weighted_objective(
             n, mga_config, alternative_objective, sense
         )
+        return
+
+    country = mga_config.get("country", None)
+    if country and objective != "co2_emissions_total":
+        expr, _ = split_expression_by_country(expr, country)
+
+    n.model.objective = expr.sum() * sense
 
 
 def calculate_slack_myopic(
@@ -427,10 +369,7 @@ def set_mga_constraint(
         )
 
     slack_foreign = snakemake.params.mga.get("slack_foreign", None)
-    if slack_foreign is None:
-        slack_foreign = slack
-    else:
-        slack_foreign = float(slack_foreign)
+    slack_foreign = slack if slack_foreign is None else float(slack_foreign)
 
     def calc_bound(capex: pd.Series, opex: pd.Series, capex_const: pd.Series) -> float:
         # The expressions cover extendable capacities only, so the constant capex of the
