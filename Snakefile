@@ -25,7 +25,6 @@ from scripts.lib.validation.config import validate_config
 
 
 configfile: "config/config.default.yaml"
-configfile: "config/myopic-mga/config.default.yaml"
 configfile: "config/plotting.default.yaml"
 
 
