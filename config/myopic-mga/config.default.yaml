@@ -236,4 +236,5 @@ scenario:
       co2: 1.0
 
     # Add objective functions by using snakemake flags:
-    # --configfile config/objectives/config.obj.*.yaml
+    # --configfile config/myopic-mga/config.obj.*.yaml
+    # Without one of them only the cost optimal pathway is built.
