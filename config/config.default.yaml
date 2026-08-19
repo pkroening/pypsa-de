@@ -1295,9 +1295,9 @@ solving:
     atol: 1000000
     rtol: 0.01
   oetc:
-  mem_mb: 166720
+  mem_mb: 128000
   memory_logging_frequency: 5
-  runtime: 24h
+  runtime: 48h
 
 # docs in https://pypsa-eur.readthedocs.io/en/latest/configuration.html#data
 data:

@@ -90,8 +90,12 @@ show-failed-logs: false
 set-resources:
   # Partitions with higher memory for solving:
   solve_sector_network_myopic:
+    threads: 32
+    mem_mb: 166720
     slurm_partition: c23mm
   solve_sector_network_myopic_mga:
+    threads: 32
+    mem_mb: 166720
     slurm_partition: c23mm
   # Memory to avoid oom kills
   add_transmission_projects_and_dlr:
