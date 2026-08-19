@@ -585,9 +585,6 @@ def prepare_network(
         n.stores.e_cyclic = False
         n.stores.e_initial = 0
 
-    if snakemake.params.get("mga", {}).get("country", None):
-        prepare_mga_regional(n, snakemake)
-
 
 def add_CCL_constraints(
     n: pypsa.Network, config: dict, planning_horizons: str | None
@@ -1530,6 +1527,10 @@ if __name__ == "__main__":
         rolling_horizon=cf_solving["rolling_horizon"],
     )
 
+    mga = snakemake.params.get("mga", {})
+    if mga.get("country", None):
+        prepare_mga_regional(n, snakemake)
+
     # Determine solve mode
     rolling_horizon = cf_solving.get("rolling_horizon", False)
     skip_iterations = cf_solving.get("skip_iterations", False)
@@ -1627,7 +1628,6 @@ if __name__ == "__main__":
     if status == SolverStatus.warning:
         raise RuntimeError("Solving status 'warning'. Discarding solution.")
 
-    mga = snakemake.params.get("mga", {})
     if mga:
         unscale_constraint_duals(n, mga)
 
