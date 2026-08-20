@@ -9,6 +9,9 @@ from linopy import LinearExpression, merge
 from pypsa.descriptors import nominal_attrs
 
 from scripts._mga import (
+    FOREIGN_COST_OPTIMALITY,
+    NEAR_COST_OPTIMALITY,
+    NO_CO2_LEAKAGE,
     NO_COUNTRY,
     get_objective_weights,
     measures_imports,
@@ -26,9 +29,6 @@ from scripts._regional import (
 
 logger = logging.getLogger(__name__)
 pypsa.network.power_flow.logger.setLevel(logging.WARNING)
-
-NEAR_COST_OPTIMALITY: str = "near_cost_optimality"
-NO_CO2_LEAKAGE: str = "no_co2_leakage"
 
 
 def build_cost_expression(
@@ -350,6 +350,10 @@ def set_mga_constraint(
     <https://support.gurobi.com/hc/en-us/articles/41980341859473-What-does-Model-contains-large-matrix-coefficient-range-objective-coefficients-rhs-bounds-mean>.
     The bound recorded on the GlobalConstraint stays unscaled, its dual does not: `mu` is off by 1/factor.
 
+    Every row is recorded under its own name and typed by what it holds down, which is
+    what tells the row of the country apart from the ones of its neighbours once only
+    the solved network is left, see `near_optimal_mu`.
+
     Parameters
     ----------
     n : pypsa.Network
@@ -412,6 +416,7 @@ def set_mga_constraint(
                 capex_expr_home.sum() + opex_expr_home.sum(),
                 calc_bound(capex_home, opex_home, capex_const_home),
                 factors["costs"],
+                NEAR_COST_OPTIMALITY,
             )
         }
 
@@ -429,6 +434,7 @@ def set_mga_constraint(
                 expr,
                 add_headroom(bound, slack_foreign),
                 factors["costs"],
+                FOREIGN_COST_OPTIMALITY,
             )
 
         if snakemake.params.mga.get("co2_constraint", "none") == "slack":
@@ -445,6 +451,7 @@ def set_mga_constraint(
                     expr,
                     add_headroom(co2_foreign_opt.get(foreign, 0.0), slack_foreign),
                     factors["co2"],
+                    NO_CO2_LEAKAGE,
                 )
     else:
         constraints = {
@@ -452,18 +459,19 @@ def set_mga_constraint(
                 capex_expr.sum() + opex_expr.sum(),
                 calc_bound(capex, opex, capex_const),
                 factors["costs"],
+                NEAR_COST_OPTIMALITY,
             )
         }
 
     del n_opt
 
-    for cname, (expr, obj_bound, factor) in constraints.items():
+    for cname, (expr, obj_bound, factor, ctype) in constraints.items():
         # Add globalconstraint object so dual variable can be registered (if it doesn't already exist)
         if cname not in n.global_constraints.index:
             n.add(
                 "GlobalConstraint",
                 name=cname,
-                type=cname,
+                type=ctype,
                 sense="<=",
                 constant=obj_bound,
             )

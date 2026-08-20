@@ -18,6 +18,13 @@ solving:
     # only the ones with a designated place, so `evaluate_constraint` sees the bounds
     # of the components as well
     assign_all_duals: true
+  solver_options:
+    # The barrier alone stops somewhere inside the optimal face, where the shadow
+    # prices are an average of the ones the face is spanned by rather than the prices
+    # of any one solution. Crossover ends on a vertex instead, which is what the runs
+    # are priced by, see `near_optimal_mu`, at the cost of the time it takes
+    "gurobi-default":
+      crossover: -1
 
 sector:
   regional_oil_demand: true
@@ -131,6 +138,12 @@ scenario:
       co2_electricity_imported:
       co2_electricity_exported:
       co2_electricity_consumed:
+
+      # What a MWh of electricity costs the loads of a country, in the currency of the
+      # market the run is the cost optimum of: the nodal prices of an mga run are
+      # multipliers of its own objective and are divided by the one of the near optimal
+      # cost row to become prices again, see `near_optimal_mu`
+      electricity_price:
 
       # Imports (everything entering the country)
       # - from a neighbour over any connector (Link, Line)

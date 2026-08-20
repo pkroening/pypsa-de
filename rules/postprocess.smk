@@ -473,6 +473,37 @@ rule evaluate_constraint:
         scripts("evaluate_constraint.py")
 
 
+rule evaluate_cost_recovery:
+    input:
+        networks=expand(
+            RESULTS
+            + "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.nc",
+            planning_horizons=config["scenario"]["planning_horizons"],
+            allow_missing=True,
+        ),
+    output:
+        cost_recovery=RESULTS
+        + "csvs/individual/cost_recovery_s_{clusters}_{opts}_{sector_opts}{mga}.csv",
+    log:
+        RESULTS
+        + "logs/evaluate_cost_recovery/base_s_{clusters}_{opts}_{sector_opts}{mga}.log",
+    benchmark:
+        (
+            RESULTS
+            + "benchmarks/evaluate_cost_recovery/base_s_{clusters}_{opts}_{sector_opts}{mga}"
+        )
+    threads: 1
+    resources:
+        mem_mb=10000,
+    params:
+        mga=config_provider("scenario", "mga"),
+        planning_horizons=config_provider("scenario", "planning_horizons"),
+    message:
+        "Checking the cost recovery of the pathway of {wildcards.clusters} clusters, {wildcards.opts} electric options and {wildcards.sector_opts} sector options"
+    script:
+        scripts("evaluate_cost_recovery.py")
+
+
 rule make_feature_summary:
     input:
         features=expand(

@@ -8,6 +8,10 @@ A feature is defined once, by the carrier weights of the mga config, and is read
 `prepare_mga` turns it into an objective function over the decision variables and
 `evaluate_feature` measures it on the solved network. Both go through
 `objective_weights`, so that what a run is optimized for is what is reported for it.
+
+The rows holding a run near the cost optimum are named here for the same reason:
+`prepare_mga` writes them and the evaluation reads the multiplier of the one belonging
+to the country back off the solved network, see `near_optimal_mu`.
 """
 
 import logging
@@ -23,6 +27,75 @@ logger = logging.getLogger(__name__)
 NO_COUNTRY: str = "no_country"
 STATIC: str = "static"
 DYNAMIC: str = "dynamic"
+
+NEAR_COST_OPTIMALITY: str = "near_cost_optimality"
+FOREIGN_COST_OPTIMALITY: str = f"{NEAR_COST_OPTIMALITY}_foreign"
+NO_CO2_LEAKAGE: str = "no_co2_leakage"
+
+
+def near_optimal_mu(n: pypsa.Network) -> float:
+    """
+    Read the multiplier of the near optimal cost row off a solved network.
+
+    The rate at which the alternate objective improves per unit of cost budget, and with
+    it the scale everything the mga problem measures is on. Dividing a multiplier of the
+    mga problem by it states the same quantity in currency again: a nodal price becomes
+    a price per MWh, and the weight an objective puts on a decision variable becomes the
+    premium per unit that makes the alternative the cost optimum of a market. Finke,
+    Weber and Bertsch (2026), https://doi.org/10.1016/j.ejor.2026.03.032.
+
+    A cost optimal run carries no such row and its multipliers are prices already, which
+    is what the neutral factor of one stands for. A row that does not bind leaves the
+    alternative attainable without spending the budget, and nothing fixes the scale of
+    the multipliers, so there is no price to be read off that run. A network solved
+    before the rows carried their type is refused rather than mistaken for a cost
+    optimal one.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Solved network
+
+    Returns
+    -------
+    float
+        Multiplier of the cost row of the country, in objective units per unit of
+        currency, one on a cost optimal network and nan where the row does not bind
+    """
+    rows = n.global_constraints
+    home = rows.index[rows["type"] == NEAR_COST_OPTIMALITY]
+    if home.empty:
+        untyped = (
+            rows.index[rows.index.str.startswith(NEAR_COST_OPTIMALITY)]
+            if not rows.empty
+            else rows.index
+        )
+        if not untyped.empty:
+            raise ValueError(
+                f"The rows {list(untyped)} hold this run near the cost optimum, none of "
+                f"them typed {NEAR_COST_OPTIMALITY}: the network was solved before the "
+                "rows carried what they hold down, which is all that tells the country "
+                "apart from its neighbours. Solve it again to read prices off it."
+            )
+        return 1.0
+
+    if len(home) > 1:
+        raise ValueError(
+            f"A run is held near the cost optimum by one row of its own country, not "
+            f"by {list(home)}."
+        )
+
+    # The row bounds the costs from above, where a multiplier is negative by convention
+    mu = -rows.at[home[0], "mu"]
+    if not mu > 0:
+        logger.warning(
+            f"The near optimal cost row {home[0]} carries the multiplier {mu}: it does "
+            "not bind, or the shadow prices were not written back onto the network. "
+            "Nothing of this run is measured in currency."
+        )
+        return float("nan")
+
+    return float(mu)
 
 
 def parse_optimization_sense(alternative_objective: str) -> int:

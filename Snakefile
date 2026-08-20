@@ -247,6 +247,12 @@ rule all:
             run=config["run"]["name"],
             **scenario_wildcards("planning_horizons"),
         ),
+        expand(
+            RESULTS
+            + "csvs/individual/cost_recovery_s_{clusters}_{opts}_{sector_opts}{mga}.csv",
+            run=config["run"]["name"],
+            **scenario_wildcards("planning_horizons"),
+        ),
         expand(RESULTS + "csvs/features.csv", run=config["run"]["name"]),
         expand(RESULTS + "pathways", run=config["run"]["name"]),
         # Config

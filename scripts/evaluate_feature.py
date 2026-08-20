@@ -5,10 +5,10 @@
 Measure the features of one near optimal pathway, per country and planning horizon.
 
 A feature is a quantity a decision maker may care about, and the near optimal space is
-described by the range each of them takes across the pathways. Costs and emissions are
-built in; everything else is defined by the carrier weights of the mga config, the way
-the alternate objective functions are, see `_mga`. A pathway optimized for one of them
-therefore reports its own objective value under that feature.
+described by the range each of them takes across the pathways. Costs, emissions and
+prices are built in; everything else is defined by the carrier weights of the mga
+config, the way the alternate objective functions are, see `_mga`. A pathway optimized
+for one of them therefore reports its own objective value under that feature.
 """
 
 import logging
@@ -24,6 +24,7 @@ from scripts._mga import (
     STATIC,
     get_feature_weights,
     measures_imports,
+    near_optimal_mu,
     objective_weights,
     parse_feature,
     parse_optimization_sense,
@@ -33,6 +34,8 @@ from scripts._regional import country_grouper
 logger = logging.getLogger(__name__)
 
 TOTAL: str = "total"
+INDEX: list[str] = ["component", "name"]
+ELECTRICITY: list[str] = ["AC", "low voltage"]
 
 
 def solved_values(
@@ -72,6 +75,75 @@ def solved_values(
     return c.dynamic[attr]
 
 
+def weighted_contributions(
+    n: pypsa.Network,
+    weights_config: dict,
+    imports: bool,
+    country: str | None,
+    groupers: dict[str, pd.Series] | None = None,
+) -> pd.Series:
+    """
+    Measure what every component contributes to a quantity defined by carrier weights.
+
+    Import features count only the positive part of every flow, so that exports on one
+    connector cannot offset imports on another, and take it per component and snapshot,
+    the way `build_weighted_objective` bounds the flows.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Solved network
+    weights_config : dict
+        Weights per component, of a feature or of an objective function
+    imports : bool
+        Whether the weights count what crosses the border of the country
+    country : str | None
+        Country to measure, or None to measure the whole network
+    groupers : dict[str, pd.Series] | None
+        Country per component of the classes grouped so far, extended in place
+
+    Returns
+    -------
+    pd.Series
+        Contribution per component class and component
+    """
+    weights = objective_weights(
+        n, weights_config, country, imports=imports, groupers=groupers
+    )
+
+    contributions = []
+    flows, classes = [], []
+    for (kind, component, attr), w in weights.items():
+        values = solved_values(n, component, attr, kind)
+        if kind == STATIC:
+            contributions.append(
+                pd.concat({component: values[w.index] * w}, names=INDEX)
+            )
+            continue
+
+        flows.append(
+            values[w.index]
+            .mul(w, axis="columns")
+            .mul(n.snapshot_weightings.objective, axis="index")
+        )
+        classes.append(component)
+
+    if flows:
+        flows = pd.concat(flows, axis="columns", keys=classes, names=INDEX, sort=False)
+        if imports:
+            # A component weighted twice contributes to the same flow, so the positive
+            # part is taken once the weights it carries are added up
+            if flows.columns.has_duplicates:
+                flows = flows.T.groupby(level=INDEX).sum().T
+            flows = flows.clip(lower=0)
+        contributions.append(flows.sum())
+
+    if not contributions:
+        return pd.Series(dtype=float)
+
+    return pd.concat(contributions).groupby(level=INDEX).sum()
+
+
 def evaluate_weighted_feature(
     n: pypsa.Network,
     mga_config: dict,
@@ -81,10 +153,6 @@ def evaluate_weighted_feature(
 ) -> float:
     """
     Measure a feature defined by carrier weights on the solved network.
-
-    Import features count only the positive part of every flow, so that exports on one
-    connector cannot offset imports on another, and take it per component and snapshot,
-    the way `build_weighted_objective` bounds the flows.
 
     Parameters
     ----------
@@ -104,40 +172,15 @@ def evaluate_weighted_feature(
     float
         Value of the feature
     """
-    imports = measures_imports(feature)
-    weights = objective_weights(
+    contributions = weighted_contributions(
         n,
         get_feature_weights(mga_config, feature),
+        measures_imports(feature),
         country,
-        imports=imports,
-        groupers=groupers,
+        groupers,
     )
 
-    value = 0.0
-    flows = []
-    for (kind, component, attr), w in weights.items():
-        values = solved_values(n, component, attr, kind)
-        if kind == STATIC:
-            value += (values[w.index] * w).sum()
-        else:
-            flows.append(
-                values[w.index]
-                .mul(w, axis="columns")
-                .mul(n.snapshot_weightings.objective, axis="index")
-            )
-
-    if not flows:
-        return value
-
-    flows = pd.concat(flows, axis="columns", sort=False)
-    if imports:
-        # A component weighted twice contributes to the same flow, so the positive part
-        # is taken once the weights it carries are added up
-        if flows.columns.has_duplicates:
-            flows = flows.T.groupby(level=0).sum().T
-        flows = flows.clip(lower=0)
-
-    return value + flows.to_numpy().sum()
+    return float(contributions.sum())
 
 
 def cost_features(n: pypsa.Network) -> dict[str, pd.Series]:
@@ -223,6 +266,51 @@ def co2_electricity_features(n: pypsa.Network) -> dict[str, pd.Series]:
     }
 
 
+def price_features(n: pypsa.Network) -> dict[str, pd.Series]:
+    """
+    Measure what a MWh of electricity costs the consumers of a country.
+
+    The nodal prices of an mga run are multipliers of its own objective and are divided
+    by the multiplier of the near optimal cost row to become prices again, see
+    `near_optimal_mu`: what comes out is the price of the market whose cost optimum the
+    alternative is. A run whose row does not bind is left without prices.
+
+    Averaged over what the loads on the electricity buses of a country pay, so that an
+    hour weighs as much as is consumed in it, and over all of them for the total.
+
+    Only the country the study is about is priced this way. A national objective leaves
+    the costs of a neighbour in the run only through the row bounding them, see
+    `set_mga_constraint`, so its prices come out scaled by the ratio of the two
+    multipliers rather than in currency, and are far below what a market would pay
+    wherever that row is slack. `evaluate_constraint` reports the ratio.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Solved network
+
+    Returns
+    -------
+    dict[str, pd.Series]
+        Price per country, per feature
+    """
+    consumers = {
+        "components": ["Load"],
+        "bus_carrier": ELECTRICITY,
+        "groupby": country_grouper,
+    }
+
+    # A load is paid for rather than paid, which is what the sign of its revenue says
+    paid = -n.statistics.revenue(**consumers).groupby(level="country").sum()
+    demand = n.statistics.withdrawal(**consumers).groupby(level="country").sum()
+
+    mu = near_optimal_mu(n)
+    price = paid.div(demand) / mu
+    price[TOTAL] = paid.sum() / demand.sum() / mu
+
+    return {"electricity_price": price}
+
+
 def built_in_features() -> dict[str, Callable[[pypsa.Network], dict[str, pd.Series]]]:
     """
     The features measured by a function of their own rather than by carrier weights.
@@ -245,6 +333,7 @@ def built_in_features() -> dict[str, Callable[[pypsa.Network], dict[str, pd.Seri
         "co2_electricity_imported": co2_electricity_features,
         "co2_electricity_exported": co2_electricity_features,
         "co2_electricity_consumed": co2_electricity_features,
+        "electricity_price": price_features,
     }
 
 
@@ -256,7 +345,8 @@ def evaluate_features(n: pypsa.Network, mga_config: dict) -> pd.Series:
 
     Imports are the one quantity that has no total: what a country buys from a
     neighbour is not something the network as a whole imports, and adding the countries
-    up would count every flow inside the model twice.
+    up would count every flow inside the model twice. A built-in feature that cannot be
+    added up either, a price among them, carries the total it is measured with.
 
     Parameters
     ----------
@@ -300,7 +390,10 @@ def evaluate_features(n: pypsa.Network, mga_config: dict) -> pd.Series:
             values = measured.get(feature, pd.Series(dtype=float))
             values = values.rename(index={"": NO_COUNTRY})
             features[feature] = values.reindex(regions)
-            features[feature][TOTAL] = values.sum(min_count=1)
+            if TOTAL not in values.index:
+                # A quantity that is not added up over the countries, a price among
+                # them, brings the total of its own
+                features[feature][TOTAL] = values.sum(min_count=1)
             continue
 
         values = pd.Series(

@@ -12,6 +12,7 @@ import pandas as pd
 import pypsa
 
 from scripts._helpers import configure_logging, set_scenario_config
+from scripts._mga import near_optimal_mu
 
 idx = pd.IndexSlice
 logger = logging.getLogger(__name__)
@@ -319,6 +320,13 @@ if __name__ == "__main__":
     n = pypsa.Network(snakemake.input.network)
     assign_carriers(n)
     assign_locations(n)
+
+    # The multipliers of an mga run are on the scale of its own objective rather than in
+    # currency, which the one of the near optimal cost row takes them off, see
+    # `near_optimal_mu`. A cost optimal run divides by one and stays as it is
+    mu = near_optimal_mu(n)
+    n.buses_t.marginal_price /= mu
+    n.global_constraints["mu"] /= mu
 
     pypsa.set_option("params.statistics.nice_names", False)
     pypsa.set_option("params.statistics.drop_zero", False)

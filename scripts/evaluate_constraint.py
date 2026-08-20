@@ -15,6 +15,10 @@ Only the multipliers pypsa writes back onto the solved network are available her
 one of every global constraint, the near optimal and the emission rows among them, and
 the nodal prices. The bounds of the components follow with
 `solving: options: assign_all_duals: true`, at the price of solving every network again.
+
+Every multiplier is reported twice: as the solver left it, on the scale of whatever the
+run optimizes, and divided by the multiplier of the near optimal cost row, which puts it
+back into currency, see `near_optimal_mu`. The two are the same on a cost optimal run.
 """
 
 import logging
@@ -24,6 +28,7 @@ import pandas as pd
 import pypsa
 
 from scripts._helpers import configure_logging, set_scenario_config
+from scripts._mga import near_optimal_mu
 
 logger = logging.getLogger(__name__)
 
@@ -138,8 +143,8 @@ def evaluate_constraints(n: pypsa.Network) -> pd.DataFrame:
     Returns
     -------
     pd.DataFrame
-        Summarized multipliers per constraint and carrier, the ones binding hardest
-        first
+        Summarized multipliers per constraint and carrier, in the units of the run and
+        in currency, the ones binding hardest first
     """
     components = component_duals(n)
     if not components:
@@ -156,6 +161,9 @@ def evaluate_constraints(n: pypsa.Network) -> pd.DataFrame:
     constraints[["constraints", "active"]] = constraints[
         ["constraints", "active"]
     ].astype(int)
+    constraints[["mu_max_eur", "mu_mean_eur"]] = constraints[
+        ["mu_max", "mu_mean"]
+    ].to_numpy() / near_optimal_mu(n)
 
     return constraints.sort_values("mu_max", key=abs, ascending=False)
 
