@@ -18,7 +18,6 @@ import logging
 
 import pandas as pd
 import pypsa
-from pypsa.descriptors import nominal_attrs
 
 from scripts._regional import country_grouper, get_cross_border_components
 
@@ -344,7 +343,7 @@ def objective_weights(
     n : pypsa.Network
         Network to be optimized or measured
     weights_config : dict
-        Weights per component, see `get_weights_config`
+        Weights per component, see `get_objective_weights`
     country : str | None
         Country the study is about, or None for a study without one
     imports : bool
@@ -369,7 +368,8 @@ def objective_weights(
     weights = {}
     for kind in (STATIC, DYNAMIC):
         for component, attrs in (weights_config.get(kind) or {}).items():
-            static = n.components[component].static
+            comp = n.components[component]
+            static = comp.static
             home = in_country(n, component, country, groupers)
             direction = (
                 import_direction(n, component, country, cross_border, groupers)
@@ -379,8 +379,7 @@ def objective_weights(
             for attr, carriers in (attrs or {}).items():
                 w = carrier_weights(static, carriers)
                 if kind == STATIC:
-                    extendable = static[f"{nominal_attrs[component]}_extendable"]
-                    w = w.where(extendable & home, 0.0)
+                    w = w.where(home & static.index.isin(comp.extendables), 0.0)
                 elif direction is not None:
                     w = direction * (w if carriers else 1.0)
                 else:

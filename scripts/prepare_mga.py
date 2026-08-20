@@ -6,7 +6,6 @@ import logging
 import pandas as pd
 import pypsa
 from linopy import LinearExpression, merge
-from pypsa.descriptors import nominal_attrs
 
 from scripts._mga import (
     FOREIGN_COST_OPTIMALITY,
@@ -39,8 +38,9 @@ def build_cost_expression(
     Build the capital or operational expenditures of the network as a linear expression.
 
     The counterpart of `n.statistics.capex`/`n.statistics.opex`, grouped by country in
-    the same way, see `country_grouper`. Capex of non-extendable components only enters
-    as a constant term and is dropped, see `non_extendable_capex`.
+    the same way, see `country_grouper`. What is already built moves no decision
+    variable and rides along as the constant term of the expression, which linopy
+    subtracts from the right hand side of a constraint built from it.
 
     Parameters
     ----------
@@ -54,41 +54,7 @@ def build_cost_expression(
     LinearExpression
         Expenditures grouped by component and country
     """
-    return getattr(n.optimize.expressions, cost_type)(
-        groupby=country_grouper
-    ).reset_const()
-
-
-def non_extendable_capex(n: pypsa.Network) -> pd.Series:
-    """
-    Calculate the capital expenditures of non-extendable components, grouped by country.
-
-    This is the share of `n.statistics.capex` that is constant during optimization and
-    therefore not part of `build_cost_expression`. It has to be calculated here rather
-    than read off the expression: `n.optimize.expressions.capex` aligns the fixed
-    capacities with the extendable variables, whose indexes are disjoint, so the
-    constant silently drops out for every component class that has extendable members.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Network to be optimized
-
-    Returns
-    -------
-    pd.Series
-        Capital expenditures per country
-    """
-    capex = []
-    for component, attr in nominal_attrs.items():
-        static = n.components[component].static
-        if static.empty:
-            continue
-        fixed = static[~static[f"{attr}_extendable"]]
-        country = country_grouper(n, component)[fixed.index]
-        capex.append((fixed[attr] * fixed["capital_cost"]).groupby(country).sum())
-
-    return pd.concat(capex)
+    return getattr(n.optimize.expressions, cost_type)(groupby=country_grouper)
 
 
 def build_weighted_objective(
@@ -217,7 +183,8 @@ def set_mga_objective(
     if country and objective != "co2_emissions_total":
         expr, _ = split_expression_by_country(expr, country)
 
-    n.model.objective = expr.sum() * sense
+    # An objective takes no constant, and the capex of what is already built is one
+    n.model.objective = expr.sum().reset_const() * sense
 
 
 def calculate_slack_myopic(
@@ -375,13 +342,13 @@ def set_mga_constraint(
     slack_foreign = snakemake.params.mga.get("slack_foreign", None)
     slack_foreign = slack if slack_foreign is None else float(slack_foreign)
 
-    def calc_bound(capex: pd.Series, opex: pd.Series, capex_const: pd.Series) -> float:
-        # The expressions cover extendable capacities only, so the constant capex of the
-        # non-extendable components is subtracted from the bound instead
-        bound = (1 + slack) * (capex.sum() + opex.sum()) - capex_const.sum()
+    def calc_bound(capex: pd.Series, opex: pd.Series) -> float:
+        # Covers what is already built as well; that part is the constant term of the
+        # expressions and linopy takes it off the bound when it builds the row
+        bound = capex.sum() + opex.sum()
         if bound < 0:
             raise ValueError("Near cost optimal bound is negative.")
-        return bound
+        return add_headroom(bound, slack)
 
     # Get cost-optimal network and values
     n_opt = pypsa.Network(snakemake.input.network_opt)
@@ -391,14 +358,12 @@ def set_mga_constraint(
     # Costs of the network to be optimized, grouped like the statistics above
     capex_expr = build_cost_expression(n, "capex")
     opex_expr = build_cost_expression(n, "opex")
-    capex_const = non_extendable_capex(n)
 
     # Check whether to split by country
     country = snakemake.params.mga.get("country", None)
     if country:
         capex_home, _ = split_df_by_country(capex, country)
         opex_home, opex_foreign = split_df_by_country(opex, country)
-        capex_const_home, _ = split_df_by_country(capex_const, country)
         capex_expr_home, capex_expr_foreign = split_expression_by_country(
             capex_expr, country
         )
@@ -414,7 +379,7 @@ def set_mga_constraint(
         constraints = {
             f"{NEAR_COST_OPTIMALITY}_{country}": (
                 capex_expr_home.sum() + opex_expr_home.sum(),
-                calc_bound(capex_home, opex_home, capex_const_home),
+                calc_bound(capex_home, opex_home),
                 factors["costs"],
                 NEAR_COST_OPTIMALITY,
             )
@@ -457,7 +422,7 @@ def set_mga_constraint(
         constraints = {
             NEAR_COST_OPTIMALITY: (
                 capex_expr.sum() + opex_expr.sum(),
-                calc_bound(capex, opex, capex_const),
+                calc_bound(capex, opex),
                 factors["costs"],
                 NEAR_COST_OPTIMALITY,
             )

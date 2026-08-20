@@ -167,9 +167,9 @@ class _SolvingOptionsConfig(BaseModel):
         3,
         description="Maximum number of solving iterations in between which resistance and reactence (`x/r`) are updated for branches according to `s_nom_opt` of the previous run.",
     )
-    transmission_losses: dict[str, str | int] = Field(
+    transmission_losses: bool | dict[str, str | int] = Field(
         {"mode": "tangents", "segments": 2},
-        description="Piecewise linear approximation of transmission losses: `mode` is either 'tangents' or 'secants', `segments` the number of pieces. Set `segments: 0` to ignore losses.",
+        description="Piecewise linear approximation of transmission losses: `mode` is either 'tangents' or 'secants', `segments` the number of tangents. Set to `false` to ignore losses.",
     )
     linearized_unit_commitment: bool = Field(
         True,

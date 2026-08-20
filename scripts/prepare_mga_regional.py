@@ -36,6 +36,7 @@ def prepare_mga_regional(
     )
 
     n_opt = pypsa.Network(snakemake.input.network_opt)
+    n_opt.optimize.fix_optimal_capacities()
     if set(n.buses.index) != set(n_opt.buses.index):
         raise IndexError(
             "The buses of the cost optimized network and the network for mga differ: "
@@ -71,17 +72,6 @@ def prepare_mga_regional(
         )
 
     for name in names:
-        comp_opt = n_opt.components[name]
-
-        # Disable extension and fix optimal value
-        attrs = [
-            col.removesuffix("_extendable")
-            for col in comp_opt.static.columns
-            if col.endswith("_nom_extendable")
-        ]
-        comp_opt.static[attrs] = comp_opt.static[[f"{attr}_opt" for attr in attrs]]
-        comp_opt.static[[f"{attr}_extendable" for attr in attrs]] = False
-
         foreign, home_opt = partition[name]
         overlap = foreign.intersection(home_opt)
         if not overlap.empty:

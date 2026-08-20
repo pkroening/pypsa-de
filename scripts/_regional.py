@@ -104,8 +104,9 @@ def get_cross_border_components(
 
     cross_border = {}
     for c in ("Line", "Link"):
-        static = n.components[c].static
-        bus_cols = [col for col in static.columns if col.startswith("bus")]
+        comp = n.components[c]
+        static = comp.static
+        bus_cols = [f"bus{port}" for port in comp.ports]
         inside = static[bus_cols].isin(buses_home)
         outside = static[bus_cols].isin(buses_foreign)
 
@@ -156,9 +157,10 @@ def country_grouper(
     pd.Series
         Country per component
     """
-    static = n.components[c].static
+    comp = n.components[c]
+    static = comp.static
     country = pd.Series("", index=static.index)
-    for bus in sorted(col for col in static.columns if col.startswith("bus")):
+    for bus in sorted(f"bus{p}" for p in comp.ports):
         country = country.where(
             country != "", static[bus].map(n.buses.country).fillna("")
         )
@@ -353,7 +355,7 @@ def add_national_co2_limits(n: pypsa.Network) -> None:
     if glcs.empty:
         return
 
-    if n._multi_invest:
+    if n.has_investment_periods:
         raise NotImplementedError(
             "National CO2 budgets cover a single horizon. Under perfect foresight they "
             "would bound the emissions of every investment period at once, next to the "

@@ -69,12 +69,13 @@ def copy_to_country(
     overrides : dict | None
         Attributes to set on the copies
     """
-    static = n.components[component].static.reindex(names)
+    comp = n.components[component]
+    static = comp.static.reindex(names)
     if static.empty:
         return
 
     copies = static.copy()
-    for col in [c for c in copies.columns if c.startswith("bus")]:
+    for col in [f"bus{port}" for port in comp.ports]:
         copies[col] = copies[col].map(bus_map).fillna(copies[col])
     for col, value in (overrides or {}).items():
         copies[col] = value
@@ -105,8 +106,8 @@ def eu_pool_buses(n: pypsa.Network) -> list[str]:
     """
     attached = set()
     for c in n.components:
-        for col in [col for col in c.static.columns if col.startswith("bus")]:
-            attached |= set(c.static[col].dropna().unique())
+        for port in c.ports:
+            attached |= set(c.static[f"bus{port}"].dropna().unique())
 
     eu_buses = eu_commodity_buses(n)
     feeding = n.links["bus0"].isin(eu_buses) & n.links["bus1"].isin(eu_buses)
@@ -177,7 +178,7 @@ def regionalise_eu_buses(n: pypsa.Network) -> None:
         Network to be regionalised, modified in place
     """
     eu_buses = eu_commodity_buses(n)
-    bus_cols = [col for col in n.links.columns if col.startswith("bus")]
+    bus_cols = [f"bus{port}" for port in n.components["Link"].ports]
     countries = sorted(c for c in n.buses["country"].unique() if c)
 
     # Headroom of the interface links, far above any national commodity flow but

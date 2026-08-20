@@ -5379,22 +5379,29 @@
               "type": "integer"
             },
             "transmission_losses": {
-              "additionalProperties": {
-                "anyOf": [
-                  {
-                    "type": "string"
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "additionalProperties": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "integer"
+                      }
+                    ]
                   },
-                  {
-                    "type": "integer"
-                  }
-                ]
-              },
+                  "type": "object"
+                }
+              ],
               "default": {
                 "mode": "tangents",
                 "segments": 2
               },
-              "description": "Piecewise linear approximation of transmission losses: `mode` is either 'tangents' or 'secants', `segments` the number of pieces. Set `segments: 0` to ignore losses.",
-              "type": "object"
+              "description": "Piecewise linear approximation of transmission losses: `mode` is either 'tangents' or 'secants', `segments` the number of tangents. Set to `false` to ignore losses."
             },
             "linearized_unit_commitment": {
               "default": true,
@@ -8004,22 +8011,29 @@
           "type": "integer"
         },
         "transmission_losses": {
-          "additionalProperties": {
-            "anyOf": [
-              {
-                "type": "string"
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
               },
-              {
-                "type": "integer"
-              }
-            ]
-          },
+              "type": "object"
+            }
+          ],
           "default": {
             "mode": "tangents",
             "segments": 2
           },
-          "description": "Piecewise linear approximation of transmission losses: `mode` is either 'tangents' or 'secants', `segments` the number of pieces. Set `segments: 0` to ignore losses.",
-          "type": "object"
+          "description": "Piecewise linear approximation of transmission losses: `mode` is either 'tangents' or 'secants', `segments` the number of tangents. Set to `false` to ignore losses."
         },
         "linearized_unit_commitment": {
           "default": true,
@@ -12503,22 +12517,29 @@
               "type": "integer"
             },
             "transmission_losses": {
-              "additionalProperties": {
-                "anyOf": [
-                  {
-                    "type": "string"
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "additionalProperties": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "integer"
+                      }
+                    ]
                   },
-                  {
-                    "type": "integer"
-                  }
-                ]
-              },
+                  "type": "object"
+                }
+              ],
               "default": {
                 "mode": "tangents",
                 "segments": 2
               },
-              "description": "Piecewise linear approximation of transmission losses: `mode` is either 'tangents' or 'secants', `segments` the number of pieces. Set `segments: 0` to ignore losses.",
-              "type": "object"
+              "description": "Piecewise linear approximation of transmission losses: `mode` is either 'tangents' or 'secants', `segments` the number of tangents. Set to `false` to ignore losses."
             },
             "linearized_unit_commitment": {
               "default": true,

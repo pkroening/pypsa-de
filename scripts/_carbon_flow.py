@@ -60,19 +60,20 @@ def port_injections(n: pypsa.Network, buses: pd.Index) -> pd.DataFrame:
         static = c.static
         if static.empty:
             continue
-        for col in sorted(x for x in static.columns if x.startswith("bus")):
-            names = static.index[static[col].isin(buses)]
+        for port in sorted(c.ports):
+            bus = f"bus{port}"
+            names = static.index[static[bus].isin(buses)]
             if names.empty:
                 continue
             if c.name in n.one_port_components:
                 p = c.dynamic["p"][names] * static.loc[names, "sign"]
             else:
-                p = -c.dynamic[f"p{col.removeprefix('bus')}"][names]
+                p = -c.dynamic[f"p{port}"][names]
             p.columns = pd.MultiIndex.from_arrays(
                 [
                     [c.name] * len(names),
                     names,
-                    static.loc[names, col].map(n.buses["country"]),
+                    static.loc[names, bus].map(n.buses["country"]),
                 ],
                 names=["component", "name", "country"],
             )
@@ -106,14 +107,16 @@ def electricity_emissions(n: pypsa.Network) -> pd.DataFrame:
     carbon = n.buses.index[n.buses["carrier"].str.startswith("co2")]
     electricity = electricity_buses(n)
 
-    ports = sorted(x for x in n.links.columns if x.startswith("bus"))
-    emitting = n.links.index[n.links[ports].isin(atmosphere).any(axis="columns")]
+    ports = sorted(n.components["Link"].ports)
+    emitting = n.links.index[
+        n.links[[f"bus{port}" for port in ports]].isin(atmosphere).any(axis="columns")
+    ]
 
     zeros = pd.DataFrame(0.0, index=n.snapshots, columns=emitting)
     emitted, to_electricity, to_energy = zeros.copy(), zeros.copy(), zeros.copy()
-    for col in ports:
-        bus = n.links.loc[emitting, col]
-        injection = -n.links_t[f"p{col.removeprefix('bus')}"][emitting]
+    for port in ports:
+        bus = n.links.loc[emitting, f"bus{port}"]
+        injection = -n.links_t[f"p{port}"][emitting]
         output = injection.clip(lower=0)
 
         emitted += injection.mul(bus.isin(atmosphere), axis="columns")
