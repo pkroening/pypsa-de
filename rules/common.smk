@@ -16,7 +16,7 @@ path = workflow.source_path("../scripts/_helpers.py")
 sys.path.insert(0, os.path.dirname(path))
 
 from scripts._helpers import update_config_from_wildcards, load_data_versions
-from scripts._mga import alternatives
+from scripts._mga import mga_wildcards
 from snakemake.utils import update_config
 
 
@@ -89,10 +89,10 @@ def scenario_wildcards(*exclude):
     Scenario wildcards, the mga settings replaced by the `{mga}` suffix they expand to.
 
     The suffixes are the ones the summaries read the results back under, empty for the
-    cost optimal pathway, see `alternatives`.
+    cost optimal pathway, see `mga_wildcards`.
     """
     swc = {k: v for k, v in config["scenario"].items() if k not in ("mga", *exclude)}
-    swc["mga"] = list(alternatives(config["scenario"].get("mga") or {}).values())
+    swc["mga"] = list(mga_wildcards(config["scenario"].get("mga") or {}).values())
 
     return swc
 

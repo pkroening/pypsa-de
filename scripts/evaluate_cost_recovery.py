@@ -33,8 +33,8 @@ from scripts._mga import (
     get_objective_weights,
     measures_imports,
     near_optimal_mu,
-    parse_alternative,
     parse_feature,
+    parse_mga_wildcard,
     parse_optimization_sense,
 )
 from scripts._regional import country_grouper
@@ -235,7 +235,7 @@ if __name__ == "__main__":
     pypsa.set_option("params.statistics.drop_zero", False)
 
     mga_config = snakemake.params.mga
-    alternative_objective, _ = parse_alternative(snakemake.wildcards.mga)
+    alternative_objective, _ = parse_mga_wildcard(snakemake.wildcards.mga)
 
     recovery = {}
     for horizon, path in zip(

@@ -10,7 +10,7 @@ import logging
 import pandas as pd
 
 from scripts._helpers import configure_logging, set_scenario_config
-from scripts._mga import alternatives
+from scripts._mga import mga_wildcards
 from scripts.make_global_summary import LEVELS
 
 logger = logging.getLogger(__name__)
@@ -41,7 +41,7 @@ def pathway_files(scenario: dict, mga: dict, rdir: str) -> dict[tuple, str]:
         for cluster in scenario["clusters"]
         for opt in scenario["opts"]
         for sector_opt in scenario["sector_opts"]
-        for alternative, suffix in alternatives(mga).items()
+        for alternative, suffix in mga_wildcards(mga).items()
     }
 
 

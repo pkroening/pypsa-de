@@ -100,38 +100,38 @@ def near_optimal_mu(n: pypsa.Network) -> float:
     return float(mu)
 
 
-def alternatives(mga: dict) -> dict[tuple[str, str], str]:
+def mga_wildcards(mga_config: dict) -> dict[tuple[str, str], str]:
     """
-    Wildcards of the cost optimal solution and of every near optimal one.
+    The `{mga}` wildcard of the cost optimal run and of every near optimal one.
 
     Objectives are added by a config of their own, see `config/myopic-mga`, so a run
     without one yields the cost optimal pathway alone.
 
     Parameters
     ----------
-    mga : dict
+    mga_config : dict
         Configuration for mga study
 
     Returns
     -------
     dict[tuple[str, str], str]
-        Suffix of every run, keyed by the objective and slack it stands for
+        Wildcard of every run, keyed by the objective and slack it stands for
     """
     return {("", ""): ""} | {
         (alternative_objectives, slack): f"_{alternative_objectives}_{slack}"
-        for alternative_objectives in mga.get("alternative_objectives") or {}
-        for slack in mga.get("slack") or []
+        for alternative_objectives in mga_config.get("alternative_objectives") or {}
+        for slack in mga_config.get("slack") or []
     }
 
 
-def parse_alternative(mga: str) -> tuple[str, str]:
+def parse_mga_wildcard(mga: str) -> tuple[str, str]:
     """
-    Read the objective and slack of a run back off its wildcard, see `alternatives`.
+    Read the objective and slack of a run back off its wildcard, see `mga_wildcards`.
 
     Parameters
     ----------
     mga : str
-        Suffix of the run, e.g. "_min-imports_PE_0.05", empty for the cost optimal one
+        Wildcard of the run, e.g. "_min-imports_PE_0.05", empty for the cost optimal one
 
     Returns
     -------
