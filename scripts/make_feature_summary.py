@@ -10,7 +10,8 @@ import logging
 import pandas as pd
 
 from scripts._helpers import configure_logging, set_scenario_config
-from scripts.make_global_summary import LEVELS, alternatives
+from scripts._mga import alternatives
+from scripts.make_global_summary import LEVELS
 
 logger = logging.getLogger(__name__)
 

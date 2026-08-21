@@ -26,6 +26,7 @@ from scripts._mga import (
     measures_imports,
     near_optimal_mu,
     objective_weights,
+    parse_alternative,
     parse_feature,
     parse_optimization_sense,
 )
@@ -478,7 +479,7 @@ if __name__ == "__main__":
     pypsa.set_option("params.statistics.drop_zero", False)
 
     mga_config = snakemake.params.mga
-    alternative_objective = snakemake.wildcards.mga.removeprefix("_").rsplit("_", 1)[0]
+    alternative_objective, _ = parse_alternative(snakemake.wildcards.mga)
 
     features = {}
     for horizon, path in zip(

@@ -12,6 +12,9 @@ A feature is defined once, by the carrier weights of the mga config, and is read
 The rows holding a run near the cost optimum are named here for the same reason:
 `prepare_mga` writes them and the evaluation reads the multiplier of the one belonging
 to the country back off the solved network, see `near_optimal_mu`.
+
+The wildcard a run is named by is built and read back here as well, so that the
+workflow and everything reading the results split it the same way.
 """
 
 import logging
@@ -95,6 +98,57 @@ def near_optimal_mu(n: pypsa.Network) -> float:
         return float("nan")
 
     return float(mu)
+
+
+def alternatives(mga: dict) -> dict[tuple[str, str], str]:
+    """
+    Wildcards of the cost optimal solution and of every near optimal one.
+
+    Objectives are added by a config of their own, see `config/myopic-mga`, so a run
+    without one yields the cost optimal pathway alone.
+
+    Parameters
+    ----------
+    mga : dict
+        Configuration for mga study
+
+    Returns
+    -------
+    dict[tuple[str, str], str]
+        Suffix of every run, keyed by the objective and slack it stands for
+    """
+    return {("", ""): ""} | {
+        (alternative_objectives, slack): f"_{alternative_objectives}_{slack}"
+        for alternative_objectives in mga.get("alternative_objectives") or {}
+        for slack in mga.get("slack") or []
+    }
+
+
+def parse_alternative(mga: str) -> tuple[str, str]:
+    """
+    Read the objective and slack of a run back off its wildcard, see `alternatives`.
+
+    Parameters
+    ----------
+    mga : str
+        Suffix of the run, e.g. "_min-imports_PE_0.05", empty for the cost optimal one
+
+    Returns
+    -------
+    tuple[str, str]
+        Objective and slack of the run, both empty for the cost optimal one
+    """
+    if not mga:
+        return "", ""
+
+    alternative_objective, sep, slack = mga.removeprefix("_").rpartition("_")
+    if not sep:
+        raise ValueError(
+            f"The wildcard {mga} names neither the cost optimal run, whose wildcard is "
+            "empty, nor an objective and the slack it is searched at."
+        )
+
+    return alternative_objective, slack
 
 
 def parse_optimization_sense(alternative_objective: str) -> int:
