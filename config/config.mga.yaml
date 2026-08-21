@@ -17,7 +17,7 @@ solving:
   # To be queued higher
   runtime: 3h
   options:
-    # For `evaluate_constrain`
+    # For `evaluate_constraints`
     assign_all_duals: true
 
 sector:
