@@ -247,7 +247,5 @@ mga:
               "import methanol": 0.405
               "import gas": 0.570
 
-  # Scales the near-optimal constraints away from gurobi's `large rhs` warning.
-  constraint_factor:
-    costs: 2.0e-03
-    co2: 1.0
+  # Scales the near-optimal cost rows away from gurobi's `large rhs` warning.
+  constraint_factor: 2.0e-03

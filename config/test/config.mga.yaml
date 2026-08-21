@@ -37,6 +37,5 @@ solving:
       threads: 12
 
 mga:
-  constraint_factor:
-    costs: 5.0e-03
+  constraint_factor: 5.0e-03
 

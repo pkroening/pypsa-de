@@ -32,7 +32,6 @@ DYNAMIC: str = "dynamic"
 
 NEAR_COST_OPTIMALITY: str = "near_cost_optimality"
 FOREIGN_COST_OPTIMALITY: str = f"{NEAR_COST_OPTIMALITY}_foreign"
-NO_CO2_LEAKAGE: str = "no_co2_leakage"
 
 
 def near_optimal_mu(n: pypsa.Network) -> float:

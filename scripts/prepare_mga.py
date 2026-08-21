@@ -10,8 +10,6 @@ from linopy import LinearExpression, merge
 from scripts._mga import (
     FOREIGN_COST_OPTIMALITY,
     NEAR_COST_OPTIMALITY,
-    NO_CO2_LEAKAGE,
-    NO_COUNTRY,
     measures_imports,
     objective_weights,
     parse_feature,
@@ -154,10 +152,10 @@ def set_mga_objective(
 
     `co2_emissions` is therefore the country's own emissions and nothing else: the
     network-wide CO2 limit frees whatever the country saves, so the rest of the model
-    may emit it instead, which `set_mga_constraints` can rule out. `co2_emissions_total`
-    measures the whole network, which has no such leak, but rewards the rest of the
-    model for redispatching too, so what it reports is no longer the doing of the
-    country alone.
+    may emit it instead, which `co2_constraint: regional` rules out.
+    `co2_emissions_total` measures the whole network, which has no such leak, but
+    rewards the rest of the model for redispatching too, so what it reports is no
+    longer the doing of the country alone.
 
     Parameters
     ----------
@@ -229,27 +227,24 @@ def calculate_slack_myopic(
     return slack
 
 
-def constraint_factors(constraint_factor: dict) -> dict[str, float]:
+def cost_row_factor(constraint_factor: float | None) -> float:
     """
-    Row scaling of the near-optimal constraints, one factor per quantity measured.
+    Row scaling of the near-optimal cost constraints.
 
-    The cost rows span marginal to capital costs over a right hand side of the order
-    of the system cost and have to be scaled down. The emission row is a different
-    quantity in a different unit, already close to unity, so it defaults to no scaling:
-    a factor small enough for the costs drags it below the feasibility tolerance of the
-    solver, where the rest of the model stops seeing it.
+    The rows span marginal to capital costs over a right hand side of the order of the
+    system cost and have to be scaled down, see `set_mga_constraints`.
 
     Parameters
     ----------
-    constraint_factor : dict
-        Factor per quantity as configured, each one defaulted here
+    constraint_factor : float | None
+        Factor as configured, defaulted here
 
     Returns
     -------
-    dict[str, float]
-        Factor per quantity, "costs" and "co2"
+    float
+        Factor every cost row is scaled by
     """
-    return {"costs": 2e-3, "co2": 1.0} | (constraint_factor or {})
+    return 2e-3 if constraint_factor is None else float(constraint_factor)
 
 
 def add_headroom(value: float, slack: float) -> float:
@@ -302,21 +297,15 @@ def set_mga_constraints(
     cost is the perturbation `noisy_costs` adds and its flow is the emissions of the
     whole network, so a ceiling on the cost of the group is a floor under those
     emissions. A foreign country whose cost optimum comes out negative is refused for
-    the same reason. Emissions keep a bound of their own, see below.
+    the same reason.
 
-    With `co2_constraint: slack` the emissions of every foreign country are held near
-    their cost-optimal level on top. A national objective can otherwise be met by
-    shifting emissions rather than avoiding them: the network-wide CO2 limit frees
-    whatever the country saves and the rest of the model, free to redispatch within its
-    share of the slack, may take it up. The bound is one-sided, so it rules out the leak
-    a `min-` objective causes, not the mirror image of a `max-` one. It narrows the
-    near-optimal space for every objective alike, which keeps them comparable.
+    A national objective can be met by shifting emissions rather than avoiding them,
+    the network-wide CO2 limit freeing whatever the country saves for the rest of the
+    model to take up. That leak is closed at its source by `co2_constraint: regional`,
+    which gives every country a CO2 budget of its own, see `add_national_co2_limits`,
+    so no row of that kind is needed here.
 
-    `co2_constraint: regional` closes the same leak at its source instead, by giving
-    every country a CO2 budget of its own, see `add_national_co2_limits`. Nothing is
-    freed for a neighbour to take up, so no row is needed here.
-
-    The rows are scaled by `constraint_factors` to avoid large right hand side:
+    The rows are scaled by `cost_row_factor` to avoid large right hand side:
     <https://support.gurobi.com/hc/en-us/articles/41980341859473-What-does-Model-contains-large-matrix-coefficient-range-objective-coefficients-rhs-bounds-mean>.
     The bound recorded on the GlobalConstraint stays unscaled, its dual does not: `mu` is off by 1/factor.
 
@@ -332,7 +321,7 @@ def set_mga_constraints(
     """
     m = n.model
 
-    factors = constraint_factors(snakemake.params.constraint_factor)
+    factor = cost_row_factor(snakemake.params.constraint_factor)
     slack = float(snakemake.wildcards.slack)
     if snakemake.params.foresight == "myopic":
         slack = calculate_slack_myopic(
@@ -383,7 +372,6 @@ def set_mga_constraints(
             f"{NEAR_COST_OPTIMALITY}_{country}": (
                 capex_expr_home.sum() + opex_expr_home.sum(),
                 calc_bound(capex_home, opex_home),
-                factors["costs"],
                 NEAR_COST_OPTIMALITY,
             )
         }
@@ -401,39 +389,20 @@ def set_mga_constraints(
             constraints[f"{NEAR_COST_OPTIMALITY}_{foreign}"] = (
                 expr,
                 add_headroom(bound, slack_foreign),
-                factors["costs"],
                 FOREIGN_COST_OPTIMALITY,
             )
-
-        if snakemake.params.co2_constraint == "slack":
-            co2 = n_opt.statistics.energy_balance(
-                components=["Link"], bus_carrier="co2", groupby=country_grouper
-            )
-            _, co2_foreign = split_df_by_country(co2, country)
-            _, co2_expr_foreign = split_expression_by_country(
-                build_co2_expression(n), country
-            )
-            co2_foreign_opt = co2_foreign.groupby(level="country").sum()
-            for foreign, expr in group_expression_by_country(co2_expr_foreign).items():
-                constraints[f"{NO_CO2_LEAKAGE}_{foreign or NO_COUNTRY}"] = (
-                    expr,
-                    add_headroom(co2_foreign_opt.get(foreign, 0.0), slack_foreign),
-                    factors["co2"],
-                    NO_CO2_LEAKAGE,
-                )
     else:
         constraints = {
             NEAR_COST_OPTIMALITY: (
                 capex_expr.sum() + opex_expr.sum(),
                 calc_bound(capex, opex),
-                factors["costs"],
                 NEAR_COST_OPTIMALITY,
             )
         }
 
     del n_opt
 
-    for cname, (expr, obj_bound, factor, ctype) in constraints.items():
+    for cname, (expr, obj_bound, ctype) in constraints.items():
         # Add globalconstraint object so dual variable can be registered (if it doesn't already exist)
         if cname not in n.global_constraints.index:
             n.add(
@@ -448,28 +417,27 @@ def set_mga_constraints(
         )
 
 
-def unscale_constraint_duals(n: pypsa.Network, constraint_factor: dict) -> None:
+def unscale_constraint_duals(n: pypsa.Network, constraint_factor: float | None) -> None:
     """
     Undo the scaling of `set_mga_constraints` on the shadow prices.
 
     `mu` is a price per unit of the right hand side, so scaling a row by its factor
-    inflates it by the inverse. Each row is undone with the factor it went in with, see
-    `constraint_factors`. No-op on networks without a cost constraint.
+    inflates it by the inverse. Every cost row is undone with the factor it went in
+    with, see `cost_row_factor`. No-op on networks without a cost constraint.
 
     Parameters
     ----------
     n : pypsa.Network
         Solved network
-    constraint_factor : dict
-        Scaling factor per quantity, see `constraint_factors`
+    constraint_factor : float | None
+        Scaling factor of the cost rows, see `cost_row_factor`
     """
     gcs = n.global_constraints
     if gcs.empty:
         return
 
-    factors = constraint_factors(constraint_factor)
-    for prefix, quantity in ((NEAR_COST_OPTIMALITY, "costs"), (NO_CO2_LEAKAGE, "co2")):
-        gcs.loc[gcs.index.str.startswith(prefix), "mu"] *= factors[quantity]
+    cost_rows = gcs.index.str.startswith(NEAR_COST_OPTIMALITY)
+    gcs.loc[cost_rows, "mu"] *= cost_row_factor(constraint_factor)
 
 
 def prepare_mga(
