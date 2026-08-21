@@ -80,8 +80,8 @@ rule solve_sector_networks:
     input:
         expand(
             RESULTS
-            + "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.nc",
-            **config["scenario"],
+            + "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.nc",
+            **scenario_wildcards(),
             run=config["run"]["name"],
         ),
     message:
