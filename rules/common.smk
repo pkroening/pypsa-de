@@ -16,7 +16,7 @@ path = workflow.source_path("../scripts/_helpers.py")
 sys.path.insert(0, os.path.dirname(path))
 
 from scripts._helpers import update_config_from_wildcards, load_data_versions
-from scripts._mga import mga_wildcards
+from scripts._mga import get_objective_weights, mga_wildcards, parse_mga_wildcard
 from snakemake.utils import update_config
 
 
@@ -86,15 +86,45 @@ def config_provider(*keys, default=None):
 
 def scenario_wildcards(*exclude):
     """
-    Scenario wildcards, the mga settings replaced by the `{mga}` suffix they expand to.
+    Scenario wildcards, the two axes of the mga study replaced by the `{mga}` wildcard.
 
-    The suffixes are the ones the summaries read the results back under, empty for the
-    cost optimal pathway, see `mga_wildcards`.
+    An objective and a slack name one run together, so they are crossed into the one
+    wildcard the results carry rather than expanded over separately. The wildcards are
+    the ones the summaries read the results back under, empty for the cost optimal
+    pathway, see `mga_wildcards`.
     """
-    swc = {k: v for k, v in config["scenario"].items() if k not in ("mga", *exclude)}
-    swc["mga"] = list(mga_wildcards(config["scenario"].get("mga") or {}).values())
+    exclude = ("alternative_objectives", "slack", *exclude)
+    swc = {k: v for k, v in config["scenario"].items() if k not in exclude}
+    swc["mga"] = list(mga_wildcards(config["scenario"]).values())
 
     return swc
+
+
+def mga_run_wildcards(w):
+    """Getter for the `{mga}` wildcard of every run, see `mga_wildcards`."""
+    return mga_wildcards(config_provider("scenario", default={})(w))
+
+
+def mga_objective_weights(w):
+    """
+    Getter for the carrier weights of the objective one run searches along.
+
+    A rule solving an mga run names the objective in a wildcard of its own, one reading
+    a solved network back reads it off the `{mga}` wildcard. Passing the weights of the
+    one objective rather than the whole mga config keeps a run from depending on what
+    the others are searched along.
+    """
+    alternative_objective = (
+        w.alternative_objectives
+        if "alternative_objectives" in w.keys()
+        else parse_mga_wildcard(w.mga)[0]
+    )
+    if not alternative_objective:
+        return {}
+
+    return get_objective_weights(
+        config_provider("mga", default={})(w), alternative_objective
+    )
 
 
 def dataset_version(name: str, **dataset_config_overrides: str) -> pd.Series:

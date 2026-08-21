@@ -30,7 +30,7 @@ def prepare_mga_regional(
         Network to be optimized, modified in place
     snakemake
     """
-    country = snakemake.params.mga["country"]
+    country = snakemake.params.country
     buses_home, buses_foreign = get_buses_of_country(
         n=n, country=country, eu_assignment="home"
     )

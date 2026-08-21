@@ -30,7 +30,6 @@ import pypsa
 
 from scripts._helpers import configure_logging, set_scenario_config
 from scripts._mga import (
-    get_objective_weights,
     measures_imports,
     near_optimal_mu,
     parse_feature,
@@ -99,7 +98,11 @@ def group_contributions(n: pypsa.Network, contributions: pd.Series) -> pd.Series
 
 
 def objective_premium(
-    n: pypsa.Network, mga_config: dict, alternative_objective: str, mu: float
+    n: pypsa.Network,
+    weights_config: dict,
+    country: str | None,
+    alternative_objective: str,
+    mu: float,
 ) -> pd.Series:
     """
     Measure the premium the alternate objective function puts on what it weights.
@@ -118,8 +121,10 @@ def objective_premium(
     ----------
     n : pypsa.Network
         Solved network
-    mga_config : dict
-        Configuration for mga study
+    weights_config : dict
+        Carrier weights of the alternate objective function
+    country : str | None
+        Country the study is about, or None for a study without one
     alternative_objective : str
         Name of the alternate objective function the network was optimized for, empty
         on the cost optimal run
@@ -135,7 +140,6 @@ def objective_premium(
         return no_contributions()
 
     feature = parse_feature(alternative_objective)
-    country = mga_config.get("country", None)
 
     def home(contribution: pd.Series) -> pd.Series:
         """What the country spends or emits, the way the objective is split."""
@@ -157,7 +161,7 @@ def objective_premium(
             n,
             weighted_contributions(
                 n,
-                get_objective_weights(mga_config, alternative_objective),
+                weights_config,
                 measures_imports(alternative_objective),
                 country,
             ),
@@ -167,7 +171,10 @@ def objective_premium(
 
 
 def evaluate_cost_recovery(
-    n: pypsa.Network, mga_config: dict, alternative_objective: str
+    n: pypsa.Network,
+    weights_config: dict,
+    country: str | None,
+    alternative_objective: str,
 ) -> pd.DataFrame:
     """
     Check the assets of one solved network against the prices they face.
@@ -180,8 +187,10 @@ def evaluate_cost_recovery(
     ----------
     n : pypsa.Network
         Solved network
-    mga_config : dict
-        Configuration for mga study
+    weights_config : dict
+        Carrier weights of the alternate objective function
+    country : str | None
+        Country the study is about, or None for a study without one
     alternative_objective : str
         Name of the alternate objective function the network was optimized for, empty
         on the cost optimal run
@@ -201,7 +210,9 @@ def evaluate_cost_recovery(
         {
             "revenue": n.statistics.revenue(components=ASSETS, groupby=GROUPBY) / mu,
             "expenditure": capex.add(opex, fill_value=0.0),
-            "premium": objective_premium(n, mga_config, alternative_objective, mu),
+            "premium": objective_premium(
+                n, weights_config, country, alternative_objective, mu
+            ),
         },
         axis="columns",
     ).fillna(0.0)
@@ -234,7 +245,8 @@ if __name__ == "__main__":
     pypsa.set_option("params.statistics.nice_names", False)
     pypsa.set_option("params.statistics.drop_zero", False)
 
-    mga_config = snakemake.params.mga
+    weights_config = snakemake.params.objective_weights
+    country = snakemake.params.country
     alternative_objective, _ = parse_mga_wildcard(snakemake.wildcards.mga)
 
     recovery = {}
@@ -244,7 +256,9 @@ if __name__ == "__main__":
         logger.info(f"Checking the cost recovery of {path}")
 
         n = pypsa.Network(path)
-        recovery[horizon] = evaluate_cost_recovery(n, mga_config, alternative_objective)
+        recovery[horizon] = evaluate_cost_recovery(
+            n, weights_config, country, alternative_objective
+        )
 
         del n
 

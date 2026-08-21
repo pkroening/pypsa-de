@@ -328,7 +328,7 @@ if __name__ == "__main__":
     set_scenario_config(snakemake)
 
     # Currently, breaks for default (intended)
-    country = snakemake.params.mga["country"]
+    country = snakemake.params.country
 
     n_header = len(LEVELS)
 

@@ -1527,8 +1527,8 @@ if __name__ == "__main__":
         rolling_horizon=cf_solving["rolling_horizon"],
     )
 
-    mga = snakemake.params.get("mga", {})
-    if mga.get("country", None):
+    mga = "alternative_objectives" in snakemake.wildcards.keys()
+    if mga and snakemake.params.country:
         prepare_mga_regional(n, snakemake)
 
     # Determine solve mode
@@ -1629,7 +1629,7 @@ if __name__ == "__main__":
         raise RuntimeError("Solving status 'warning'. Discarding solution.")
 
     if mga:
-        unscale_constraint_duals(n, mga)
+        unscale_constraint_duals(n, snakemake.params.constraint_factor)
 
     n.meta = dict(snakemake.config, **dict(wildcards=dict(snakemake.wildcards)))
     n.export_to_netcdf(snakemake.output.network)

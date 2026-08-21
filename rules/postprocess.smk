@@ -404,7 +404,7 @@ rule make_global_summary:
         mem_mb=8000,
     params:
         scenario=config_provider("scenario"),
-        mga=config_provider("scenario", "mga"),
+        mga_wildcards=mga_run_wildcards,
         RDIR=RDIR,
     message:
         "Creating global summary of optimization results for all scenarios"
@@ -435,7 +435,8 @@ rule evaluate_feature:
     resources:
         mem_mb=10000,
     params:
-        mga=config_provider("scenario", "mga"),
+        features=config_provider("mga", "features", default={}),
+        country=config_provider("mga", "country"),
         planning_horizons=config_provider("scenario", "planning_horizons"),
     message:
         "Measuring the features of the pathway{wildcards.mga} of {wildcards.clusters} clusters, {wildcards.opts} electric options and {wildcards.sector_opts} sector options"
@@ -496,7 +497,8 @@ rule evaluate_cost_recovery:
     resources:
         mem_mb=10000,
     params:
-        mga=config_provider("scenario", "mga"),
+        objective_weights=mga_objective_weights,
+        country=config_provider("mga", "country"),
         planning_horizons=config_provider("scenario", "planning_horizons"),
     message:
         "Checking the cost recovery of the pathway{wildcards.mga} of {wildcards.clusters} clusters, {wildcards.opts} electric options and {wildcards.sector_opts} sector options"
@@ -524,7 +526,7 @@ rule make_feature_summary:
         mem_mb=4000,
     params:
         scenario=config_provider("scenario"),
-        mga=config_provider("scenario", "mga"),
+        mga_wildcards=mga_run_wildcards,
         RDIR=RDIR,
     message:
         "Collecting the measured features of all near optimal pathways"
@@ -598,7 +600,7 @@ rule plot_pathways:
     resources:
         mem_mb=4000,
     params:
-        mga=config_provider("scenario", "mga"),
+        country=config_provider("mga", "country"),
     message:
         "Plotting near optimal capacity and cost pathways"
     script:

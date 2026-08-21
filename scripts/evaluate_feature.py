@@ -147,7 +147,7 @@ def weighted_contributions(
 
 def evaluate_weighted_feature(
     n: pypsa.Network,
-    mga_config: dict,
+    features_config: dict,
     feature: str,
     country: str | None,
     groupers: dict[str, pd.Series] | None = None,
@@ -159,8 +159,8 @@ def evaluate_weighted_feature(
     ----------
     n : pypsa.Network
         Solved network
-    mga_config : dict
-        Configuration for mga study
+    features_config : dict
+        Features of the mga config
     feature : str
         Name of the feature
     country : str | None
@@ -175,7 +175,7 @@ def evaluate_weighted_feature(
     """
     contributions = weighted_contributions(
         n,
-        get_feature_weights(mga_config, feature),
+        get_feature_weights(features_config, feature),
         measures_imports(feature),
         country,
         groupers,
@@ -338,7 +338,7 @@ def built_in_features() -> dict[str, Callable[[pypsa.Network], dict[str, pd.Seri
     }
 
 
-def evaluate_features(n: pypsa.Network, mga_config: dict) -> pd.Series:
+def evaluate_features(n: pypsa.Network, features_config: dict) -> pd.Series:
     """
     Measures what the mga config asks for, in the order it asks for it. A feature
     carrying weights is measured from them, everything else by the function reserving
@@ -353,8 +353,8 @@ def evaluate_features(n: pypsa.Network, mga_config: dict) -> pd.Series:
     ----------
     n : pypsa.Network
         Solved network
-    mga_config : dict
-        Configuration for mga study
+    features_config : dict
+        Features of the mga config
 
     Returns
     -------
@@ -365,7 +365,7 @@ def evaluate_features(n: pypsa.Network, mga_config: dict) -> pd.Series:
     countries = sorted(filter(None, n.buses["country"].dropna().unique()))
     regions = [*countries, NO_COUNTRY, TOTAL]
 
-    requested = mga_config.get("features", None) or {}
+    requested = features_config or {}
     built_in = built_in_features()
     weighted = {
         feature: "weights" in (spec or {}) for feature, spec in requested.items()
@@ -400,7 +400,7 @@ def evaluate_features(n: pypsa.Network, mga_config: dict) -> pd.Series:
         values = pd.Series(
             {
                 country: evaluate_weighted_feature(
-                    n, mga_config, feature, country, groupers
+                    n, features_config, feature, country, groupers
                 )
                 for country in countries
             }
@@ -408,14 +408,18 @@ def evaluate_features(n: pypsa.Network, mga_config: dict) -> pd.Series:
         if not measures_imports(feature):
             # Measured without a country, which leaves every component weighted, rather
             # than added up over the countries, which would drop what belongs to none
-            values[TOTAL] = evaluate_weighted_feature(n, mga_config, feature, None)
+            values[TOTAL] = evaluate_weighted_feature(n, features_config, feature, None)
         features[feature] = values
 
     return pd.concat(features, names=["feature", "region"])
 
 
 def check_objective(
-    n: pypsa.Network, mga_config: dict, alternative_objective: str, features: pd.Series
+    n: pypsa.Network,
+    features_config: dict,
+    country: str | None,
+    alternative_objective: str,
+    features: pd.Series,
 ) -> None:
     """
     Log how far the measured feature is from the objective value it was optimized for.
@@ -430,16 +434,17 @@ def check_objective(
     ----------
     n : pypsa.Network
         Solved network
-    mga_config : dict
-        Configuration for mga study
+    features_config : dict
+        Features of the mga config
+    country : str | None
+        Country the study is about, or None for a study without one
     alternative_objective : str
         Name of the alternate objective function the network was optimized for
     features : pd.Series
         Measured features, see `evaluate_features`
     """
     feature = parse_feature(alternative_objective)
-    country = mga_config.get("country", None)
-    spec = (mga_config.get("features", None) or {}).get(feature, None) or {}
+    spec = (features_config or {}).get(feature, None) or {}
     if "weights" not in spec or not country:
         return
 
@@ -478,7 +483,8 @@ if __name__ == "__main__":
     pypsa.set_option("params.statistics.nice_names", False)
     pypsa.set_option("params.statistics.drop_zero", False)
 
-    mga_config = snakemake.params.mga
+    features_config = snakemake.params.features
+    country = snakemake.params.country
     alternative_objective, _ = parse_mga_wildcard(snakemake.wildcards.mga)
 
     features = {}
@@ -488,10 +494,12 @@ if __name__ == "__main__":
         logger.info(f"Measuring features of {path}")
 
         n = pypsa.Network(path)
-        features[horizon] = evaluate_features(n, mga_config)
+        features[horizon] = evaluate_features(n, features_config)
 
         if alternative_objective:
-            check_objective(n, mga_config, alternative_objective, features[horizon])
+            check_objective(
+                n, features_config, country, alternative_objective, features[horizon]
+            )
 
         del n
 

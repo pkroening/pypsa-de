@@ -100,17 +100,19 @@ def near_optimal_mu(n: pypsa.Network) -> float:
     return float(mu)
 
 
-def mga_wildcards(mga_config: dict) -> dict[tuple[str, str], str]:
+def mga_wildcards(scenario: dict) -> dict[tuple[str, str], str]:
     """
     The `{mga}` wildcard of the cost optimal run and of every near optimal one.
 
-    Objectives are added by a config of their own, see `config/myopic-mga`, so a run
-    without one yields the cost optimal pathway alone.
+    The study spans one run per objective, slack and planning horizon, so the two
+    scenario wildcards of the mga study are crossed here the way `expand` crosses the
+    others. Objectives are added by a config of their own, see `config/myopic-mga`, so
+    a run without one yields the cost optimal pathway alone.
 
     Parameters
     ----------
-    mga_config : dict
-        Configuration for mga study
+    scenario : dict
+        Configuration of the scenario wildcards
 
     Returns
     -------
@@ -119,8 +121,8 @@ def mga_wildcards(mga_config: dict) -> dict[tuple[str, str], str]:
     """
     return {("", ""): ""} | {
         (alternative_objectives, slack): f"_{alternative_objectives}_{slack}"
-        for alternative_objectives in mga_config.get("alternative_objectives") or {}
-        for slack in mga_config.get("slack") or []
+        for alternative_objectives in scenario.get("alternative_objectives") or []
+        for slack in scenario.get("slack") or []
     }
 
 
@@ -207,14 +209,14 @@ def measures_imports(feature: str) -> bool:
     return "import" in feature
 
 
-def get_feature_weights(mga_config: dict, feature: str) -> dict:
+def get_feature_weights(features_config: dict, feature: str) -> dict:
     """
     Look up the carrier weights a feature is defined by.
 
     Parameters
     ----------
-    mga_config : dict
-        Configuration for mga study
+    features_config : dict
+        Features of the mga config
     feature : str
         Name of the feature, e.g. "imports_PE"
 
@@ -223,7 +225,7 @@ def get_feature_weights(mga_config: dict, feature: str) -> dict:
     dict
         Weights per component, split into "static" and "dynamic" attributes
     """
-    features = mga_config.get("features", None) or {}
+    features = features_config or {}
     if feature not in features:
         raise ValueError(
             f"There is no feature {feature} in the mga config to take weights from."
@@ -236,8 +238,12 @@ def get_objective_weights(mga_config: dict, alternative_objective: str) -> dict:
     """
     Look up the carrier weights an alternate objective function is built from.
 
-    An objective without weights of its own optimizes for the feature of the same name,
-    so that a study measuring a quantity can search along it without defining it twice.
+    An objective without weights of its own, given under `mga: alternative_objectives:`,
+    optimizes for the feature of the same name, so that a study measuring a quantity can
+    search along it without defining it twice.
+    The costs and the emissions are measured by an expression of the network instead,
+    see `set_mga_objective`, and carry no weights at all, which is what an empty mapping
+    stands for.
 
     Parameters
     ----------
@@ -249,14 +255,19 @@ def get_objective_weights(mga_config: dict, alternative_objective: str) -> dict:
     Returns
     -------
     dict
-        Weights per component, split into "static" and "dynamic" attributes
+        Weights per component, split into "static" and "dynamic" attributes, empty
+        where the objective is built from an expression rather than from weights
     """
-    objective = mga_config["alternative_objectives"][alternative_objective] or {}
+    objectives = mga_config.get("alternative_objectives", None) or {}
+    objective = objectives.get(alternative_objective, None) or {}
     weights = objective.get("weights", None)
     if weights is not None:
         return weights
 
-    return get_feature_weights(mga_config, parse_feature(alternative_objective))
+    features = mga_config.get("features", None) or {}
+    feature = parse_feature(alternative_objective)
+
+    return (features.get(feature, None) or {}).get("weights", None) or {}
 
 
 def carrier_weights(static: pd.DataFrame, carriers: dict | None) -> pd.Series:

@@ -12,7 +12,6 @@ from scripts._mga import (
     NEAR_COST_OPTIMALITY,
     NO_CO2_LEAKAGE,
     NO_COUNTRY,
-    get_objective_weights,
     measures_imports,
     objective_weights,
     parse_feature,
@@ -59,8 +58,9 @@ def build_cost_expression(
 
 def build_weighted_objective(
     n: pypsa.Network,
-    mga_config: dict,
+    weights_config: dict,
     alternative_objective: str,
+    country: str | None,
     sense: int,
 ) -> LinearExpression:
     """
@@ -73,10 +73,12 @@ def build_weighted_objective(
     ----------
     n : pypsa.Network
         Network to be optimized
-    mga_config : dict
-        Configuration for mga study
+    weights_config : dict
+        Carrier weights of the alternate objective function
     alternative_objective : str
         Name of the alternate objective function
+    country : str | None
+        Country the study is about, or None for a study without one
     sense : int
         Optimization sense of alternate objective function
 
@@ -86,7 +88,6 @@ def build_weighted_objective(
         Alternate objective function
     """
     m = n.model
-    country = mga_config.get("country", None)
 
     minimize_imports = measures_imports(alternative_objective)
     if minimize_imports:
@@ -102,7 +103,7 @@ def build_weighted_objective(
 
     weights = objective_weights(
         n,
-        get_objective_weights(mga_config, alternative_objective),
+        weights_config,
         country,
         imports=minimize_imports,
     )
@@ -139,8 +140,9 @@ def build_weighted_objective(
 
 def set_mga_objective(
     n: pypsa.Network,
-    mga_config: dict,
+    weights_config: dict,
     alternative_objective: str,
+    country: str | None,
 ) -> None:
     """
     Set the new objective function for modelling to generate alternatives.
@@ -161,10 +163,12 @@ def set_mga_objective(
     ----------
     n : pypsa.Network
         Network to be optimized
-    mga_config : dict
-        Configuration for mga study
+    weights_config : dict
+        Carrier weights of the alternate objective function
     alternative_objective : str
         Name of the alternate objective function
+    country : str | None
+        Country the study is about, or None for a study without one
     """
     sense = parse_optimization_sense(alternative_objective)
     objective = parse_feature(alternative_objective)
@@ -175,11 +179,10 @@ def set_mga_objective(
         expr = build_co2_expression(n)
     else:
         n.model.objective = build_weighted_objective(
-            n, mga_config, alternative_objective, sense
+            n, weights_config, alternative_objective, country, sense
         )
         return
 
-    country = mga_config.get("country", None)
     if country and objective != "co2_emissions_total":
         expr, _ = split_expression_by_country(expr, country)
 
@@ -226,7 +229,7 @@ def calculate_slack_myopic(
     return slack
 
 
-def constraint_factors(mga_config: dict) -> dict[str, float]:
+def constraint_factors(constraint_factor: dict) -> dict[str, float]:
     """
     Row scaling of the near-optimal constraints, one factor per quantity measured.
 
@@ -238,15 +241,15 @@ def constraint_factors(mga_config: dict) -> dict[str, float]:
 
     Parameters
     ----------
-    mga_config : dict
-        Configuration for mga study
+    constraint_factor : dict
+        Factor per quantity as configured, each one defaulted here
 
     Returns
     -------
     dict[str, float]
         Factor per quantity, "costs" and "co2"
     """
-    return {"costs": 2e-3, "co2": 1.0} | mga_config.get("constraint_factor", {})
+    return {"costs": 2e-3, "co2": 1.0} | (constraint_factor or {})
 
 
 def add_headroom(value: float, slack: float) -> float:
@@ -329,17 +332,17 @@ def set_mga_constraint(
     """
     m = n.model
 
-    factors = constraint_factors(snakemake.params.mga)
+    factors = constraint_factors(snakemake.params.constraint_factor)
     slack = float(snakemake.wildcards.slack)
     if snakemake.params.foresight == "myopic":
         slack = calculate_slack_myopic(
             slack,
-            snakemake.params.mga.get("slack_initial_fraction", 1.0),
+            snakemake.params.slack_initial_fraction,
             int(snakemake.wildcards.planning_horizons),
             snakemake.params.planning_horizons,
         )
 
-    slack_foreign = snakemake.params.mga.get("slack_foreign", None)
+    slack_foreign = snakemake.params.slack_foreign
     slack_foreign = slack if slack_foreign is None else float(slack_foreign)
 
     def calc_bound(capex: pd.Series, opex: pd.Series) -> float:
@@ -360,7 +363,7 @@ def set_mga_constraint(
     opex_expr = build_cost_expression(n, "opex")
 
     # Check whether to split by country
-    country = snakemake.params.mga.get("country", None)
+    country = snakemake.params.country
     if country:
         capex_home, _ = split_df_by_country(capex, country)
         opex_home, opex_foreign = split_df_by_country(opex, country)
@@ -402,7 +405,7 @@ def set_mga_constraint(
                 FOREIGN_COST_OPTIMALITY,
             )
 
-        if snakemake.params.mga.get("co2_constraint", "none") == "slack":
+        if snakemake.params.co2_constraint == "slack":
             co2 = n_opt.statistics.energy_balance(
                 components=["Link"], bus_carrier="co2", groupby=country_grouper
             )
@@ -445,7 +448,7 @@ def set_mga_constraint(
         )
 
 
-def unscale_constraint_duals(n: pypsa.Network, mga_config: dict) -> None:
+def unscale_constraint_duals(n: pypsa.Network, constraint_factor: dict) -> None:
     """
     Undo the scaling of `set_mga_constraint` on the shadow prices.
 
@@ -457,14 +460,14 @@ def unscale_constraint_duals(n: pypsa.Network, mga_config: dict) -> None:
     ----------
     n : pypsa.Network
         Solved network
-    mga_config : dict
-        Configuration for mga study
+    constraint_factor : dict
+        Scaling factor per quantity, see `constraint_factors`
     """
     gcs = n.global_constraints
     if gcs.empty:
         return
 
-    factors = constraint_factors(mga_config)
+    factors = constraint_factors(constraint_factor)
     for prefix, quantity in ((NEAR_COST_OPTIMALITY, "costs"), (NO_CO2_LEAKAGE, "co2")):
         gcs.loc[gcs.index.str.startswith(prefix), "mu"] *= factors[quantity]
 
@@ -488,5 +491,8 @@ def prepare_mga(
     """
     set_mga_constraint(n, snakemake)
     set_mga_objective(
-        n, snakemake.params.mga, snakemake.wildcards.alternative_objectives
+        n,
+        snakemake.params.objective_weights,
+        snakemake.wildcards.alternative_objectives,
+        snakemake.params.country,
     )

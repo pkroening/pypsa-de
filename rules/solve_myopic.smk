@@ -192,7 +192,14 @@ rule solve_sector_network_myopic_mga:
     params:
         solving=config_provider("solving"),
         foresight=config_provider("foresight"),
-        mga=config_provider("scenario", "mga"),
+        country=config_provider("mga", "country"),
+        co2_constraint=config_provider("mga", "co2_constraint", default="none"),
+        constraint_factor=config_provider("mga", "constraint_factor", default={}),
+        slack_initial_fraction=config_provider(
+            "mga", "slack_initial_fraction", default=1.0
+        ),
+        slack_foreign=config_provider("mga", "slack_foreign"),
+        objective_weights=mga_objective_weights,
         planning_horizons=config_provider("scenario", "planning_horizons"),
         co2_sequestration_potential=config_provider(
             "sector", "co2_sequestration_potential", default=200

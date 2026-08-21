@@ -42,249 +42,257 @@ scenario:
   - 2040
   - 2045
   - 2050
-  mga:
-    country: DE
 
-    slack:
-    - 0.025
-    - 0.050
-    - 0.100
-    slack_initial_fraction: 0.5
-    slack_foreign: 0.025
+  # Objectives the study searches along, one run per objective, slack and planning
+  # horizon. Add more with a config of their own:
+  # --configfile config/myopic-mga/config.obj.*.yaml
+  # Without one of them only the cost optimal pathway is built.
+  alternative_objectives:
+  # Costs
+  - min-capex
+  # - max-capex
+  - min-opex
+  # - max-opex
 
-    # How to keep a national objective from shifting emissions abroad instead of
-    # avoiding them, the network-wide CO2 limit freeing whatever the country saves:
-    #   slack    - hold the emissions of every foreign country near their cost-optimal
-    #              level, within `slack_foreign`, on top of the network-wide limit
-    #   regional - replace the network-wide limit by one budget per country, each the
-    #              same share of its own 1990 emissions; nothing is freed to begin with
-    #   none     - network-wide limit only, the leak is left open
-    co2_constraint: regional
+  # Netto emissions
+  # National (Scope 1)
+  # Problem:
+  # 1) Network-wide co2 limit is untouched
+  # 2) Cost-reduction wants to emit more
+  # -> What the country avoids is left for the rest of the model
+  # Solution:
+  # A) Near-cost-optimal CO2-constraints per foreign country
+  # B) CO2 emission costs
+  - min-co2_emissions
+  # - max-co2_emissions
 
-    # Quantities measured on every solved network by `evaluate_feature`, per country and
-    # for the network as a whole. Comment one out to stop measuring it.
-    #
-    # A feature carrying weights is measured from them, in the schema of the alternative
-    # objectives: an objective named `min-`/`max-` after it, and carrying no weights of
-    # its own, then searches along exactly what is measured here. Everything else is
-    # measured by a function of `evaluate_feature` reserving its name, which is what a
-    # quantity no objective can express, for want of a linear one, is to be added as.
-    alternative_objectives:
-      # Costs
-      min-capex:
-      # max-capex:
-      min-opex:
-      # max-opex:
+  # EU (whole network)
+  # Nothing can leak, also rewards what the rest of the model redispatche
+  - min-co2_emissions_total
+  # - max-co2_emissions_total
 
-      # Netto emissions
-      # National (Scope 1)
-      # Problem:
-      # 1) Network-wide co2 limit is untouched
-      # 2) Cost-reduction wants to emit more
-      # -> What the country avoids is left for the rest of the model
-      # Solution:
-      # A) Near-cost-optimal CO2-constraints per foreign country
-      # B) CO2 emission costs
-      min-co2_emissions:
-      # max-co2_emissions:
+  # Technology flexibility
+  # Weights are those of the feature of the same name, see the default config
+  - min-tech_H2_El
+  - max-tech_H2_El
 
-      # EU (whole network)
-      # Nothing can leak, also rewards what the rest of the model redispatche
-      min-co2_emissions_total:
-      # max-co2_emissions_total:
+  # Imports, weighted by the feature of the same name, see the default config.
+  # Every one of them is measured on every solved network either way; searching
+  # along one costs a run per slack and planning horizon.
 
-      # Technology flexibility
-      # Weights are those of the feature of the same name, see the default config
-      min-tech_H2_El:
-      max-tech_H2_El:
+  # Primary energy (PE)
+  - min-imports_PE
+  # - min-imports_PE_electricity
+  # - min-imports_PE_fossil
+  # - min-imports_PE_synfuel
 
-      
-      # Imports, weighted by the feature of the same name, see the default config.
-      # Every one of them is measured on every solved network either way; searching
-      # along one costs a run per slack and planning horizon.
+  # Electricity equivalents (ELEQ)
+  # - min-imports_ELEQ
+  # - min-imports_ELEQ_fossil
+  # - min-imports_ELEQ_synfuel
 
-      # Primary energy (PE)
-      min-imports_PE:
-      # min-imports_PE_electricity:
-      # min-imports_PE_fossil:
-      # min-imports_PE_synfuel:
+  # How far above its cost optimum a pathway may come out, as a share of it
+  slack:
+  - 0.025
+  - 0.050
+  - 0.100
 
-      # Electricity equivalents (ELEQ)
-      # min-imports_ELEQ:
-      # min-imports_ELEQ_fossil:
-      # min-imports_ELEQ_synfuel:
+mga:
+  country: DE
 
-    features:
-      # System costs
-      # Cover the non-extendable capacities as well, unlike the `capex` objective
-      cost:
-      capex:
-      opex:
+  # Modifiers of the `slack` a pathway is searched at: the share of it the first
+  # planning horizon is given, and the room every foreign country gets
+  slack_initial_fraction: 0.5
+  slack_foreign: 0.025
 
-      # Emissions the country puts into the atmosphere itself (scope 1)
-      co2_emissions:
+  # How to keep a national objective from shifting emissions abroad instead of
+  # avoiding them, the network-wide CO2 limit freeing whatever the country saves:
+  #   slack    - hold the emissions of every foreign country near their cost-optimal
+  #              level, within `slack_foreign`, on top of the network-wide limit
+  #   regional - replace the network-wide limit by one budget per country, each the
+  #              same share of its own 1990 emissions; nothing is freed to begin with
+  #   none     - network-wide limit only, the leak is left open
+  co2_constraint: regional
 
-      # Emissions of the power sector, followed across the border: what a country buys
-      # is scope 2 of its electricity, netting off what it sold on leaves the
-      # consumption based figure. Solves a linear system per snapshot, see `_carbon_flow`
-      co2_electricity_generated:
-      co2_electricity_imported:
-      co2_electricity_exported:
-      co2_electricity_consumed:
+  # Quantities measured on every solved network by `evaluate_feature`, per country and
+  # for the network as a whole. Comment one out to stop measuring it.
+  #
+  # A feature carrying weights is measured from them, in the schema of the alternative
+  # objectives: an objective named `min-`/`max-` after it, and carrying no weights of
+  # its own, then searches along exactly what is measured here. Everything else is
+  # measured by a function of `evaluate_feature` reserving its name, which is what a
+  # quantity no objective can express, for want of a linear one, is to be added as.
+  features:
+    # System costs
+    # Cover the non-extendable capacities as well, unlike the `capex` objective
+    cost:
+    capex:
+    opex:
 
-      # What a MWh of electricity costs the loads of a country, in the currency of the
-      # market the run is the cost optimum of: the nodal prices of an mga run are
-      # multipliers of its own objective and are divided by the one of the near optimal
-      # cost row to become prices again, see `near_optimal_mu`
-      electricity_price:
+    # Emissions the country puts into the atmosphere itself (scope 1)
+    co2_emissions:
 
-      # Imports (everything entering the country)
-      # - from a neighbour over any connector (Link, Line)
-      # - from outside the model
-      #   - as the primary energy a country buys for itself (Generator)
-      #   - as a green fuel bought ready-made (Generator, Link)
+    # Emissions of the power sector, followed across the border: what a country buys
+    # is scope 2 of its electricity, netting off what it sold on leaves the
+    # consumption based figure. Solves a linear system per snapshot, see `_carbon_flow`
+    co2_electricity_generated:
+    co2_electricity_imported:
+    co2_electricity_exported:
+    co2_electricity_consumed:
 
-      # Primary energy (PE)
-      imports_PE:
-        weights:
-          dynamic:
-            Generator:
-              p:
-                "oil primary": 1
-                coal: 1
-                lignite: 1
-                gas: 1
-                uranium: 1
-                "import H2": 1
-                "import NH3": 1
-            Link:
-              p:
-                # ignored, every crossing connector and every fuel bought outside
-            Line:
-              s:
-                # ignored
+    # What a MWh of electricity costs the loads of a country, in the currency of the
+    # market the run is the cost optimum of: the nodal prices of an mga run are
+    # multipliers of its own objective and are divided by the one of the near optimal
+    # cost row to become prices again, see `near_optimal_mu`
+    electricity_price:
 
-      imports_PE_electricity:
-        weights:
-          dynamic:
-            Link:
-              p:
-                DC: 1
-            Line:
-              s:
-                AC: 1
+    # Imports (everything entering the country)
+    # - from a neighbour over any connector (Link, Line)
+    # - from outside the model
+    #   - as the primary energy a country buys for itself (Generator)
+    #   - as a green fuel bought ready-made (Generator, Link)
 
-      imports_PE_fossil:
-        weights:
-          dynamic:
-            Generator:
-              p:
-                "oil primary": 1
-                coal: 1
-                lignite: 1
-                gas: 1
-            Link:
-              p:
-                "oil interface": 1
-                "gas pipeline": 1
+    # Primary energy (PE)
+    imports_PE:
+      weights:
+        dynamic:
+          Generator:
+            p:
+              "oil primary": 1
+              coal: 1
+              lignite: 1
+              gas: 1
+              uranium: 1
+              "import H2": 1
+              "import NH3": 1
+          Link:
+            p:
+              # ignored, every crossing connector and every fuel bought outside
+          Line:
+            s:
+              # ignored
 
-      imports_PE_synfuel:
-        weights:
-          dynamic:
-            Generator:
-              p:
-                "import H2": 1
-                "import NH3": 1
-            Link:
-              p:
-                "H2 pipeline": 1
-                "H2 pipeline retrofitted": 1
-                "NH3 interface": 1
-                "methanol interface": 1
-                "import oil": 1
-                "import methanol": 1
-                "import gas": 1
+    imports_PE_electricity:
+      weights:
+        dynamic:
+          Link:
+            p:
+              DC: 1
+          Line:
+            s:
+              AC: 1
 
-      # Electricity equivalents (ELEQ)
-      # Weights are the efficiency of each fuel's link into an AC bus
-      # Fixed reference, despite drifting by 1-3 % over the horizons
-      imports_ELEQ:
-        weights:
-          dynamic:
-            Generator:
-              p:
-                uranium: 0.326
-                "oil primary": 0.332
-                coal: 0.356
-                lignite: 0.330
-                gas: 0.570
-                "import H2": 0.500
-                "import NH3": 0.342
-            Link:
-              p:
-                "oil interface": 0.350
-                "gas pipeline": 0.570
-                "H2 pipeline": 0.500
-                "H2 pipeline retrofitted": 0.500
-                "NH3 interface": 0.342
-                "methanol interface": 0.405
-                "import oil": 0.350
-                "import methanol": 0.405
-                "import gas": 0.570
-                DC: 1
-            Line:
-              s:
-                AC: 1
+    imports_PE_fossil:
+      weights:
+        dynamic:
+          Generator:
+            p:
+              "oil primary": 1
+              coal: 1
+              lignite: 1
+              gas: 1
+          Link:
+            p:
+              "oil interface": 1
+              "gas pipeline": 1
 
-      imports_ELEQ_fossil:
-        weights:
-          dynamic:
-            Generator:
-              p:
-                "oil primary": 0.332  # weighted before refining, 0.350 * 0.949
-                coal: 0.356
-                lignite: 0.330
-                gas: 0.570
-            Link:
-              p:
-                "oil interface": 0.350
-                "gas pipeline": 0.570
+    imports_PE_synfuel:
+      weights:
+        dynamic:
+          Generator:
+            p:
+              "import H2": 1
+              "import NH3": 1
+          Link:
+            p:
+              "H2 pipeline": 1
+              "H2 pipeline retrofitted": 1
+              "NH3 interface": 1
+              "methanol interface": 1
+              "import oil": 1
+              "import methanol": 1
+              "import gas": 1
 
-      imports_ELEQ_synfuel:
-        weights:
-          dynamic:
-            Generator:
-              p:
-                "import H2": 0.500
-                "import NH3": 0.342
-            Link:
-              p:
-                "H2 pipeline": 0.500  # fuel cell
-                "H2 pipeline retrofitted": 0.500
-                "NH3 interface": 0.342  # cracker first: 0.6849 * 0.500
-                "methanol interface": 0.405  # OCGT methanol
-                "import oil": 0.350
-                "import methanol": 0.405
-                "import gas": 0.570
+    # Electricity equivalents (ELEQ)
+    # Weights are the efficiency of each fuel's link into an AC bus
+    # Fixed reference, despite drifting by 1-3 % over the horizons
+    imports_ELEQ:
+      weights:
+        dynamic:
+          Generator:
+            p:
+              uranium: 0.326
+              "oil primary": 0.332
+              coal: 0.356
+              lignite: 0.330
+              gas: 0.570
+              "import H2": 0.500
+              "import NH3": 0.342
+          Link:
+            p:
+              "oil interface": 0.350
+              "gas pipeline": 0.570
+              "H2 pipeline": 0.500
+              "H2 pipeline retrofitted": 0.500
+              "NH3 interface": 0.342
+              "methanol interface": 0.405
+              "import oil": 0.350
+              "import methanol": 0.405
+              "import gas": 0.570
+              DC: 1
+          Line:
+            s:
+              AC: 1
 
-      # Technology flexibility
-      tech_H2_El:
-        weights:
-          dynamic:
-            Link:
-              p:
-                "H2 Electrolysis": 1
+    imports_ELEQ_fossil:
+      weights:
+        dynamic:
+          Generator:
+            p:
+              "oil primary": 0.332  # weighted before refining, 0.350 * 0.949
+              coal: 0.356
+              lignite: 0.330
+              gas: 0.570
+          Link:
+            p:
+              "oil interface": 0.350
+              "gas pipeline": 0.570
 
-    # Scales the near-optimal constraints away from gurobi's `large rhs` warning.
-    # The cost row spans marginal to capital costs, a range no factor can shrink, so
-    # the factor only places that window: small enough to keep the right hand side of
-    # the cost row of the country below 1e9, large enough to keep the marginal cost
-    # entries clear of the feasibility tolerance. Depends on the size of the case, see
-    # the test config for a smaller one.
-    constraint_factor:
-      costs: 2.0e-03
-      co2: 1.0
+    imports_ELEQ_synfuel:
+      weights:
+        dynamic:
+          Generator:
+            p:
+              "import H2": 0.500
+              "import NH3": 0.342
+          Link:
+            p:
+              "H2 pipeline": 0.500  # fuel cell
+              "H2 pipeline retrofitted": 0.500
+              "NH3 interface": 0.342  # cracker first: 0.6849 * 0.500
+              "methanol interface": 0.405  # OCGT methanol
+              "import oil": 0.350
+              "import methanol": 0.405
+              "import gas": 0.570
 
-    # Add objective functions by using snakemake flags:
-    # --configfile config/myopic-mga/config.obj.*.yaml
-    # Without one of them only the cost optimal pathway is built.
+    # Technology flexibility
+    tech_H2_El:
+      weights:
+        dynamic:
+          Link:
+            p:
+              "H2 Electrolysis": 1
+
+  # Scales the near-optimal constraints away from gurobi's `large rhs` warning.
+  # The cost row spans marginal to capital costs, a range no factor can shrink, so
+  # the factor only places that window: small enough to keep the right hand side of
+  # the cost row of the country below 1e9, large enough to keep the marginal cost
+  # entries clear of the feasibility tolerance. Depends on the size of the case, see
+  # the test config for a smaller one.
+  constraint_factor:
+    costs: 2.0e-03
+    co2: 1.0
+
+  # Add objective functions by using snakemake flags:
+  # --configfile config/myopic-mga/config.obj.*.yaml
+  # Without one of them only the cost optimal pathway is built.

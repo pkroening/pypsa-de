@@ -11,7 +11,6 @@ import logging
 import pandas as pd
 
 from scripts._helpers import configure_logging, set_scenario_config
-from scripts._mga import mga_wildcards
 
 logger = logging.getLogger(__name__)
 
@@ -55,7 +54,7 @@ if __name__ == "__main__":
             for opt in snakemake.params.scenario["opts"]
             for sector_opt in snakemake.params.scenario["sector_opts"]
             for planning_horizon in snakemake.params.scenario["planning_horizons"]
-            for alternative, suffix in mga_wildcards(snakemake.params.mga).items()
+            for alternative, suffix in snakemake.params.mga_wildcards.items()
         }
 
         columns = pd.MultiIndex.from_tuples(
