@@ -604,8 +604,6 @@ def add_carrier_buses(
     )
 
     fossils = ["coal", "gas", "oil", "lignite"]
-    # Uranium is bought from outside the model like a fossil fuel but is not one, so
-    # switching fossil fuels off must not leave the existing nuclear fleet unfuelled
     if carrier == "uranium" or (options["fossil_fuels"] and carrier in fossils):
         suffix = ""
 
@@ -1389,7 +1387,6 @@ def add_co2limit(n, options, co2_totals_file, countries, nyears, limit, regional
             type=NATIONAL_CO2_LIMIT,
             constant=co2_limit.to_numpy(),
         )
-        return
 
     n.add(
         "GlobalConstraint",
