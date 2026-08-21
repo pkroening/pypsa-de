@@ -5,30 +5,32 @@
 run:
   name: "myopic-mga"
 
+# Pathway study
 foresight: myopic
 
 clustering:
   temporal:
+    # Reduction for faster computing
     resolution_sector: 1460seg  # 365*4
 
 solving:
+  # To be queued higher
   runtime: 3h
   options:
-    # Write the shadow price of every constraint back onto the network, rather than
-    # only the ones with a designated place, so `evaluate_constraints` sees the bounds
-    # of the components as well
+    # For `evaluate_constrain`
     assign_all_duals: true
 
 sector:
+  # Regional study
   regional_oil_demand: true
   regional_coal_demand: true
   regional_co2_sequestration_potential:
     enable: true
   methanol:
     regional_methanol_demand: true
-  # Reroute EU-wide commodity pools over one bus per country
+  # Custom: Reroute EU-wide commodity pools over one bus per country
   regionalise_eu_buses: true
-  # Green fuels bought from outside the model, one option per country
+  # For import:
   solid_biomass_import:
     enable: true
   imports:
@@ -43,10 +45,6 @@ scenario:
   - 2045
   - 2050
 
-  # Objectives the study searches along, one run per objective, slack and planning
-  # horizon. Add more with a config of their own:
-  # --configfile config/myopic-mga/config.obj.*.yaml
-  # Without one of them only the cost optimal pathway is built.
   alternative_objectives:
   # Costs
   - min-capex
@@ -54,32 +52,17 @@ scenario:
   - min-opex
   # - max-opex
 
-  # Netto emissions
-  # National (Scope 1)
-  # Problem:
-  # 1) Network-wide co2 limit is untouched
-  # 2) Cost-reduction wants to emit more
-  # -> What the country avoids is left for the rest of the model
-  # Solution:
-  # A) Near-cost-optimal CO2-constraints per foreign country
-  # B) CO2 emission costs
-  - min-co2_emissions
+  # CO2 emissions (netto)
+  - min-co2_emissions   # National (Scope 1)
   # - max-co2_emissions
-
-  # EU (whole network)
-  # Nothing can leak, also rewards what the rest of the model redispatche
-  - min-co2_emissions_total
+  - min-co2_emissions_total   # EU (whole network)
   # - max-co2_emissions_total
 
-  # Technology flexibility
-  # Weights are those of the feature of the same name, see the default config
+  # Technology focus (weights -> features)
   - min-tech_H2_El
   - max-tech_H2_El
 
-  # Imports, weighted by the feature of the same name, see the default config.
-  # Every one of them is measured on every solved network either way; searching
-  # along one costs a run per slack and planning horizon.
-
+  # Imports (weights -> features)
   # Primary energy (PE)
   - min-imports_PE
   # - min-imports_PE_electricity
@@ -91,68 +74,57 @@ scenario:
   # - min-imports_ELEQ_fossil
   # - min-imports_ELEQ_synfuel
 
-  # How far above its cost optimum a pathway may come out, as a share of it
   slack:
   - 0.025
   - 0.050
   - 0.100
 
 mga:
-  country: DE
-
-  # Modifiers of the `slack` a pathway is searched at: the share of it the first
-  # planning horizon is given, and the room every foreign country gets
+  # Linear increase over planning_horizons to prevent strong leaning early designs and infeasibilities
   slack_initial_fraction: 0.5
-  slack_foreign: 0.025
 
-  # How to keep a national objective from shifting emissions abroad instead of
-  # avoiding them, the network-wide CO2 limit freeing whatever the country saves:
-  #   slack    - hold the emissions of every foreign country near their cost-optimal
-  #              level, within `slack_foreign`, on top of the network-wide limit
-  #   regional - replace the network-wide limit by one budget per country, each the
-  #              same share of its own 1990 emissions; nothing is freed to begin with
-  #   none     - network-wide limit only, the leak is left open
+  # Focus region for mga, foreign countries capacities are fixed 
+  country: DE
+  # Let degree of freedom for dispatch in foreign countries
+  slack_foreign: 0.025
+  # Keep national objective from shifting emissions abroad:
+  #   none     - network-wide limit only (shifting open)
+  #   regional - one budget per country (share of its own 1990 emissions)
   co2_constraint: regional
 
-  # Quantities measured on every solved network by `evaluate_features`, per country and
-  # for the network as a whole. Comment one out to stop measuring it.
-  #
-  # A feature carrying weights is measured from them, in the schema of the alternative
-  # objectives: an objective named `min-`/`max-` after it, and carrying no weights of
-  # its own, then searches along exactly what is measured here. Everything else is
-  # measured by a function of `evaluate_features` reserving its name, which is what a
-  # quantity no objective can express, for want of a linear one, is to be added as.
+
+  # For `country`:
+  # Features to be evaluated in `evaluate_features`
+  # Weights for `alternative_objectives`
   features:
     # System costs
-    # Cover the non-extendable capacities as well, unlike the `capex` objective
     cost:
     capex:
     opex:
 
-    # Emissions the country puts into the atmosphere itself (scope 1)
+    # Emissions 
+    # - scope 1
     co2_emissions:
 
-    # Emissions of the power sector, followed across the border: what a country buys
-    # is scope 2 of its electricity, netting off what it sold on leaves the
-    # consumption based figure. Solves a linear system per snapshot, see `_carbon_flow`
+    # - electricity
     co2_electricity_generated:
     co2_electricity_imported:
     co2_electricity_exported:
     co2_electricity_consumed:
 
-    # What a MWh of electricity costs the loads of a country, in the currency of the
-    # market the run is the cost optimum of: the nodal prices of an mga run are
-    # multipliers of its own objective and are divided by the one of the near optimal
-    # cost row to become prices again, see `near_optimal_mu`
+    # Electricity price
     electricity_price:
 
-    # Imports (everything entering the country)
-    # - from a neighbour over any connector (Link, Line)
-    # - from outside the model
-    #   - as the primary energy a country buys for itself (Generator)
-    #   - as a green fuel bought ready-made (Generator, Link)
+    # Technology focus
+    tech_H2_El:
+      weights:
+        dynamic:
+          Link:
+            p:
+              "H2 Electrolysis": 1
 
-    # Primary energy (PE)
+    # Imports (everything entering the country)
+    # - Primary energy (PE)
     imports_PE:
       weights:
         dynamic:
@@ -213,9 +185,9 @@ mga:
               "import methanol": 1
               "import gas": 1
 
-    # Electricity equivalents (ELEQ)
-    # Weights are the efficiency of each fuel's link into an AC bus
-    # Fixed reference, despite drifting by 1-3 % over the horizons
+    # - Electricity equivalents (ELEQ)
+    #     Weights are the efficiency of each fuel's link into an AC bus
+    #     Fixed reference, despite drifting by 1-3 % over the horizons TODO
     imports_ELEQ:
       weights:
         dynamic:
@@ -275,24 +247,7 @@ mga:
               "import methanol": 0.405
               "import gas": 0.570
 
-    # Technology flexibility
-    tech_H2_El:
-      weights:
-        dynamic:
-          Link:
-            p:
-              "H2 Electrolysis": 1
-
   # Scales the near-optimal constraints away from gurobi's `large rhs` warning.
-  # The cost row spans marginal to capital costs, a range no factor can shrink, so
-  # the factor only places that window: small enough to keep the right hand side of
-  # the cost row of the country below 1e9, large enough to keep the marginal cost
-  # entries clear of the feasibility tolerance. Depends on the size of the case, see
-  # the test config for a smaller one.
   constraint_factor:
     costs: 2.0e-03
     co2: 1.0
-
-  # Add objective functions by using snakemake flags:
-  # --configfile config/myopic-mga/config.obj.*.yaml
-  # Without one of them only the cost optimal pathway is built.
