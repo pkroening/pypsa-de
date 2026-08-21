@@ -1,6 +1,8 @@
-# SPDX-FileCopyrightText: Peter Kröning and Contributors to <https://github.com/koen-vg/eu-hydrogen>
+# SPDX-FileCopyrightText: Contributors to PyPSA-Eur <https://github.com/pypsa/pypsa-eur>
 #
 # SPDX-License-Identifier: CC0-1.0
+
+# Development started based on <https://github.com/koen-vg/eu-hydrogen>
 
 run:
   name: "myopic-mga"
