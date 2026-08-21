@@ -46,7 +46,7 @@ rule add_existing_baseyear:
         heat_pump_sources=config_provider("sector", "heat_pump_sources"),
         energy_totals_year=config_provider("energy", "energy_totals_year"),
     message:
-        "Adding existing infrastructure for base year for {wildcards.clusters} clusters, {wildcards.planning_horizons} planning horizons, {wildcards.opts} electric options and {wildcards.sector_opts} sector options"
+        "Adding existing infrastructure for base year to the network{wildcards.mga} for {wildcards.clusters} clusters, {wildcards.planning_horizons} planning horizons, {wildcards.opts} electric options and {wildcards.sector_opts} sector options"
     script:
         scripts("add_existing_baseyear.py")
 
@@ -96,7 +96,7 @@ rule add_brownfield:
             "sector", "district_heating", "ptes", "dynamic_capacity"
         ),
     message:
-        "Adding brownfield constraints for existing infrastructure for {wildcards.clusters} clusters, {wildcards.planning_horizons} planning horizons, {wildcards.opts} electric options and {wildcards.sector_opts} sector options"
+        "Adding brownfield constraints for existing infrastructure to the network{wildcards.mga} for {wildcards.clusters} clusters, {wildcards.planning_horizons} planning horizons, {wildcards.opts} electric options and {wildcards.sector_opts} sector options"
     script:
         scripts("add_brownfield.py")
 
@@ -199,6 +199,6 @@ rule solve_sector_network_myopic_mga:
         ),
         custom_extra_functionality=scripts("prepare_mga.py"),
     message:
-        "Solving near cost-optimal mga with alternative objective function {wildcards.alternative_objectives}"
+        "Solving near cost-optimal mga with alternative objective function {wildcards.alternative_objectives} at slack {wildcards.slack}"
     script:
         scripts("solve_network.py")

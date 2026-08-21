@@ -64,7 +64,7 @@ if config["foresight"] != "perfect":
             plotting=config_provider("plotting"),
             transmission_limit=config_provider("electricity", "transmission_limit"),
         message:
-            "Plotting power network for {wildcards.clusters} clusters, {wildcards.opts} electric options, {wildcards.sector_opts} sector options and {wildcards.planning_horizons} planning horizons"
+            "Plotting power network{wildcards.mga} for {wildcards.clusters} clusters, {wildcards.opts} electric options, {wildcards.sector_opts} sector options and {wildcards.planning_horizons} planning horizons"
         script:
             scripts("plot_power_network.py")
 
@@ -91,7 +91,7 @@ if config["foresight"] != "perfect":
             plotting=config_provider("plotting"),
             foresight=config_provider("foresight"),
         message:
-            "Plotting hydrogen network for {wildcards.clusters} clusters, {wildcards.opts} electric options, {wildcards.sector_opts} sector options and {wildcards.planning_horizons} planning horizons"
+            "Plotting hydrogen network{wildcards.mga} for {wildcards.clusters} clusters, {wildcards.opts} electric options, {wildcards.sector_opts} sector options and {wildcards.planning_horizons} planning horizons"
         script:
             scripts("plot_hydrogen_network.py")
 
@@ -117,7 +117,7 @@ if config["foresight"] != "perfect":
         params:
             plotting=config_provider("plotting"),
         message:
-            "Plotting methane network for {wildcards.clusters} clusters, {wildcards.opts} electric options, {wildcards.sector_opts} sector options and {wildcards.planning_horizons} planning horizon"
+            "Plotting methane network{wildcards.mga} for {wildcards.clusters} clusters, {wildcards.opts} electric options, {wildcards.sector_opts} sector options and {wildcards.planning_horizons} planning horizon"
         script:
             scripts("plot_gas_network.py")
 
@@ -144,7 +144,7 @@ if config["foresight"] != "perfect":
             plotting=config_provider("plotting"),
             settings=lambda w: config_provider("plotting", "balance_map", w.carrier),
         message:
-            "Plotting balance map for {wildcards.clusters} clusters, {wildcards.opts} electric options, {wildcards.sector_opts} sector options, {wildcards.planning_horizons} planning horizons and {wildcards.carrier} carrier"
+            "Plotting balance map{wildcards.mga} for {wildcards.clusters} clusters, {wildcards.opts} electric options, {wildcards.sector_opts} sector options, {wildcards.planning_horizons} planning horizons and {wildcards.carrier} carrier"
         script:
             scripts("plot_balance_map.py")
 
@@ -289,7 +289,7 @@ rule make_summary:
     resources:
         mem_mb=8000,
     message:
-        "Creating optimization results summary statistics"
+        "Creating optimization results summary statistics for {wildcards.planning_horizons}{wildcards.mga}"
     script:
         scripts("make_summary.py")
 
@@ -438,7 +438,7 @@ rule evaluate_feature:
         mga=config_provider("scenario", "mga"),
         planning_horizons=config_provider("scenario", "planning_horizons"),
     message:
-        "Measuring the features of the pathway of {wildcards.clusters} clusters, {wildcards.opts} electric options and {wildcards.sector_opts} sector options"
+        "Measuring the features of the pathway{wildcards.mga} of {wildcards.clusters} clusters, {wildcards.opts} electric options and {wildcards.sector_opts} sector options"
     script:
         scripts("evaluate_feature.py")
 
@@ -468,7 +468,7 @@ rule evaluate_constraint:
     params:
         planning_horizons=config_provider("scenario", "planning_horizons"),
     message:
-        "Ranking the active constraints of the pathway of {wildcards.clusters} clusters, {wildcards.opts} electric options and {wildcards.sector_opts} sector options"
+        "Ranking the active constraints of the pathway{wildcards.mga} of {wildcards.clusters} clusters, {wildcards.opts} electric options and {wildcards.sector_opts} sector options"
     script:
         scripts("evaluate_constraint.py")
 
@@ -499,7 +499,7 @@ rule evaluate_cost_recovery:
         mga=config_provider("scenario", "mga"),
         planning_horizons=config_provider("scenario", "planning_horizons"),
     message:
-        "Checking the cost recovery of the pathway of {wildcards.clusters} clusters, {wildcards.opts} electric options and {wildcards.sector_opts} sector options"
+        "Checking the cost recovery of the pathway{wildcards.mga} of {wildcards.clusters} clusters, {wildcards.opts} electric options and {wildcards.sector_opts} sector options"
     script:
         scripts("evaluate_cost_recovery.py")
 
@@ -629,7 +629,7 @@ rule plot_balance_timeseries:
         snapshots=config_provider("snapshots"),
         drop_leap_day=config_provider("enable", "drop_leap_day"),
     message:
-        "Plotting energy balance time series for {wildcards.clusters} clusters, {wildcards.opts} electric options, {wildcards.sector_opts} sector options and {wildcards.planning_horizons} planning horizons"
+        "Plotting energy balance time series{wildcards.mga} for {wildcards.clusters} clusters, {wildcards.opts} electric options, {wildcards.sector_opts} sector options and {wildcards.planning_horizons} planning horizons"
     script:
         scripts("plot_balance_timeseries.py")
 
@@ -658,7 +658,7 @@ rule plot_heatmap_timeseries:
         snapshots=config_provider("snapshots"),
         drop_leap_day=config_provider("enable", "drop_leap_day"),
     message:
-        "Plotting heatmap time series visualization for {wildcards.clusters} clusters, {wildcards.opts} electric options, {wildcards.sector_opts} sector options and {wildcards.planning_horizons} planning horizons"
+        "Plotting heatmap time series visualization{wildcards.mga} for {wildcards.clusters} clusters, {wildcards.opts} electric options, {wildcards.sector_opts} sector options and {wildcards.planning_horizons} planning horizons"
     script:
         scripts("plot_heatmap_timeseries.py")
 
