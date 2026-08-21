@@ -84,6 +84,19 @@ def config_provider(*keys, default=None):
         return partial(static_getter, keys=keys, default=default)
 
 
+def scenario_wildcards(*exclude):
+    """
+    Scenario wildcards, the mga settings replaced by the `{mga}` suffix they expand to.
+
+    The suffixes are the ones the summaries read the results back under, empty for the
+    cost optimal pathway, see `alternatives`.
+    """
+    swc = {k: v for k, v in config["scenario"].items() if k not in ("mga", *exclude)}
+    swc["mga"] = list(alternatives(config["scenario"].get("mga") or {}).values())
+
+    return swc
+
+
 def dataset_version(name: str, **dataset_config_overrides: str) -> pd.Series:
     """
     Return the dataset version information and url for a given dataset name.

@@ -100,19 +100,6 @@ rule solve_sector_networks_perfect:
         "Collecting solved sector-coupled network files with perfect foresight"
 
 
-def scenario_wildcards(*exclude):
-    """
-    Scenario wildcards, the mga settings replaced by the `{mga}` suffix they expand to.
-
-    The suffixes are the ones the summaries read the results back under, empty for the
-    cost optimal pathway, see `alternatives`.
-    """
-    swc = {k: v for k, v in config["scenario"].items() if k not in ("mga", *exclude)}
-    swc["mga"] = list(alternatives(config["scenario"].get("mga") or {}).values())
-
-    return swc
-
-
 def balance_map_paths(kind, w):
     """
     kind = "static" or "interactive"
