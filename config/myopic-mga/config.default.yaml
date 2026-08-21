@@ -159,10 +159,10 @@ mga:
           Generator:
             p:
               "oil primary": 1
-              coal: 1
-              lignite: 1
-              gas: 1
-              uranium: 1
+              "coal": 1
+              "lignite": 1
+              "gas": 1
+              "uranium": 1
               "import H2": 1
               "import NH3": 1
           Link:
@@ -177,10 +177,10 @@ mga:
         dynamic:
           Link:
             p:
-              DC: 1
+              "DC": 1
           Line:
             s:
-              AC: 1
+              "AC": 1
 
     imports_PE_fossil:
       weights:
@@ -188,9 +188,9 @@ mga:
           Generator:
             p:
               "oil primary": 1
-              coal: 1
-              lignite: 1
-              gas: 1
+              "coal": 1
+              "lignite": 1
+              "gas": 1
           Link:
             p:
               "oil interface": 1
@@ -221,11 +221,11 @@ mga:
         dynamic:
           Generator:
             p:
-              uranium: 0.326
+              "uranium": 0.326
               "oil primary": 0.332
-              coal: 0.356
-              lignite: 0.330
-              gas: 0.570
+              "coal": 0.356
+              "lignite": 0.330
+              "gas": 0.570
               "import H2": 0.500
               "import NH3": 0.342
           Link:
@@ -239,10 +239,10 @@ mga:
               "import oil": 0.350
               "import methanol": 0.405
               "import gas": 0.570
-              DC: 1
+              "DC": 1
           Line:
             s:
-              AC: 1
+              "AC": 1
 
     imports_ELEQ_fossil:
       weights:
@@ -250,9 +250,9 @@ mga:
           Generator:
             p:
               "oil primary": 0.332  # weighted before refining, 0.350 * 0.949
-              coal: 0.356
-              lignite: 0.330
-              gas: 0.570
+              "coal": 0.356
+              "lignite": 0.330
+              "gas": 0.570
           Link:
             p:
               "oil interface": 0.350
