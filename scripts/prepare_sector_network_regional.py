@@ -168,7 +168,7 @@ def regionalise_eu_buses(n: pypsa.Network) -> None:
     to the country making it rather than to the pool it used to arrive on.
 
     Cost left on an asset without a country afterwards is an error: the mga cost split
-    has no row to catch it, see `set_mga_constraint`. Checked here rather than there
+    has no row to catch it, see `set_mga_constraints`. Checked here rather than there
     because `noisy_costs` perturbs every marginal cost before the split is built, which
     leaves a bare accounting asset indistinguishable from a cost-bearing one.
 

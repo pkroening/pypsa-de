@@ -188,9 +188,9 @@ def cost_features(n: pypsa.Network) -> dict[str, pd.Series]:
     """
     Measure what the network spends, per country.
 
-    The counterpart of the cost rows `set_mga_constraint` keeps near the optimum. Unlike
-    the `capex` objective these cover the non-extendable capacities as well, which are a
-    constant of the horizon rather than something the optimization moves.
+    The counterpart of the cost rows `set_mga_constraints` keeps near the optimum.
+    Unlike the `capex` objective these cover the non-extendable capacities as well,
+    which are a constant of the horizon rather than something the optimization moves.
 
     Parameters
     ----------
@@ -281,9 +281,9 @@ def price_features(n: pypsa.Network) -> dict[str, pd.Series]:
 
     Only the country the study is about is priced this way. A national objective leaves
     the costs of a neighbour in the run only through the row bounding them, see
-    `set_mga_constraint`, so its prices come out scaled by the ratio of the two
+    `set_mga_constraints`, so its prices come out scaled by the ratio of the two
     multipliers rather than in currency, and are far below what a market would pay
-    wherever that row is slack. `evaluate_constraint` reports the ratio.
+    wherever that row is slack. `evaluate_constraints` reports the ratio.
 
     Parameters
     ----------
@@ -466,7 +466,7 @@ if __name__ == "__main__":
         from scripts._helpers import mock_snakemake
 
         snakemake = mock_snakemake(
-            "evaluate_feature",
+            "evaluate_features",
             clusters="6",
             opts="",
             sector_opts="",

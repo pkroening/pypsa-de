@@ -37,7 +37,7 @@ from scripts._mga import (
     parse_optimization_sense,
 )
 from scripts._regional import country_grouper
-from scripts.evaluate_feature import weighted_contributions
+from scripts.evaluate_features import weighted_contributions
 
 logger = logging.getLogger(__name__)
 

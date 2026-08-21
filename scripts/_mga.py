@@ -6,7 +6,7 @@ The quantities the mga study optimizes for and measures afterwards.
 
 A feature is defined once, by the carrier weights of the mga config, and is read twice:
 `prepare_mga` turns it into an objective function over the decision variables and
-`evaluate_feature` measures it on the solved network. Both go through
+`evaluate_features` measures it on the solved network. Both go through
 `objective_weights`, so that what a run is optimized for is what is reported for it.
 
 The rows holding a run near the cost optimum are named here for the same reason:

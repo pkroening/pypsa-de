@@ -15,7 +15,7 @@ solving:
   runtime: 3h
   options:
     # Write the shadow price of every constraint back onto the network, rather than
-    # only the ones with a designated place, so `evaluate_constraint` sees the bounds
+    # only the ones with a designated place, so `evaluate_constraints` sees the bounds
     # of the components as well
     assign_all_duals: true
 
@@ -114,13 +114,13 @@ mga:
   #   none     - network-wide limit only, the leak is left open
   co2_constraint: regional
 
-  # Quantities measured on every solved network by `evaluate_feature`, per country and
+  # Quantities measured on every solved network by `evaluate_features`, per country and
   # for the network as a whole. Comment one out to stop measuring it.
   #
   # A feature carrying weights is measured from them, in the schema of the alternative
   # objectives: an objective named `min-`/`max-` after it, and carrying no weights of
   # its own, then searches along exactly what is measured here. Everything else is
-  # measured by a function of `evaluate_feature` reserving its name, which is what a
+  # measured by a function of `evaluate_features` reserving its name, which is what a
   # quantity no objective can express, for want of a linear one, is to be added as.
   features:
     # System costs

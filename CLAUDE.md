@@ -35,8 +35,8 @@ New, thesis-only files:
   `scripts/_regional.py`,
   `scripts/prepare_sector_network_regional.py`,
 - Feature evaluation:
-  `scripts/evaluate_feature.py`,
-  `scripts/evaluate_constraint.py`,
+  `scripts/evaluate_features.py`,
+  `scripts/evaluate_constraints.py`,
   `scripts/evaluate_cost_recovery.py`,
   `scripts/make_feature_summary.py`,
 - Emission accounting:
@@ -54,7 +54,7 @@ Upstream files carrying thesis modifications:
   `rules/common.smk`,
   `rules/build_sector.smk` (`prepare_sector_network_regional`),
   `rules/solve_myopic.smk` (`solve_sector_network_myopic_mga`),
-  `rules/postprocess.smk` (`evaluate_feature`, `evaluate_constraint`,
+  `rules/postprocess.smk` (`evaluate_features`, `evaluate_constraints`,
   `evaluate_cost_recovery`, `make_feature_summary`, `plot_pathways`),
 - Network preparation and solving:
   `scripts/prepare_sector_network.py`,

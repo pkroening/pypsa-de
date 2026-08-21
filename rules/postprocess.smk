@@ -412,7 +412,7 @@ rule make_global_summary:
         scripts("make_global_summary.py")
 
 
-rule evaluate_feature:
+rule evaluate_features:
     input:
         networks=expand(
             RESULTS
@@ -425,11 +425,11 @@ rule evaluate_feature:
         + "csvs/individual/features_s_{clusters}_{opts}_{sector_opts}{mga}.csv",
     log:
         RESULTS
-        + "logs/evaluate_feature/base_s_{clusters}_{opts}_{sector_opts}{mga}.log",
+        + "logs/evaluate_features/base_s_{clusters}_{opts}_{sector_opts}{mga}.log",
     benchmark:
         (
             RESULTS
-            + "benchmarks/evaluate_feature/base_s_{clusters}_{opts}_{sector_opts}{mga}"
+            + "benchmarks/evaluate_features/base_s_{clusters}_{opts}_{sector_opts}{mga}"
         )
     threads: 1
     resources:
@@ -441,10 +441,10 @@ rule evaluate_feature:
     message:
         "Measuring the features of the pathway{wildcards.mga} of {wildcards.clusters} clusters, {wildcards.opts} electric options and {wildcards.sector_opts} sector options"
     script:
-        scripts("evaluate_feature.py")
+        scripts("evaluate_features.py")
 
 
-rule evaluate_constraint:
+rule evaluate_constraints:
     input:
         networks=expand(
             RESULTS
@@ -457,11 +457,11 @@ rule evaluate_constraint:
         + "csvs/individual/constraints_s_{clusters}_{opts}_{sector_opts}{mga}.csv",
     log:
         RESULTS
-        + "logs/evaluate_constraint/base_s_{clusters}_{opts}_{sector_opts}{mga}.log",
+        + "logs/evaluate_constraints/base_s_{clusters}_{opts}_{sector_opts}{mga}.log",
     benchmark:
         (
             RESULTS
-            + "benchmarks/evaluate_constraint/base_s_{clusters}_{opts}_{sector_opts}{mga}"
+            + "benchmarks/evaluate_constraints/base_s_{clusters}_{opts}_{sector_opts}{mga}"
         )
     threads: 1
     resources:
@@ -471,7 +471,7 @@ rule evaluate_constraint:
     message:
         "Ranking the active constraints of the pathway{wildcards.mga} of {wildcards.clusters} clusters, {wildcards.opts} electric options and {wildcards.sector_opts} sector options"
     script:
-        scripts("evaluate_constraint.py")
+        scripts("evaluate_constraints.py")
 
 
 rule evaluate_cost_recovery:

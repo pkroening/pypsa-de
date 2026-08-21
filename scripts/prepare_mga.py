@@ -67,7 +67,7 @@ def build_weighted_objective(
     Build an objective function from the carrier weights given in the mga config.
 
     The weights are spread over the decision variables by `objective_weights`, which
-    `evaluate_feature` reads the same way off the solved network.
+    `evaluate_features` reads the same way off the solved network.
 
     Parameters
     ----------
@@ -154,7 +154,7 @@ def set_mga_objective(
 
     `co2_emissions` is therefore the country's own emissions and nothing else: the
     network-wide CO2 limit frees whatever the country saves, so the rest of the model
-    may emit it instead, which `set_mga_constraint` can rule out. `co2_emissions_total`
+    may emit it instead, which `set_mga_constraints` can rule out. `co2_emissions_total`
     measures the whole network, which has no such leak, but rewards the rest of the
     model for redispatching too, so what it reports is no longer the doing of the
     country alone.
@@ -276,7 +276,7 @@ def add_headroom(value: float, slack: float) -> float:
     return value + slack * abs(value)
 
 
-def set_mga_constraint(
+def set_mga_constraints(
     n: pypsa.Network,
     snakemake,
 ) -> None:
@@ -450,7 +450,7 @@ def set_mga_constraint(
 
 def unscale_constraint_duals(n: pypsa.Network, constraint_factor: dict) -> None:
     """
-    Undo the scaling of `set_mga_constraint` on the shadow prices.
+    Undo the scaling of `set_mga_constraints` on the shadow prices.
 
     `mu` is a price per unit of the right hand side, so scaling a row by its factor
     inflates it by the inverse. Each row is undone with the factor it went in with, see
@@ -489,7 +489,7 @@ def prepare_mga(
         The snapshots of the network
     snakemake
     """
-    set_mga_constraint(n, snakemake)
+    set_mga_constraints(n, snakemake)
     set_mga_objective(
         n,
         snakemake.params.objective_weights,

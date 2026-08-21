@@ -7,7 +7,7 @@ Rank the constraints of every solved network of one pathway by their shadow pric
 A constraint is active where its Lagrange multiplier is non-zero, the rate at which the
 objective moves once the right hand side of the row is relaxed by a unit. Ranking the
 constraints by it shows what holds a pathway where it is, and what the near optimal
-bounds of the mga study, see `set_mga_constraint`, cost the optimization. A multiplier
+bounds of the mga study, see `set_mga_constraints`, cost the optimization. A multiplier
 carries the unit of the row it belongs to, so the ranking compares like for like within
 a family of rows rather than across all of them.
 
@@ -173,7 +173,7 @@ if __name__ == "__main__":
         from scripts._helpers import mock_snakemake
 
         snakemake = mock_snakemake(
-            "evaluate_constraint",
+            "evaluate_constraints",
             clusters="6",
             opts="",
             sector_opts="",
