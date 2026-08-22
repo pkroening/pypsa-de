@@ -420,6 +420,7 @@ rule evaluate_features:
             planning_horizons=config["scenario"]["planning_horizons"],
             allow_missing=True,
         ),
+        clustered_pop_layout=resources("pop_layout_base_s_{clusters}.csv"),
     output:
         features=RESULTS
         + "csvs/individual/features_s_{clusters}_{opts}_{sector_opts}{mga}.csv",
@@ -482,6 +483,7 @@ rule evaluate_cost_recovery:
             planning_horizons=config["scenario"]["planning_horizons"],
             allow_missing=True,
         ),
+        clustered_pop_layout=resources("pop_layout_base_s_{clusters}.csv"),
     output:
         cost_recovery=RESULTS
         + "csvs/individual/cost_recovery_s_{clusters}_{opts}_{sector_opts}{mga}.csv",

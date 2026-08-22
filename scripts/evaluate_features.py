@@ -15,6 +15,7 @@ for one of them therefore reports its own objective value under that feature.
 
 import logging
 from collections.abc import Callable
+from functools import partial
 
 import pandas as pd
 import pypsa
@@ -22,9 +23,11 @@ import pypsa
 from scripts._carbon_flow import traded_emissions
 from scripts._helpers import configure_logging, set_scenario_config
 from scripts._mga import (
+    EQUALITY_INVESTMENT,
     NO_COUNTRY,
     STATIC,
     equality_dispersion,
+    equality_marginal,
     equality_shares,
     get_feature_weights,
     measures_equality,
@@ -34,8 +37,9 @@ from scripts._mga import (
     parse_feature,
     parse_mga_wildcard,
     parse_optimization_sense,
+    read_population,
 )
-from scripts._regional import country_grouper
+from scripts._regional import country_grouper, location_grouper
 
 logger = logging.getLogger(__name__)
 
@@ -191,6 +195,102 @@ def measured_shares(
         )
 
     return pd.concat(contributions).groupby(level=0).sum()
+
+
+def measured_investment_shares(n: pypsa.Network, population: pd.Series) -> pd.Series:
+    """
+    Measure what every region invested in the horizon, per head.
+
+    The counterpart of the expressions `build_investment_shares` spreads the investment
+    over the regions with, read off the optimized capacities. Whatever hangs off a
+    nationalised commodity pool rather than off a node belongs to no region and is left
+    out, see `read_population`.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Solved network
+    population : pd.Series
+        People per region, see `read_population`
+
+    Returns
+    -------
+    pd.Series
+        Annuity of the capacity the horizon decided on, per head, per region
+    """
+    expanded = n.statistics.expanded_capex(
+        groupby=location_grouper, groupby_method="sum"
+    )
+    expanded = expanded.groupby(level="location").sum()
+
+    return expanded.reindex(population.index).fillna(0.0) / population
+
+
+def equality_contributions(
+    n: pypsa.Network,
+    weights_config: dict,
+    feature: str,
+    country: str | None,
+    population: pd.Series | None = None,
+) -> pd.Series:
+    """
+    Measure what every component contributes to an equality feature, at the margin.
+
+    An equality objective is quadratic, so what a region is charged for a unit more is
+    not a weight of the objective but its gradient, see `equality_marginal`: the further
+    a region lies above the mean the dearer whatever puts it there, and a region below
+    the mean is paid for the same unit. Times what the component contributes to the
+    share of its region it is what the objective puts on the component.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Solved network
+    weights_config : dict
+        Weights per component, of a feature or of an objective function
+    feature : str
+        Name of the equality feature
+    country : str | None
+        Country to measure, or None to measure the whole network
+    population : pd.Series | None
+        People per region, needed by the features spreading a quantity per head
+
+    Returns
+    -------
+    pd.Series
+        Contribution per component class and component
+    """
+    contributions = []
+
+    if feature == EQUALITY_INVESTMENT:
+        if country:
+            home = n.buses["country"].reindex(population.index) == country
+            population = population[home]
+        shares = measured_investment_shares(n, population)
+        rate = equality_marginal(shares) / population
+        expanded = n.statistics.expanded_capex(groupby="name", groupby_method="sum")
+        for component, values in expanded.groupby(level="component"):
+            values = values.droplevel("component")
+            regions = location_grouper(n, component).reindex(values.index)
+            contributions.append(
+                pd.concat({component: values * regions.map(rate)}, names=INDEX)
+            )
+    else:
+        weights = equality_shares(n, weights_config, country)
+        rate = equality_marginal(measured_shares(n, weights_config, country))
+        for (component, attr), assets in weights.groupby(level=["component", "attr"]):
+            names = assets.index.get_level_values("name")
+            values = solved_values(n, component, attr, STATIC).loc[names]
+            weighted = pd.Series(assets["weight"].values * values.values, index=names)
+            regions = pd.Series(assets["region"].values, index=names)
+            contributions.append(
+                pd.concat({component: weighted * regions.map(rate)}, names=INDEX)
+            )
+
+    if not contributions:
+        return pd.Series(dtype=float)
+
+    return pd.concat(contributions).groupby(level=INDEX).sum().dropna()
 
 
 def evaluate_weighted_feature(
@@ -371,7 +471,42 @@ def price_features(n: pypsa.Network) -> dict[str, pd.Series]:
     return {"electricity_price": price}
 
 
-def built_in_features() -> dict[str, Callable[[pypsa.Network], dict[str, pd.Series]]]:
+def investment_features(
+    n: pypsa.Network, population: pd.Series
+) -> dict[str, pd.Series]:
+    """
+    Measure how unevenly the investment of a horizon falls on the people of a country.
+
+    The counterpart of the `equality_investment` objective, the dispersion of what the
+    regions of a country invest per head, see `equality_dispersion`. The total is taken
+    over the regions of the whole network, where the capacities of the countries whose
+    dispatch alone is a decision sit at their cost optimum rather than anywhere the
+    objective put them.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Solved network
+    population : pd.Series
+        People per region, see `read_population`
+
+    Returns
+    -------
+    dict[str, pd.Series]
+        Dispersion per country, per feature
+    """
+    shares = measured_investment_shares(n, population)
+    countries = n.buses["country"].reindex(shares.index)
+
+    dispersion = shares.groupby(countries).apply(equality_dispersion)
+    dispersion[TOTAL] = equality_dispersion(shares)
+
+    return {EQUALITY_INVESTMENT: dispersion}
+
+
+def built_in_features(
+    population: pd.Series,
+) -> dict[str, Callable[[pypsa.Network], dict[str, pd.Series]]]:
     """
     The features measured by a function of their own rather than by carrier weights.
 
@@ -379,12 +514,18 @@ def built_in_features() -> dict[str, Callable[[pypsa.Network], dict[str, pd.Seri
     carries weights. Features sharing a function are measured in one go, so that leaving
     one of them in the config is enough to pay for the whole group.
 
+    Parameters
+    ----------
+    population : pd.Series
+        People per region, see `read_population`
+
     Returns
     -------
     dict[str, Callable[[pypsa.Network], dict[str, pd.Series]]]
         Function measuring the feature, per feature
     """
     return {
+        EQUALITY_INVESTMENT: partial(investment_features, population=population),
         "capex": cost_features,
         "opex": cost_features,
         "cost": cost_features,
@@ -397,7 +538,9 @@ def built_in_features() -> dict[str, Callable[[pypsa.Network], dict[str, pd.Seri
     }
 
 
-def evaluate_features(n: pypsa.Network, features_config: dict) -> pd.Series:
+def evaluate_features(
+    n: pypsa.Network, features_config: dict, population: pd.Series
+) -> pd.Series:
     """
     Measures what the mga config asks for, in the order it asks for it. A feature
     carrying weights is measured from them, everything else by the function reserving
@@ -414,6 +557,8 @@ def evaluate_features(n: pypsa.Network, features_config: dict) -> pd.Series:
         Solved network
     features_config : dict
         Features of the mga config
+    population : pd.Series
+        People per region, see `read_population`
 
     Returns
     -------
@@ -425,7 +570,7 @@ def evaluate_features(n: pypsa.Network, features_config: dict) -> pd.Series:
     regions = [*countries, NO_COUNTRY, TOTAL]
 
     requested = features_config or {}
-    built_in = built_in_features()
+    built_in = built_in_features(population)
     weighted = {
         feature: "weights" in (spec or {}) for feature, spec in requested.items()
     }
@@ -485,9 +630,10 @@ def check_objective(
 
     The two are the same quantity read off either side of the optimization, so they
     agree up to what the solver leaves between the flows and the variable bounding them.
-    Only the features measured from their weights are checked this way: a built-in one
-    is read off `n.statistics`, which the objective is built to match rather than to
-    reproduce, and the `capex` objective leaves out the non-extendable capacities.
+    Only the features the objective is built from are checked this way, the ones
+    measured from their weights and the equality ones: another built-in feature is read
+    off `n.statistics`, which the objective is built to match rather than to reproduce,
+    and the `capex` objective leaves out the non-extendable capacities.
 
     Parameters
     ----------
@@ -504,7 +650,7 @@ def check_objective(
     """
     feature = parse_feature(alternative_objective)
     spec = (features_config or {}).get(feature, None) or {}
-    if "weights" not in spec or not country:
+    if not country or ("weights" not in spec and not measures_equality(feature)):
         return
 
     value = parse_optimization_sense(alternative_objective) * features[feature, country]
@@ -544,6 +690,7 @@ if __name__ == "__main__":
 
     features_config = snakemake.params.features
     country = snakemake.params.country
+    population = read_population(snakemake.input.clustered_pop_layout)
     alternative_objective, _ = parse_mga_wildcard(snakemake.wildcards.mga)
 
     features = {}
@@ -553,7 +700,7 @@ if __name__ == "__main__":
         logger.info(f"Measuring features of {path}")
 
         n = pypsa.Network(path)
-        features[horizon] = evaluate_features(n, features_config)
+        features[horizon] = evaluate_features(n, features_config, population)
 
         if alternative_objective:
             check_objective(

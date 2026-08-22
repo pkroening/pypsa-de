@@ -173,6 +173,52 @@ def country_grouper(
     return country.rename("country")
 
 
+def location_grouper(
+    n: pypsa.Network,
+    c: str,
+    port: str = "",
+    nice_names: bool = False,
+) -> pd.Series:
+    """
+    Group components by the location of their first port that has one.
+
+    The regional counterpart of `country_grouper`, one level finer: the node an asset
+    sits at rather than the country it belongs to. The nationalised commodity pools,
+    see `national_buses`, are located at their country rather than at a node, so
+    whatever hangs off them is grouped under the country and is not part of any region.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Network to be optimized
+    c : str
+        Name of the component class
+    port : str
+        Unused. Kept for the signature the pypsa statistics accessors call with
+    nice_names : bool
+        Unused. Kept for the signature the pypsa statistics accessors call with
+
+    Returns
+    -------
+    pd.Series
+        Location per component
+    """
+    comp = n.components[c]
+    static = comp.static
+    location = pd.Series("", index=static.index)
+    for bus in sorted(f"bus{p}" for p in comp.ports):
+        location = location.where(
+            location != "", static[bus].map(n.buses.location).fillna("")
+        )
+
+    backwards = static.index[static.index.str.contains("-reversed")]
+    forwards = backwards.str.replace("-reversed", "")
+    paired = forwards.isin(static.index)
+    location[backwards[paired]] = location[forwards[paired]].to_numpy()
+
+    return location.rename("location")
+
+
 def national_name(name: str, country: str) -> str:
     """
     Name of the national copy of an EU-wide bus or asset.
@@ -284,27 +330,32 @@ def split_expression_by_country(
     return expr.sel(group=groups[home]), expr.sel(group=groups[~home])
 
 
-def group_expression_by_country(expr: LinearExpression) -> dict[str, LinearExpression]:
+def group_expression_by_country(
+    expr: LinearExpression, level: str = "country"
+) -> dict[str, LinearExpression]:
     """
-    Sum an expression grouped by component and country into one term per country.
+    Sum an expression grouped by component and region into one term per region.
 
     Parameters
     ----------
     expr : LinearExpression
-        Expression with a ("component", "country") group index, as returned by
-        the `n.optimize.expressions` accessor with `groupby=country_grouper`
+        Expression with a ("component", level) group index, as returned by
+        the `n.optimize.expressions` accessor with `groupby=country_grouper` or
+        `groupby=location_grouper`
+    level : str
+        Name of the group level to sum over, the one the grouper is named after
 
     Returns
     -------
     dict[str, LinearExpression]
-        Scalar expression per country, the assets belonging to none under ""
+        Scalar expression per region, the assets belonging to none under ""
     """
     groups = expr.indexes["group"]
-    countries = groups.get_level_values("country")
+    regions = groups.get_level_values(level)
 
     return {
-        country: expr.sel(group=groups[countries == country]).sum()
-        for country in countries.unique()
+        region: expr.sel(group=groups[regions == region]).sum()
+        for region in regions.unique()
     }
 
 

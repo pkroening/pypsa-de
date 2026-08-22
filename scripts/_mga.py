@@ -34,6 +34,7 @@ STATIC: str = "static"
 DYNAMIC: str = "dynamic"
 
 EQUALITY: str = "equality"
+EQUALITY_INVESTMENT: str = "equality_investment"
 
 NEAR_COST_OPTIMALITY: str = "near_cost_optimality"
 FOREIGN_COST_OPTIMALITY: str = f"{NEAR_COST_OPTIMALITY}_foreign"
@@ -591,6 +592,23 @@ def equality_shares(
     return shares.set_index(["component", "attr", "name"])[columns]
 
 
+def equality_deviations(shares: pd.Series) -> pd.Series:
+    """
+    How far every region lies from the mean of them all.
+
+    Parameters
+    ----------
+    shares : pd.Series
+        Quantity spread over the regions, per region
+
+    Returns
+    -------
+    pd.Series
+        Deviation from the mean, per region
+    """
+    return shares - shares.mean()
+
+
 def equality_dispersion(shares: pd.Series) -> float:
     """
     How unevenly a quantity is spread over the regions.
@@ -604,15 +622,65 @@ def equality_dispersion(shares: pd.Series) -> float:
     Parameters
     ----------
     shares : pd.Series
-        Share of its potential taken up, per region, see `equality_shares`
+        Quantity spread over the regions, per region, see `equality_shares`
 
     Returns
     -------
     float
         Dispersion of the shares, zero where they are all the same
     """
-    regions = len(shares)
-    if regions < 2:
+    if len(shares) < 2:
         return 0.0
 
-    return float(regions * ((shares - shares.mean()) ** 2).sum())
+    return float(len(shares) * (equality_deviations(shares) ** 2).sum())
+
+
+def equality_marginal(shares: pd.Series) -> pd.Series:
+    """
+    What one more unit in a region costs the objective it is spread evenly by.
+
+    The gradient of `equality_dispersion`, `2 * N * (x_i - mean)`, the mean moving with
+    the region contributing nothing to it. Negative where a region carries less than
+    the others, which is where the objective calls for more.
+
+    Parameters
+    ----------
+    shares : pd.Series
+        Quantity spread over the regions, per region, see `equality_shares`
+
+    Returns
+    -------
+    pd.Series
+        Rate the dispersion changes at, per region
+    """
+    return 2 * len(shares) * equality_deviations(shares)
+
+
+def read_population(path: str, country: str | None = None) -> pd.Series:
+    """
+    Read how many people live in every region off the clustered population layout.
+
+    The layout counts them in thousands, per node of the clustered network, which is
+    the region an equality feature spreads a quantity over. Whatever hangs off a
+    nationalised commodity pool rather than off a node, see `national_buses`, belongs
+    to no region and is left out of such a feature: spreading it over the regions by
+    their population would add the same amount per head to each of them and leave every
+    deviation from the mean where it was.
+
+    Parameters
+    ----------
+    path : str
+        Path of the clustered population layout
+    country : str | None
+        Country to keep the regions of, or None for all of them
+
+    Returns
+    -------
+    pd.Series
+        People per region
+    """
+    layout = pd.read_csv(path, index_col=0)
+    if country:
+        layout = layout[layout["ct"] == country]
+
+    return (layout["total"] * 1e3).rename("population")

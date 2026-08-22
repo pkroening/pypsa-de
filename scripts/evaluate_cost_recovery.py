@@ -30,14 +30,16 @@ import pypsa
 
 from scripts._helpers import configure_logging, set_scenario_config
 from scripts._mga import (
+    measures_equality,
     measures_imports,
     near_optimal_mu,
     parse_feature,
     parse_mga_wildcard,
     parse_optimization_sense,
+    read_population,
 )
 from scripts._regional import country_grouper
-from scripts.evaluate_features import weighted_contributions
+from scripts.evaluate_features import equality_contributions, weighted_contributions
 
 logger = logging.getLogger(__name__)
 
@@ -103,6 +105,7 @@ def objective_premium(
     country: str | None,
     alternative_objective: str,
     mu: float,
+    population: pd.Series | None = None,
 ) -> pd.Series:
     """
     Measure the premium the alternate objective function puts on what it weights.
@@ -115,7 +118,9 @@ def objective_premium(
 
     Read off whatever the objective is built from, the way `set_mga_objective` builds
     it: the costs and the emissions of the country for the objectives named after them,
-    and the carrier weights of the mga config for the rest.
+    and the carrier weights of the mga config for the rest. An objective spreading a
+    quantity evenly is quadratic and charges no fixed weight, so what it puts on an
+    asset is read off its gradient instead, see `equality_contributions`.
 
     Parameters
     ----------
@@ -130,6 +135,8 @@ def objective_premium(
         on the cost optimal run
     mu : float
         Multiplier of the near optimal cost row, see `near_optimal_mu`
+    population : pd.Series | None
+        People per region, needed by the objectives spreading a quantity per head
 
     Returns
     -------
@@ -156,6 +163,11 @@ def objective_premium(
             components=["Link"], bus_carrier="co2", groupby=GROUPBY
         )
         contribution = emissions if feature.endswith("total") else home(emissions)
+    elif measures_equality(feature):
+        contribution = group_contributions(
+            n,
+            equality_contributions(n, weights_config, feature, country, population),
+        )
     else:
         contribution = group_contributions(
             n,
@@ -175,6 +187,7 @@ def evaluate_cost_recovery(
     weights_config: dict,
     country: str | None,
     alternative_objective: str,
+    population: pd.Series | None = None,
 ) -> pd.DataFrame:
     """
     Check the assets of one solved network against the prices they face.
@@ -194,6 +207,8 @@ def evaluate_cost_recovery(
     alternative_objective : str
         Name of the alternate objective function the network was optimized for, empty
         on the cost optimal run
+    population : pd.Series | None
+        People per region, needed by the objectives spreading a quantity per head
 
     Returns
     -------
@@ -211,7 +226,7 @@ def evaluate_cost_recovery(
             "revenue": n.statistics.revenue(components=ASSETS, groupby=GROUPBY) / mu,
             "expenditure": capex.add(opex, fill_value=0.0),
             "premium": objective_premium(
-                n, weights_config, country, alternative_objective, mu
+                n, weights_config, country, alternative_objective, mu, population
             ),
         },
         axis="columns",
@@ -247,6 +262,7 @@ if __name__ == "__main__":
 
     weights_config = snakemake.params.objective_weights
     country = snakemake.params.country
+    population = read_population(snakemake.input.clustered_pop_layout)
     alternative_objective, _ = parse_mga_wildcard(snakemake.wildcards.mga)
 
     recovery = {}
@@ -257,7 +273,7 @@ if __name__ == "__main__":
 
         n = pypsa.Network(path)
         recovery[horizon] = evaluate_cost_recovery(
-            n, weights_config, country, alternative_objective
+            n, weights_config, country, alternative_objective, population
         )
 
         del n

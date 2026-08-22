@@ -66,6 +66,7 @@ scenario:
 
   # Regional equality (weights -> features)
   - min-equality_wind
+  - min-equality_investment
   # - min-equality_wind_all
   # - min-equality_solar
 
@@ -131,9 +132,12 @@ mga:
               "H2 Electrolysis": 1
 
     # Regional equality
-    #   How far the regions lie apart in the share of their potential they take up,
-    #   the sum of the squared differences between every pair of them.
-    #   Static nominal capacities only, existing and extendable ones alike.
+    #   How far the regions lie apart in what they carry, the sum of the squared
+    #   differences between every pair of them.
+    # - Investment of the horizon per head, in EUR/a per capita
+    equality_investment:
+
+    # - Share of the regional potential taken up, existing and extendable capacity alike
     equality_wind:
       weights:
         static:
