@@ -64,6 +64,11 @@ scenario:
   - min-tech_H2_El
   - max-tech_H2_El
 
+  # Regional equality (weights -> features)
+  - min-equality_wind
+  # - min-equality_wind_all
+  # - min-equality_solar
+
   # Imports (weights -> features)
   # Primary energy (PE)
   - min-imports_PE
@@ -124,6 +129,36 @@ mga:
           Link:
             p:
               "H2 Electrolysis": 1
+
+    # Regional equality
+    #   How far the regions lie apart in the share of their potential they take up,
+    #   the sum of the squared differences between every pair of them.
+    #   Static nominal capacities only, existing and extendable ones alike.
+    equality_wind:
+      weights:
+        static:
+          Generator:
+            p_nom:
+              "onwind": 1
+
+    # # Offshore sits at a handful of coastal regions and carries the measure alone
+    # equality_wind_all:
+    #   weights:
+    #     static:
+    #       Generator:
+    #         p_nom:
+    #           "onwind": 1
+    #           "offwind-ac": 1
+    #           "offwind-dc": 1
+    #           "offwind-float": 1
+
+    # equality_solar:
+    #   weights:
+    #     static:
+    #       Generator:
+    #         p_nom:
+    #           "solar": 1
+    #           "solar-hsat": 1
 
     # Imports (everything entering the country)
     # - Primary energy (PE)

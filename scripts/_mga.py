@@ -7,7 +7,9 @@ The quantities the mga study optimizes for and measures afterwards.
 A feature is defined once, by the carrier weights of the mga config, and is read twice:
 `prepare_mga` turns it into an objective function over the decision variables and
 `evaluate_features` measures it on the solved network. Both go through
-`objective_weights`, so that what a run is optimized for is what is reported for it.
+`objective_weights`, or through `equality_shares` where the feature is about how evenly
+a quantity is spread rather than how much of it there is, so that what a run is
+optimized for is what is reported for it.
 
 The rows holding a run near the cost optimum are named here for the same reason:
 `prepare_mga` writes them and the evaluation reads the multiplier of the one belonging
@@ -19,6 +21,7 @@ workflow and everything reading the results split it the same way.
 
 import logging
 
+import numpy as np
 import pandas as pd
 import pypsa
 
@@ -29,6 +32,8 @@ logger = logging.getLogger(__name__)
 NO_COUNTRY: str = "no_country"
 STATIC: str = "static"
 DYNAMIC: str = "dynamic"
+
+EQUALITY: str = "equality"
 
 NEAR_COST_OPTIMALITY: str = "near_cost_optimality"
 FOREIGN_COST_OPTIMALITY: str = f"{NEAR_COST_OPTIMALITY}_foreign"
@@ -206,6 +211,24 @@ def measures_imports(feature: str) -> bool:
         Whether the feature is about imports
     """
     return "import" in feature
+
+
+def measures_equality(feature: str) -> bool:
+    """
+    Whether a feature counts how evenly a quantity is spread rather than how much of it
+    there is.
+
+    Parameters
+    ----------
+    feature : str
+        Name of the feature or of the objective function measuring it
+
+    Returns
+    -------
+    bool
+        Whether the feature is about the spread over the regions
+    """
+    return EQUALITY in feature
 
 
 def get_feature_weights(features_config: dict, feature: str) -> dict:
@@ -457,3 +480,139 @@ def objective_weights(
                     weights[(kind, component, attr)] = w
 
     return weights
+
+
+def equality_shares(
+    n: pypsa.Network,
+    weights_config: dict,
+    country: str | None,
+    groupers: dict[str, pd.Series] | None = None,
+) -> pd.DataFrame:
+    """
+    Spread the carrier weights of the mga config over the regions a quantity is shared
+    out between.
+
+    An equality feature is not about how much of a quantity there is but about how
+    evenly the regions carry it, so every weight is divided by what its region could
+    host at most. A region then contributes the share of its own potential that is
+    taken up, which is comparable across regions of different size and wind resource,
+    and the weights stay constants of a linear expression, see
+    `build_equality_objective`.
+
+    The potential of a region is the potential of what may still be built there plus
+    what already stands: the land use constraint takes the existing capacity off the
+    potential of the extendable asset, so the two add up to the land the region has.
+    Whatever is already built is part of the fleet a region carries and is counted with
+    it, unlike in `objective_weights`, where a fixed capacity would only add a constant
+    to a linear objective.
+
+    Only static nominal capacities are measured this way. A region hosting a share of
+    the turbines is what the feature is about, and a flow has no potential to be
+    measured against.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Network to be optimized or measured
+    weights_config : dict
+        Weights per component, see `get_objective_weights`
+    country : str | None
+        Country the study is about, or None for a study without one
+    groupers : dict[str, pd.Series] | None
+        Country per component of the classes grouped so far, extended in place
+
+    Returns
+    -------
+    pd.DataFrame
+        Region, weight and extendability per component, keyed by component class,
+        attribute and component, the weights normalised by the potential of the region
+    """
+    columns = ["region", "weight", "extendable"]
+    unknown = set(weights_config) - {STATIC}
+    if unknown:
+        raise ValueError(
+            f"An equality feature is measured on the {STATIC} nominal capacities a "
+            f"region hosts, not on its {sorted(unknown)} attributes."
+        )
+
+    entries = []
+    for component, attrs in (weights_config.get(STATIC) or {}).items():
+        comp = n.components[component]
+        static = comp.static
+        if "bus" not in static:
+            raise ValueError(
+                f"A component of {component} hangs off more than one bus, so there is "
+                "no region carrying it."
+            )
+        home = in_country(n, component, country, groupers)
+        for attr, carriers in (attrs or {}).items():
+            w = carrier_weights(static, carriers).where(home, 0.0)
+            w = w[w != 0]
+            if w.empty:
+                continue
+
+            assets = static.loc[w.index]
+            extendable = assets.index.isin(comp.extendables)
+            potential = assets[f"{attr}_max"].where(extendable, assets[attr])
+            if not np.isfinite(potential).all():
+                unlimited = list(potential.index[~np.isfinite(potential)])
+                raise ValueError(
+                    f"The components {unlimited} carry no {attr}_max, so there is "
+                    "nothing to measure the share of their region against."
+                )
+
+            entries.append(
+                pd.DataFrame(
+                    {
+                        "component": component,
+                        "attr": attr,
+                        "name": w.index,
+                        "region": assets["bus"]
+                        .map(n.buses["location"])
+                        .fillna(assets["bus"])
+                        .values,
+                        "weight": w.values,
+                        "potential": (w * potential).values,
+                        "extendable": extendable,
+                    }
+                )
+            )
+
+    if not entries:
+        return pd.DataFrame(columns=columns)
+
+    shares = pd.concat(entries, ignore_index=True)
+    potential = shares.groupby("region")["potential"].sum()
+
+    # A region that can host nothing carries no share and would only divide by zero
+    shares = shares[shares["region"].map(potential) > 0].copy()
+    shares["weight"] /= shares["region"].map(potential)
+
+    return shares.set_index(["component", "attr", "name"])[columns]
+
+
+def equality_dispersion(shares: pd.Series) -> float:
+    """
+    How unevenly a quantity is spread over the regions.
+
+    The sum of the squared differences between every pair of regions, taken as the
+    number of regions times their squared deviation from the mean,
+    `sum_{i<j} (x_i - x_j)^2 = N * sum_i (x_i - mean)^2`. The second form is the one
+    `build_equality_objective` hands the solver, one term per region rather than one
+    per pair, so both sides of the optimization state the same quantity.
+
+    Parameters
+    ----------
+    shares : pd.Series
+        Share of its potential taken up, per region, see `equality_shares`
+
+    Returns
+    -------
+    float
+        Dispersion of the shares, zero where they are all the same
+    """
+    regions = len(shares)
+    if regions < 2:
+        return 0.0
+
+    return float(regions * ((shares - shares.mean()) ** 2).sum())

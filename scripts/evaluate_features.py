@@ -7,7 +7,9 @@ Measure the features of one near optimal pathway, per country and planning horiz
 A feature is a quantity a decision maker may care about, and the near optimal space is
 described by the range each of them takes across the pathways. Costs, emissions and
 prices are built in; everything else is defined by the carrier weights of the mga
-config, the way the alternate objective functions are, see `_mga`. A pathway optimized
+config, the way the alternate objective functions are, see `_mga`. A feature naming
+itself an equality is measured as the spread of those weights over the regions rather
+than as their sum. A pathway optimized
 for one of them therefore reports its own objective value under that feature.
 """
 
@@ -22,7 +24,10 @@ from scripts._helpers import configure_logging, set_scenario_config
 from scripts._mga import (
     NO_COUNTRY,
     STATIC,
+    equality_dispersion,
+    equality_shares,
     get_feature_weights,
+    measures_equality,
     measures_imports,
     near_optimal_mu,
     objective_weights,
@@ -145,6 +150,49 @@ def weighted_contributions(
     return pd.concat(contributions).groupby(level=INDEX).sum()
 
 
+def measured_shares(
+    n: pypsa.Network,
+    weights_config: dict,
+    country: str | None,
+    groupers: dict[str, pd.Series] | None = None,
+) -> pd.Series:
+    """
+    Measure the share of its potential every region takes up on the solved network.
+
+    The counterpart of the expressions `build_equality_objective` spreads a quantity
+    over the regions with, read off the optimized capacities.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Solved network
+    weights_config : dict
+        Weights per component, of a feature or of an objective function
+    country : str | None
+        Country to measure, or None to measure the whole network
+    groupers : dict[str, pd.Series] | None
+        Country per component of the classes grouped so far, extended in place
+
+    Returns
+    -------
+    pd.Series
+        Share of its potential taken up, per region
+    """
+    shares = equality_shares(n, weights_config, country, groupers)
+    if shares.empty:
+        return pd.Series(dtype=float)
+
+    contributions = []
+    for (component, attr), assets in shares.groupby(level=["component", "attr"]):
+        names = assets.index.get_level_values("name")
+        values = solved_values(n, component, attr, STATIC).loc[names]
+        contributions.append(
+            pd.Series(assets["weight"].values * values.values, index=assets["region"])
+        )
+
+    return pd.concat(contributions).groupby(level=0).sum()
+
+
 def evaluate_weighted_feature(
     n: pypsa.Network,
     features_config: dict,
@@ -154,6 +202,10 @@ def evaluate_weighted_feature(
 ) -> float:
     """
     Measure a feature defined by carrier weights on the solved network.
+
+    An equality feature reports how far the regions lie apart in the share of their
+    potential they take up, everything else the sum of what the weighted components
+    contribute.
 
     Parameters
     ----------
@@ -173,9 +225,16 @@ def evaluate_weighted_feature(
     float
         Value of the feature
     """
+    weights_config = get_feature_weights(features_config, feature)
+
+    if measures_equality(feature):
+        return equality_dispersion(
+            measured_shares(n, weights_config, country, groupers)
+        )
+
     contributions = weighted_contributions(
         n,
-        get_feature_weights(features_config, feature),
+        weights_config,
         measures_imports(feature),
         country,
         groupers,

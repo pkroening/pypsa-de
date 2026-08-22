@@ -5,11 +5,13 @@ import logging
 
 import pandas as pd
 import pypsa
-from linopy import LinearExpression, merge
+from linopy import LinearExpression, QuadraticExpression, merge
 
 from scripts._mga import (
     FOREIGN_COST_OPTIMALITY,
     NEAR_COST_OPTIMALITY,
+    equality_shares,
+    measures_equality,
     measures_imports,
     objective_weights,
     parse_feature,
@@ -136,6 +138,106 @@ def build_weighted_objective(
     return new_obj
 
 
+def build_equality_objective(
+    n: pypsa.Network,
+    weights_config: dict,
+    alternative_objective: str,
+    country: str | None,
+    sense: int,
+) -> QuadraticExpression:
+    """
+    Build an objective function spreading a quantity as evenly as possible over the
+    regions.
+
+    Every region contributes the share of its own potential it takes up, see
+    `equality_shares`, and the objective is how far those shares lie apart, the sum of
+    the squared differences between every pair of regions, see `equality_dispersion`.
+    What already stands rides along as the constant term of the share of its region: a
+    region that is built full early is levelled out by the others catching up rather
+    than by tearing it down, which the myopic pathway does not allow anyway.
+
+    The deviation from the mean is put into a variable of its own rather than squared
+    where it stands, linopy squaring a single term at a time. Minimizing the sum of
+    those squares is convex; the same objective maximized is not, and is refused.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Network to be optimized
+    weights_config : dict
+        Carrier weights of the alternate objective function
+    alternative_objective : str
+        Name of the alternate objective function
+    country : str | None
+        Country the study is about, or None for a study without one
+    sense : int
+        Optimization sense of alternate objective function
+
+    Returns
+    -------
+    QuadraticExpression
+        Alternate objective function
+    """
+    if sense < 0:
+        raise NotImplementedError(
+            "Maximizing how unevenly a quantity is spread is not supported: the sum of "
+            "squares is convex, so only its minimization is a problem a solver can "
+            "hand back the optimum of."
+        )
+
+    m = n.model
+    shares = equality_shares(n, weights_config, country)
+    if shares.empty:
+        raise ValueError(
+            f"None of the weights of {alternative_objective} apply to a component "
+            "of the network, inside the country."
+        )
+
+    regions, terms, free_regions = [], [], 0
+    for region, group in shares.groupby("region"):
+        expr = []
+        const = 0.0
+        for (component, attr), assets in group.groupby(level=["component", "attr"]):
+            names = assets.index.get_level_values("name")
+            w = pd.Series(assets["weight"].values, index=names)
+            built = ~assets["extendable"].values
+            if built.any():
+                const += float(
+                    (
+                        w[built]
+                        * n.components[component].static.loc[names[built], attr]
+                    ).sum()
+                )
+            free = w[~built]
+            if not free.empty:
+                variable = m[f"{component}-{attr}"]
+                expr.append((variable.sel(name=free.index) * free).sum())
+
+        # A region nothing may be built in any more still carries its share and is what
+        # the others are levelled against, so it enters as a constant rather than being
+        # left out of the mean
+        regions.append(region)
+        terms.append(merge(expr) + const if expr else LinearExpression(None, m) + const)
+        free_regions += bool(expr)
+
+    if len(regions) < 2 or not free_regions:
+        raise ValueError(
+            f"{alternative_objective} spreads a quantity over the regions of the "
+            f"country, of which {regions} carry it and {free_regions} are free to "
+            "carry more or less of it."
+        )
+
+    share = merge(terms, dim="region").assign_coords(
+        region=pd.Index(regions, name="region")
+    )
+    deviation = share - share.sum("region") / len(regions)
+
+    d = m.add_variables(coords=deviation.coords, name="equality_deviation")
+    m.add_constraints(deviation - d == 0, name="equality_deviation_def")
+
+    return len(regions) * (d * d).sum()
+
+
 def set_mga_objective(
     n: pypsa.Network,
     weights_config: dict,
@@ -146,8 +248,9 @@ def set_mga_objective(
     Set the new objective function for modelling to generate alternatives.
 
     Costs and emissions come from the expressions the near-optimal rows are built from,
-    everything else from the carrier weights of the mga config, see
-    `build_weighted_objective`. All but `co2_emissions_total` measure the country alone,
+    everything else from the carrier weights of the mga config, read as a sum over the
+    country by `build_weighted_objective` and as its spread over the regions by
+    `build_equality_objective`, which is the one quadratic objective of the study. All but `co2_emissions_total` measure the country alone,
     for the reason given there.
 
     `co2_emissions` is therefore the country's own emissions and nothing else: the
@@ -176,7 +279,12 @@ def set_mga_objective(
     elif objective in ("co2_emissions", "co2_emissions_total"):
         expr = build_co2_expression(n)
     else:
-        n.model.objective = build_weighted_objective(
+        build = (
+            build_equality_objective
+            if measures_equality(objective)
+            else build_weighted_objective
+        )
+        n.model.objective = build(
             n, weights_config, alternative_objective, country, sense
         )
         return
