@@ -81,8 +81,7 @@ Run Python scripts and test Snakemake workflows through the pixi environment:
 ## Running the workflow
 
 `snakemake -n` and unit tests are fine to run on your own.
-Ask me first before anything that actually solves a network.
-Before running small `config/test/*.yaml` cases, make sure to reduce the number of networks to a minimum.
+Before running small `config/test/*.yaml` cases, make sure to reduce the number of networks to a necessary minimum.
 
 ## Style
 
