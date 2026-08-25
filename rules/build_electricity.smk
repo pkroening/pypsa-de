@@ -20,7 +20,7 @@ rule build_electricity_demand:
     benchmark:
         benchmarks("build_electricity_demand")
     resources:
-        mem_mb=5000,
+        mem_mb=get_memory(5000),
     params:
         snapshots=config_provider("snapshots"),
         drop_leap_day=config_provider("enable", "drop_leap_day"),
@@ -47,7 +47,7 @@ rule build_powerplants:
         benchmarks("build_powerplants_s_{clusters}")
     threads: 1
     resources:
-        mem_mb=7000,
+        mem_mb=get_memory(7000),
     params:
         powerplants_filter=config_provider("electricity", "powerplants_filter"),
         custom_powerplants=config_provider("electricity", "custom_powerplants"),
@@ -121,7 +121,7 @@ rule build_osm_boundaries:
         "logs/build_osm_boundaries_{country}.log",
     threads: 1
     resources:
-        mem_mb=1500,
+        mem_mb=get_memory(1500),
     message:
         "Building OSM boundaries for {wildcards.country}"
     script:
@@ -138,7 +138,7 @@ rule build_bidding_zones:
         logs("build_bidding_zones.log"),
     threads: 1
     resources:
-        mem_mb=1500,
+        mem_mb=get_memory(1500),
     params:
         countries=config_provider("countries"),
         remove_islands=config_provider(
@@ -164,7 +164,7 @@ rule build_offshore_shapes:
         benchmarks("build_offshore_shapes")
     threads: 1
     resources:
-        mem_mb=1500,
+        mem_mb=get_memory(1500),
     params:
         countries=config_provider("countries"),
     message:
@@ -198,7 +198,7 @@ rule build_nuts3_shapes:
         benchmarks("build_nuts3_shapes")
     threads: 1
     resources:
-        mem_mb=1500,
+        mem_mb=get_memory(1500),
     params:
         countries=config_provider("countries"),
     message:
@@ -240,7 +240,7 @@ if CUTOUT_DATASET["source"] in ["build"]:
             "benchmarks/build_cutout/{cutout}"
         threads: config["atlite"].get("nprocesses", 4)
         resources:
-            mem_mb=config["atlite"].get("nprocesses", 4) * 1000,
+            mem_mb=get_memory(config["atlite"].get("nprocesses", 4) * 1000),
         params:
             cutouts=config_provider("atlite", "cutouts"),
         message:
@@ -260,7 +260,7 @@ rule build_ship_raster:
     benchmark:
         benchmarks("build_ship_raster")
     resources:
-        mem_mb=5000,
+        mem_mb=get_memory(5000),
     message:
         "Building ship density raster"
     script:
@@ -441,7 +441,7 @@ rule build_co2_prices:
         benchmarks("build_co2_prices")
     threads: 1
     resources:
-        mem_mb=5000,
+        mem_mb=get_memory(5000),
     params:
         rolling_window=config_provider("costs", "emission_prices", "rolling_window"),
     message:
@@ -461,7 +461,7 @@ rule build_fossil_fuel_prices:
         benchmarks("build_monthly_prices")
     threads: 1
     resources:
-        mem_mb=5000,
+        mem_mb=get_memory(5000),
     params:
         rolling_window=config_provider("conventional", "fuel_price_rolling_window"),
     message:
@@ -506,7 +506,7 @@ rule build_hydro_profile:
     benchmark:
         benchmarks("build_hydro_profile")
     resources:
-        mem_mb=5000,
+        mem_mb=get_memory(5000),
     params:
         hydro=config_provider("renewable", "hydro"),
         countries=config_provider("countries"),
@@ -532,7 +532,7 @@ rule build_line_rating:
         benchmarks("build_line_rating")
     threads: config["atlite"].get("nprocesses", 4)
     resources:
-        mem_mb=config["atlite"].get("nprocesses", 4) * 1000,
+        mem_mb=get_memory(config["atlite"].get("nprocesses", 4) * 1000),
     params:
         snapshots=config_provider("snapshots"),
         drop_leap_day=config_provider("enable", "drop_leap_day"),
@@ -566,7 +566,7 @@ rule build_transmission_projects:
         benchmarks("build_transmission_projects")
     threads: 1
     resources:
-        mem_mb=4000,
+        mem_mb=get_memory(4000),
     params:
         transmission_projects=config_provider("transmission_projects"),
         line_factor=config_provider("lines", "length_factor"),
@@ -604,7 +604,7 @@ rule add_transmission_projects_and_dlr:
         benchmarks("add_transmission_projects_and_dlr")
     threads: 1
     resources:
-        mem_mb=4000,
+        mem_mb=get_memory(4000),
     params:
         transmission_projects=config_provider("transmission_projects"),
         dlr=config_provider("lines", "dynamic_line_rating"),
@@ -641,7 +641,7 @@ rule build_electricity_demand_base:
     benchmark:
         benchmarks("build_electricity_demand_base_s")
     resources:
-        mem_mb=5000,
+        mem_mb=get_memory(5000),
     params:
         distribution_key=config_provider("load", "distribution_key"),
         substation_only=config_provider("load", "substation_only"),
@@ -663,7 +663,7 @@ rule build_hac_features:
         benchmarks("build_hac_features")
     threads: config["atlite"].get("nprocesses", 4)
     resources:
-        mem_mb=10000,
+        mem_mb=get_memory(10000),
     params:
         snapshots=config_provider("snapshots"),
         drop_leap_day=config_provider("enable", "drop_leap_day"),
@@ -687,7 +687,7 @@ rule process_cost_data:
         benchmarks("build_cost_data_{planning_horizons}")
     threads: 1
     resources:
-        mem_mb=4000,
+        mem_mb=get_memory(4000),
     params:
         costs=config_provider("costs"),
         max_hours=config_provider("electricity", "max_hours"),
@@ -712,7 +712,7 @@ rule simplify_network:
         benchmarks("simplify_network_b")
     threads: 1
     resources:
-        mem_mb=12000,
+        mem_mb=get_memory(12000),
     params:
         countries=config_provider("countries"),
         mode=config_provider("clustering", "mode"),
@@ -783,7 +783,7 @@ rule cluster_network:
         benchmarks("cluster_network_base_s_{clusters}")
     threads: 1
     resources:
-        mem_mb=10000,
+        mem_mb=get_memory(10000),
     params:
         countries=config_provider("countries"),
         mode=config_provider("clustering", "mode"),
@@ -860,7 +860,7 @@ rule add_electricity:
         benchmarks("add_electricity_{clusters}")
     threads: 1
     resources:
-        mem_mb=10000,
+        mem_mb=get_memory(10000),
     params:
         line_length_factor=config_provider("lines", "length_factor"),
         link_length_factor=config_provider("links", "length_factor"),
@@ -902,7 +902,7 @@ rule prepare_network:
         benchmarks("prepare_network_base_s_{clusters}_elec_{opts}")
     threads: 1
     resources:
-        mem_mb=4000,
+        mem_mb=get_memory(4000),
     params:
         time_resolution=config_provider("clustering", "temporal", "resolution_elec"),
         links=config_provider("links"),
@@ -961,7 +961,7 @@ rule clean_osm_data:
         benchmarks("clean_osm_data")
     threads: 1
     resources:
-        mem_mb=4000,
+        mem_mb=get_memory(4000),
     params:
         voltages=config_provider("electricity", "voltages"),
     message:
@@ -999,7 +999,7 @@ rule build_osm_network:
         benchmarks("build_osm_network")
     threads: 1
     resources:
-        mem_mb=4000,
+        mem_mb=get_memory(4000),
     params:
         countries=config_provider("countries"),
         voltages=config_provider("electricity", "voltages"),
@@ -1036,7 +1036,7 @@ rule build_tyndp_network:
         benchmarks("build_tyndp_network")
     threads: 1
     resources:
-        mem_mb=4000,
+        mem_mb=get_memory(4000),
     params:
         countries=config_provider("countries"),
     message:

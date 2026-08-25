@@ -828,7 +828,7 @@ rule build_co2_totals:
         benchmarks("build_co2_totals")
     threads: 1
     resources:
-        mem_mb=1000,
+        mem_mb=get_memory(1000),
     params:
         countries=config_provider("countries"),
         energy=config_provider("energy"),
@@ -847,7 +847,7 @@ rule build_transformation_output_coke:
         benchmarks("build_transformation_output_coke")
     threads: 1
     resources:
-        mem_mb=1000,
+        mem_mb=get_memory(1000),
     script:
         scripts("build_transformation_output_coke.py")
 
@@ -1796,7 +1796,7 @@ rule prepare_sector_network_regional:
         )
     threads: 1
     resources:
-        mem_mb=10000,
+        mem_mb=get_memory(10000),
     params:
         regionalise=config_provider("sector", "regionalise_eu_buses", default=False),
     message:

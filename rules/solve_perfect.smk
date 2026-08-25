@@ -35,7 +35,7 @@ rule add_existing_baseyear:
         planning_horizons=config["scenario"]["planning_horizons"][0],  #only applies to baseyear
     threads: 1
     resources:
-        mem_mb=config_provider("solving", "mem_mb"),
+        mem_mb=get_memory(config_provider("solving", "mem_mb")),
         runtime=config_provider("solving", "runtime", default="24h"),
     params:
         baseyear=config_provider("scenario", "planning_horizons", 0),
@@ -78,7 +78,7 @@ rule prepare_perfect_foresight:
         benchmarks("prepare_perfect_foresight_{clusters}_{opts}_{sector_opts}")
     threads: 2
     resources:
-        mem_mb=10000,
+        mem_mb=get_memory(10000),
     params:
         costs=config_provider("costs"),
         time_resolution=config_provider("clustering", "temporal", "sector"),
@@ -121,7 +121,7 @@ rule solve_sector_network_perfect:
         shadow_config
     threads: solver_threads
     resources:
-        mem_mb=config_provider("solving", "mem"),
+        mem_mb=get_memory(config_provider("solving", "mem")),
     params:
         solving=config_provider("solving"),
         foresight=config_provider("foresight"),
@@ -171,7 +171,7 @@ rule make_summary_perfect:
         benchmarks("make_summary_perfect")
     threads: 2
     resources:
-        mem_mb=10000,
+        mem_mb=get_memory(10000),
     message:
         "Creating summary for perfect foresight optimization results"
     script:

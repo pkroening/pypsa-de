@@ -15,7 +15,7 @@ if config["foresight"] != "perfect":
             benchmarks("plot_base_network/base")
         threads: 1
         resources:
-            mem_mb=4000,
+            mem_mb=get_memory(4000),
         params:
             plotting=config_provider("plotting"),
         message:
@@ -33,7 +33,7 @@ if config["foresight"] != "perfect":
             benchmarks("plot_power_network_clustered/base_s_{clusters}")
         threads: 1
         resources:
-            mem_mb=4000,
+            mem_mb=get_memory(4000),
         params:
             plotting=config_provider("plotting"),
         message:
@@ -59,7 +59,7 @@ if config["foresight"] != "perfect":
             )
         threads: 2
         resources:
-            mem_mb=10000,
+            mem_mb=get_memory(10000),
         params:
             plotting=config_provider("plotting"),
             transmission_limit=config_provider("electricity", "transmission_limit"),
@@ -86,7 +86,7 @@ if config["foresight"] != "perfect":
             )
         threads: 2
         resources:
-            mem_mb=10000,
+            mem_mb=get_memory(10000),
         params:
             plotting=config_provider("plotting"),
             foresight=config_provider("foresight"),
@@ -113,7 +113,7 @@ if config["foresight"] != "perfect":
             )
         threads: 2
         resources:
-            mem_mb=10000,
+            mem_mb=get_memory(10000),
         params:
             plotting=config_provider("plotting"),
         message:
@@ -139,7 +139,7 @@ if config["foresight"] != "perfect":
             )
         threads: 1
         resources:
-            mem_mb=8000,
+            mem_mb=get_memory(8000),
         params:
             plotting=config_provider("plotting"),
             settings=lambda w: config_provider("plotting", "balance_map", w.carrier),
@@ -166,7 +166,7 @@ if config["foresight"] != "perfect":
             )
         threads: 1
         resources:
-            mem_mb=8000,
+            mem_mb=get_memory(8000),
         params:
             settings=lambda w: config_provider(
                 "plotting", "balance_map_interactive", w.carrier
@@ -208,7 +208,7 @@ if config["foresight"] != "perfect":
             )
         threads: 1
         resources:
-            mem_mb=150000,
+            mem_mb=get_memory(150000),
         params:
             plotting=config_provider("plotting"),
             heat_sources=config_provider("sector", "heat_pump_sources"),
@@ -235,7 +235,7 @@ if config["foresight"] == "perfect":
             unpack(output_map_year),
         threads: 2
         resources:
-            mem_mb=10000,
+            mem_mb=get_memory(10000),
         params:
             plotting=config_provider("plotting"),
         message:
@@ -287,7 +287,7 @@ rule make_summary:
         )
     threads: 1
     resources:
-        mem_mb=8000,
+        mem_mb=get_memory(8000),
     message:
         "Creating optimization results summary statistics for {wildcards.planning_horizons}{wildcards.mga}"
     script:
@@ -401,7 +401,7 @@ rule make_global_summary:
         RESULTS + "benchmarks/make_global_summary"
     threads: 1
     resources:
-        mem_mb=8000,
+        mem_mb=get_memory(8000),
     params:
         scenario=config_provider("scenario"),
         mga_wildcards=mga_run_wildcards,
@@ -434,7 +434,7 @@ rule evaluate_features:
         )
     threads: 1
     resources:
-        mem_mb=10000,
+        mem_mb=get_memory(10000),
     params:
         features=config_provider("mga", "features", default={}),
         country=config_provider("mga", "country"),
@@ -466,7 +466,7 @@ rule evaluate_constraints:
         )
     threads: 1
     resources:
-        mem_mb=10000,
+        mem_mb=get_memory(10000),
     params:
         planning_horizons=config_provider("scenario", "planning_horizons"),
     message:
@@ -497,7 +497,7 @@ rule evaluate_cost_recovery:
         )
     threads: 1
     resources:
-        mem_mb=10000,
+        mem_mb=get_memory(10000),
     params:
         objective_weights=mga_objective_weights,
         country=config_provider("mga", "country"),
@@ -525,7 +525,7 @@ rule make_feature_summary:
     localrule: True
     threads: 1
     resources:
-        mem_mb=4000,
+        mem_mb=get_memory(4000),
     params:
         scenario=config_provider("scenario"),
         mga_wildcards=mga_run_wildcards,
@@ -547,7 +547,7 @@ rule make_cumulative_costs:
         RESULTS + "benchmarks/make_cumulative_costs"
     threads: 1
     resources:
-        mem_mb=4000,
+        mem_mb=get_memory(4000),
     params:
         scenario=config_provider("scenario"),
     message:
@@ -571,7 +571,7 @@ rule plot_summary:
         RESULTS + "logs/plot_summary.log",
     threads: 2
     resources:
-        mem_mb=10000,
+        mem_mb=get_memory(10000),
     params:
         countries=config_provider("countries"),
         planning_horizons=config_provider("scenario", "planning_horizons"),
@@ -600,7 +600,7 @@ rule plot_pathways:
     localrule: True
     threads: 1
     resources:
-        mem_mb=4000,
+        mem_mb=get_memory(4000),
     params:
         country=config_provider("mga", "country"),
     message:
@@ -621,7 +621,7 @@ rule plot_features:
     localrule: True
     threads: 1
     resources:
-        mem_mb=4000,
+        mem_mb=get_memory(4000),
     params:
         country=config_provider("mga", "country"),
         features=config_provider("mga", "features", default={}),
@@ -649,7 +649,7 @@ rule plot_balance_timeseries:
         + "benchmarks/plot_balance_timeseries/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
     threads: 16
     resources:
-        mem_mb=10000,
+        mem_mb=get_memory(10000),
     params:
         plotting=config_provider("plotting"),
         snapshots=config_provider("snapshots"),
@@ -678,7 +678,7 @@ rule plot_heatmap_timeseries:
         + "benchmarks/plot_heatmap_timeseries/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
     threads: 16
     resources:
-        mem_mb=10000,
+        mem_mb=get_memory(10000),
     params:
         plotting=config_provider("plotting"),
         snapshots=config_provider("snapshots"),
@@ -739,7 +739,7 @@ rule build_ambient_air_temperature_yearly_average:
         )
     threads: 1
     resources:
-        mem_mb=5000,
+        mem_mb=get_memory(5000),
     script:
         scripts("build_ambient_air_temperature_yearly_average.py")
 
@@ -754,7 +754,7 @@ rule plot_cop_profiles:
     benchmark:
         RESULTS + "benchmarks/plot_cop_profiles/s_{clusters}_{planning_horizons}"
     resources:
-        mem_mb=10000,
+        mem_mb=get_memory(10000),
     script:
         scripts("plot_cop_profiles/plot_cop_profiles.py")
 
@@ -776,7 +776,7 @@ rule plot_interactive_bus_balance:
         RESULTS
         + "benchmarks/plot_interactive_bus_balance/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
     resources:
-        mem_mb=20000,
+        mem_mb=get_memory(20000),
     params:
         plotting=config_provider("plotting"),
         snapshots=config_provider("snapshots"),

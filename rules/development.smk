@@ -21,7 +21,7 @@ rule base_network_incumbent:
         benchmarks("base_network_incumbent")
     threads: 4
     resources:
-        mem_mb=2000,
+        mem_mb=get_memory(2000),
     params:
         countries=config_provider("countries"),
         snapshots=config_provider("snapshots"),
@@ -51,7 +51,7 @@ rule make_network_comparison:
         benchmarks("make_network_comparison")
     threads: 1
     resources:
-        mem_mb=2000,
+        mem_mb=get_memory(2000),
     params:
         countries=config_provider("countries"),
         base_network=config_provider("electricity", "base_network"),
@@ -83,7 +83,7 @@ rule prepare_osm_network_release:
         benchmarks("prepare_osm_network_release")
     threads: 1
     resources:
-        mem_mb=1000,
+        mem_mb=get_memory(1000),
     params:
         line_types=config["lines"]["types"],
         release_version=config_provider("osm_network_release", "release_version"),
@@ -106,7 +106,7 @@ rule map_incumbent:
         benchmarks("prepare_osm_network_release")
     threads: 1
     resources:
-        mem_mb=1000,
+        mem_mb=get_memory(1000),
     params:
         line_types=config["lines"]["types"],
         release_version="Incumbent",

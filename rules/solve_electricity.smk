@@ -26,7 +26,7 @@ rule solve_network:
         shadow_config
     threads: solver_threads
     resources:
-        mem_mb=memory,
+        mem_mb=get_memory(memory),
         runtime=config_provider("solving", "runtime", default="6h"),
     params:
         solving=config_provider("solving"),
@@ -59,7 +59,7 @@ rule solve_operations_network:
         shadow_config
     threads: 4
     resources:
-        mem_mb=memory,
+        mem_mb=get_memory(memory),
         runtime=config_provider("solving", "runtime", default="6h"),
     params:
         options=config_provider("solving", "options"),

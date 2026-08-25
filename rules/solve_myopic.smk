@@ -36,7 +36,7 @@ rule add_existing_baseyear:
         planning_horizons=config["scenario"]["planning_horizons"][0],  #only applies to baseyear
     threads: 1
     resources:
-        mem_mb=3000,
+        mem_mb=get_memory(3000),
     params:
         baseyear=config_provider("scenario", "planning_horizons", 0),
         sector=config_provider("sector"),
@@ -80,7 +80,7 @@ rule add_brownfield:
         )
     threads: 4
     resources:
-        mem_mb=10000,
+        mem_mb=get_memory(10000),
     params:
         H2_retrofit=config_provider("sector", "H2_retrofit"),
         H2_retrofit_capacity_per_CH4=config_provider(
@@ -137,7 +137,7 @@ rule solve_sector_network_myopic:
         shadow_config
     threads: solver_threads
     resources:
-        mem_mb=config_provider("solving", "mem_mb"),
+        mem_mb=get_memory(config_provider("solving", "mem_mb"), "c23mm"),
         runtime=config_provider("solving", "runtime", default="6h"),
     params:
         solving=config_provider("solving"),
@@ -188,7 +188,7 @@ rule solve_sector_network_myopic_mga:
         shadow_config
     threads: solver_threads
     resources:
-        mem_mb=config_provider("solving", "mem_mb"),
+        mem_mb=get_memory(config_provider("solving", "mem_mb"), "c23mm"),
         runtime=config_provider("solving", "runtime", default="1d"),
     params:
         solving=config_provider("solving"),
