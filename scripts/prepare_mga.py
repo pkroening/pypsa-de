@@ -129,7 +129,9 @@ def build_weighted_objective(
             "of the network, inside the country."
         )
 
-    new_obj = merge(terms)
+    # Merged over the union of the components, linopy overriding the names of all but
+    # the first where the component classes happen to carry equally many of them
+    new_obj = merge(terms, join="outer")
 
     if minimize_imports:
         # Count only the positive part of every flow, so that exports on one
