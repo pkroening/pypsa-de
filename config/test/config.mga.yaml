@@ -36,6 +36,3 @@ solving:
     "gurobi-default":
       threads: 12
 
-mga:
-  constraint_factor: 5.0e-03
-
