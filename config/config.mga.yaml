@@ -80,8 +80,8 @@ scenario:
   - max-tech_H2_El
 
   # Regional equality (weights -> features)
-  # - min-equality_wind
-  # - min-equality_investment
+  - min-equality_wind
+  - min-equality_investment
   # - min-equality_wind_all
   # - min-equality_solar
 
