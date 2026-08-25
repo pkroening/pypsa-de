@@ -61,6 +61,12 @@ scenario:
   # - max-co2_emissions_total
 
   # Technology focus (weights -> features)
+  - min-tech_pv
+  - max-tech_pv
+  - min-tech_wind_on
+  - max-tech_wind_on
+  - min-tech_wind_off
+  - max-tech_wind_off
   - min-tech_H2_El
   - max-tech_H2_El
 
@@ -124,11 +130,33 @@ mga:
     electricity_price:
 
     # Technology focus
+    tech_pv:
+      weights:
+        static:
+          Generator:
+            p_nom:
+              "solar": 1
+              "solar-hsat": 1
+              "solar rooftop": 1
+    tech_wind_on:
+      weights:
+        static:
+          Generator:
+            p_nom:
+              "onwind": 1
+    tech_wind_off:
+      weights:
+        static:
+          Generator:
+            p_nom:
+              "offwind-ac": 1
+              "offwind-dc": 1
+              "offwind-float": 1
     tech_H2_El:
       weights:
-        dynamic:
+        static:
           Link:
-            p:
+            p_nom:
               "H2 Electrolysis": 1
 
     # Regional equality
