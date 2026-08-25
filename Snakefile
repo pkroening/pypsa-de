@@ -257,7 +257,7 @@ rule all:
         expand(RESULTS + "pathways", run=config["run"]["name"]),
         expand(RESULTS + "features", run=config["run"]["name"]),
         # Config
-        resources("config.yaml"),
+        RESULTS + "configs/config.yaml",
 
 
 rule create_scenarios:
