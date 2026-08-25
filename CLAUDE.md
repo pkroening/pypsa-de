@@ -77,6 +77,7 @@ Everything connected with perfect foresight is not of interest for now.
 Run Python scripts and test Snakemake workflows through the pixi environment:
 `pixi run --frozen -e dev python ...`
 `pixi run --frozen -e dev snakemake ...`
+Never use `--forceall` or `-F` on snakemake runs.
 
 ## Running the workflow
 
