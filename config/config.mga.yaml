@@ -23,6 +23,13 @@ solving:
     noisy_costs: true
     # For `evaluate_constraints`
     assign_all_duals: true
+  solver:
+    name: gurobi
+    options: "gurobi-default"
+  solver_options:
+    "gurobi-default":
+      # fix 'Numerical trouble encountered … Consider BarHomogeneous'
+      BarHomogeneous: 1
 
 sector:
   # Regional study
