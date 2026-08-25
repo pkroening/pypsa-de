@@ -255,6 +255,7 @@ rule all:
         ),
         expand(RESULTS + "csvs/features.csv", run=config["run"]["name"]),
         expand(RESULTS + "pathways", run=config["run"]["name"]),
+        expand(RESULTS + "features", run=config["run"]["name"]),
         # Config
         resources("config.yaml"),
 

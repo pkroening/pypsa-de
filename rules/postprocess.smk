@@ -609,6 +609,28 @@ rule plot_pathways:
         scripts("plot_pathways.py")
 
 
+rule plot_features:
+    input:
+        features=RESULTS + "csvs/features.csv",
+    output:
+        features=directory(RESULTS + "features"),
+    log:
+        RESULTS + "logs/plot_features.log",
+    benchmark:
+        RESULTS + "benchmarks/plot_features"
+    localrule: True
+    threads: 1
+    resources:
+        mem_mb=4000,
+    params:
+        country=config_provider("mga", "country"),
+        features=config_provider("mga", "features", default={}),
+    message:
+        "Plotting the measured features of all near optimal pathways"
+    script:
+        scripts("plot_features.py")
+
+
 rule plot_balance_timeseries:
     input:
         network=RESULTS
