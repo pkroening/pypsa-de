@@ -30,8 +30,9 @@ solving:
     "gurobi-default":
       # fix 'Numerical trouble encountered … Consider BarHomogeneous'
       BarHomogeneous: 1
-      # fix infeasibilities due to tolerance
-      crossover: -1
+      # # fix infeasibilities due to tolerance
+      # # disabled due to increase computational time 
+      # crossover: -1
 
 sector:
   # Regional study
