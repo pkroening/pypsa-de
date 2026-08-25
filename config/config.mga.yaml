@@ -19,6 +19,8 @@ solving:
   # To be queued higher
   runtime: 3h
   options:
+    # To improve degeneracy
+    noisy_costs: true
     # For `evaluate_constraints`
     assign_all_duals: true
 
