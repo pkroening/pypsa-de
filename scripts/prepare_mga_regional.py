@@ -3,6 +3,8 @@
 # SPDX-License-Identifier: MIT
 import logging
 
+import numpy as np
+import pandas as pd
 import pypsa
 from pypsa.descriptors import nominal_attrs
 
@@ -12,6 +14,51 @@ from scripts._regional import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+def headroom_demanded(n: pypsa.Network, assets: dict[str, pd.Index]) -> float:
+    """
+    How much room the dispatch of a solved network asks for on top of its capacities.
+
+    The counterpart of what `fix_capacities_with_headroom` grants: the amount by which
+    `p_nom` has to be raised for the limit `p <= p_nom * p_max_pu` to hold at the
+    capacities of the solution. That is the slack the solver left on the limit over the
+    availability of the hour it binds at, so the assets asking for the most are the ones
+    running at a fraction of a unit rather than the largest ones.
+
+    Only the classes dispatching against a nominal capacity are measured. Whatever is
+    limited by an energy rather than by a power is left out, no case of one having
+    turned up.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Solved network, its capacities already fixed
+    assets : dict[str, pd.Index]
+        Components to measure, per component class
+
+    Returns
+    -------
+    float
+        Largest amount asked for, zero where every dispatch fits its capacity
+    """
+    demanded = 0.0
+    for component, attr in (("Generator", "p"), ("Link", "p0"), ("StorageUnit", "p")):
+        names = assets.get(component)
+        if names is None or names.empty:
+            continue
+        comp = n.components[component]
+        availability = n.get_switchable_as_dense(component, "p_max_pu")[names]
+        limit = availability.mul(comp.static.loc[names, nominal_attrs[component]])
+        over = (comp.dynamic[attr].reindex(columns=names) - limit) / availability.where(
+            availability > 0
+        )
+        over = over.to_numpy()
+        over = over[np.isfinite(over)]
+        if over.size:
+            demanded = max(demanded, float(over.max()))
+
+    return demanded
 
 
 def fix_capacities_with_headroom(
@@ -48,7 +95,8 @@ def fix_capacities_with_headroom(
     atol : float
         Amount granted on top of a capacity, in the unit the capacity is given in. It
         has to cover the feasibility tolerance of the solver divided by the smallest
-        availability a capacity binds at.
+        availability a capacity binds at, see `headroom_demanded`, and is warned about
+        once what the dispatch asks for comes within a factor of ten of it.
     """
     fixed = {}
     for component, attr in nominal_attrs.items():
@@ -56,6 +104,16 @@ def fix_capacities_with_headroom(
         fixed[component] = attr, comp.extendables.intersection(comp.active_assets)
 
     n.optimize.fix_optimal_capacities()
+
+    demanded = headroom_demanded(n, {c: a for c, (_, a) in fixed.items()})
+    message = (
+        f"The cost optimal dispatch asks for {demanded:.3e} on top of the capacities "
+        f"it is fixed to, against a headroom of {atol:.3e}."
+    )
+    if 10 * demanded > atol:
+        logger.warning(f"{message} Raise it before it stops covering the dispatch.")
+    else:
+        logger.info(message)
 
     for component, (attr, assets) in fixed.items():
         if assets.empty:
