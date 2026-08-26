@@ -630,6 +630,10 @@ def check_objective(
 
     The two are the same quantity read off either side of the optimization, so they
     agree up to what the solver leaves between the flows and the variable bounding them.
+    An objective carrying a whisper of cost, see `regularise_with_cost`, holds one more
+    term than the feature does, and the two part by what that term is worth at the
+    solution: what is reported is then the share of the objective the cost carries,
+    which is how far the run was pulled off the extreme it is named after.
     Only the features the objective is built from are checked this way, the ones
     measured from their weights and the equality ones: another built-in feature is read
     off `n.statistics`, which the objective is built to match rather than to reproduce,
@@ -656,10 +660,18 @@ def check_objective(
     value = parse_optimization_sense(alternative_objective) * features[feature, country]
     deviation = abs(value - n.objective) / max(abs(n.objective), 1.0)
 
-    message = (
-        f"Measured {feature} of {country} deviates by {deviation:.2%} from the "
-        f"objective value of {alternative_objective}: {value:.6e} against {n.objective:.6e}"
-    )
+    regularisation = (n.meta.get("mga") or {}).get("objective_regularisation")
+    if regularisation and not measures_equality(feature):
+        message = (
+            f"The cost term carries {deviation:.2%} of the objective of "
+            f"{alternative_objective}: {value:.6e} of {feature} against "
+            f"{n.objective:.6e} optimized for"
+        )
+    else:
+        message = (
+            f"Measured {feature} of {country} deviates by {deviation:.2%} from the "
+            f"objective value of {alternative_objective}: {value:.6e} against {n.objective:.6e}"
+        )
     if deviation > 1e-2:
         logger.warning(message)
     else:
