@@ -131,9 +131,8 @@ rule solve_sector_network_myopic:
             "solve_sector_network_myopic/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_python.log"
         ),
     benchmark:
-        (
-            RESULTS
-            + "benchmarks/solve_sector_network/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}"
+        benchmarks(
+            "solve_sector_network_myopic/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}"
         )
     priority: 100
     shadow:
@@ -185,9 +184,8 @@ rule solve_sector_network_myopic_mga:
             "solve_sector_network_myopic_mga/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_{alternative_objectives}_{slack}_python.log"
         ),
     benchmark:
-        (
-            RESULTS
-            + "benchmarks/solve_sector_network/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_{alternative_objectives}_{slack}"
+        benchmarks(
+            "solve_sector_network_myopic_mga/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_{alternative_objectives}_{slack}"
         )
     priority: 10
     shadow:

@@ -103,7 +103,7 @@ rule map_incumbent:
     log:
         logs("map_incumbent.log"),
     benchmark:
-        benchmarks("prepare_osm_network_release")
+        benchmarks("map_incumbent")
     threads: 1
     resources:
         mem_mb=get_memory(1000),

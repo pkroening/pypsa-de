@@ -75,7 +75,7 @@ rule prepare_perfect_foresight:
     log:
         logs("prepare_perfect_foresight/base_s_{clusters}_{opts}_{sector_opts}.log"),
     benchmark:
-        benchmarks("prepare_perfect_foresight_{clusters}_{opts}_{sector_opts}")
+        benchmarks("prepare_perfect_foresight/base_s_{clusters}_{opts}_{sector_opts}")
     threads: 2
     resources:
         mem_mb=get_memory(10000),
@@ -116,9 +116,8 @@ rule solve_sector_network_perfect:
             "solve_sector_network_perfect/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years_memory.log"
         ),
     benchmark:
-        (
-            RESULTS
-            + "benchmarks/solve_sector_network/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years}"
+        benchmarks(
+            "solve_sector_network_perfect/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years"
         )
     shadow:
         shadow_config

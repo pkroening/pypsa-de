@@ -12,7 +12,7 @@ if config["foresight"] != "perfect":
         output:
             map=resources("maps/power-network.pdf"),
         benchmark:
-            benchmarks("plot_base_network/base")
+            benchmarks("plot_base_network")
         threads: 1
         resources:
             mem_mb=get_memory(4000),
@@ -30,7 +30,7 @@ if config["foresight"] != "perfect":
         output:
             map=resources("maps/power-network-s-{clusters}.pdf"),
         benchmark:
-            benchmarks("plot_power_network_clustered/base_s_{clusters}")
+            benchmarks("plot_power_network_clustered/s_{clusters}")
         threads: 1
         resources:
             mem_mb=get_memory(4000),
@@ -54,9 +54,8 @@ if config["foresight"] != "perfect":
                 "plot_power_network/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log"
             ),
         benchmark:
-            (
-                RESULTS
-                + "benchmarks/plot_power_network/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
+            benchmarks(
+                "plot_power_network/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
             )
         threads: 2
         resources:
@@ -82,9 +81,8 @@ if config["foresight"] != "perfect":
                 "plot_hydrogen_network/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log"
             ),
         benchmark:
-            (
-                RESULTS
-                + "benchmarks/plot_hydrogen_network/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
+            benchmarks(
+                "plot_hydrogen_network/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
             )
         threads: 2
         resources:
@@ -110,9 +108,8 @@ if config["foresight"] != "perfect":
                 "plot_gas_network/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log"
             ),
         benchmark:
-            (
-                RESULTS
-                + "benchmarks/plot_gas_network/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
+            benchmarks(
+                "plot_gas_network/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
             )
         threads: 2
         resources:
@@ -137,9 +134,8 @@ if config["foresight"] != "perfect":
                 "plot_balance_map/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}_{carrier}.log"
             ),
         benchmark:
-            (
-                RESULTS
-                + "benchmarks/plot_balance_map/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}_{carrier}"
+            benchmarks(
+                "plot_balance_map/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}_{carrier}"
             )
         threads: 1
         resources:
@@ -165,9 +161,8 @@ if config["foresight"] != "perfect":
                 "plot_balance_map_interactive/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}_{carrier}.log"
             ),
         benchmark:
-            (
-                RESULTS
-                + "benchmarks/plot_interactive_map/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}_{carrier}"
+            benchmarks(
+                "plot_balance_map_interactive/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}_{carrier}"
             )
         threads: 1
         resources:
@@ -208,9 +203,8 @@ if config["foresight"] != "perfect":
                 "plot_heat_source_map/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_{carrier}.log"
             ),
         benchmark:
-            (
-                RESULTS
-                + "benchmarks/plot_heat_source_map/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_{carrier}"
+            benchmarks(
+                "plot_heat_source_map/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_{carrier}"
             )
         threads: 1
         resources:
@@ -288,9 +282,8 @@ rule make_summary:
             "make_summary/s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log"
         ),
     benchmark:
-        (
-            RESULTS
-            + "benchmarks/make_summary_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
+        benchmarks(
+            "make_summary/s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
         )
     threads: 1
     resources:
@@ -405,7 +398,7 @@ rule make_global_summary:
     log:
         logs("make_global_summary.log"),
     benchmark:
-        RESULTS + "benchmarks/make_global_summary"
+        benchmarks("make_global_summary")
     threads: 1
     resources:
         mem_mb=get_memory(8000),
@@ -434,10 +427,7 @@ rule evaluate_features:
     log:
         logs("evaluate_features/s_{clusters}_{opts}_{sector_opts}{mga}.log"),
     benchmark:
-        (
-            RESULTS
-            + "benchmarks/evaluate_features/base_s_{clusters}_{opts}_{sector_opts}{mga}"
-        )
+        benchmarks("evaluate_features/s_{clusters}_{opts}_{sector_opts}{mga}")
     threads: 1
     resources:
         mem_mb=get_memory(10000),
@@ -465,10 +455,7 @@ rule evaluate_constraints:
     log:
         logs("evaluate_constraints/s_{clusters}_{opts}_{sector_opts}{mga}.log"),
     benchmark:
-        (
-            RESULTS
-            + "benchmarks/evaluate_constraints/base_s_{clusters}_{opts}_{sector_opts}{mga}"
-        )
+        benchmarks("evaluate_constraints/s_{clusters}_{opts}_{sector_opts}{mga}")
     threads: 1
     resources:
         mem_mb=get_memory(10000),
@@ -495,10 +482,7 @@ rule evaluate_cost_recovery:
     log:
         logs("evaluate_cost_recovery/s_{clusters}_{opts}_{sector_opts}{mga}.log"),
     benchmark:
-        (
-            RESULTS
-            + "benchmarks/evaluate_cost_recovery/base_s_{clusters}_{opts}_{sector_opts}{mga}"
-        )
+        benchmarks("evaluate_cost_recovery/s_{clusters}_{opts}_{sector_opts}{mga}")
     threads: 1
     resources:
         mem_mb=get_memory(10000),
@@ -548,7 +532,7 @@ rule make_cumulative_costs:
     log:
         logs("make_cumulative_costs.log"),
     benchmark:
-        RESULTS + "benchmarks/make_cumulative_costs"
+        benchmarks("make_cumulative_costs")
     threads: 1
     resources:
         mem_mb=get_memory(4000),
@@ -600,7 +584,7 @@ rule plot_pathways:
     log:
         logs("plot_pathways.log"),
     benchmark:
-        RESULTS + "benchmarks/plot_pathways"
+        benchmarks("plot_pathways")
     localrule: True
     threads: 1
     resources:
@@ -621,7 +605,7 @@ rule plot_features:
     log:
         logs("plot_features.log"),
     benchmark:
-        RESULTS + "benchmarks/plot_features"
+        benchmarks("plot_features")
     localrule: True
     threads: 1
     resources:
@@ -650,8 +634,9 @@ rule plot_balance_timeseries:
             "plot_balance_timeseries/s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log"
         ),
     benchmark:
-        RESULTS
-        + "benchmarks/plot_balance_timeseries/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
+        benchmarks(
+            "plot_balance_timeseries/s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
+        )
     threads: 16
     resources:
         mem_mb=get_memory(10000),
@@ -680,8 +665,9 @@ rule plot_heatmap_timeseries:
             "plot_heatmap_timeseries/s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log"
         ),
     benchmark:
-        RESULTS
-        + "benchmarks/plot_heatmap_timeseries/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
+        benchmarks(
+            "plot_heatmap_timeseries/s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
+        )
     threads: 16
     resources:
         mem_mb=get_memory(10000),
@@ -739,10 +725,7 @@ rule build_ambient_air_temperature_yearly_average:
     log:
         logs("build_ambient_air_temperature_yearly_average/base_s_{clusters}.log"),
     benchmark:
-        (
-            RESULTS
-            + "benchmarks/build_ambient_air_temperature_yearly_average/base_s_{clusters}"
-        )
+        benchmarks("build_ambient_air_temperature_yearly_average/base_s_{clusters}")
     threads: 1
     resources:
         mem_mb=get_memory(5000),
@@ -758,7 +741,7 @@ rule plot_cop_profiles:
     log:
         logs("plot_cop_profiles/s_{clusters}_{planning_horizons}.log"),
     benchmark:
-        RESULTS + "benchmarks/plot_cop_profiles/s_{clusters}_{planning_horizons}"
+        benchmarks("plot_cop_profiles/s_{clusters}_{planning_horizons}")
     resources:
         mem_mb=get_memory(10000),
     script:
@@ -780,8 +763,9 @@ rule plot_interactive_bus_balance:
             "plot_interactive_bus_balance/s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log"
         ),
     benchmark:
-        RESULTS
-        + "benchmarks/plot_interactive_bus_balance/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
+        benchmarks(
+            "plot_interactive_bus_balance/s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
+        )
     resources:
         mem_mb=get_memory(20000),
     params:

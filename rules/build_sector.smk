@@ -37,7 +37,7 @@ rule build_clustered_population_layouts:
     log:
         logs("build_clustered_population_layouts/base_s_{clusters}.log"),
     benchmark:
-        benchmarks("build_clustered_population_layouts/s_{clusters}")
+        benchmarks("build_clustered_population_layouts/base_s_{clusters}")
     resources:
         mem_mb=get_memory(10000),
     message:
@@ -77,7 +77,7 @@ rule build_simplified_population_layouts:
     log:
         logs("build_simplified_population_layouts.log"),
     benchmark:
-        benchmarks("build_simplified_population_layouts/s")
+        benchmarks("build_simplified_population_layouts")
     resources:
         mem_mb=get_memory(10000),
     message:
@@ -137,7 +137,7 @@ rule cluster_gas_network:
     log:
         logs("cluster_gas_network/base_s_{clusters}.log"),
     benchmark:
-        benchmarks("cluster_gas_network/s_{clusters}")
+        benchmarks("cluster_gas_network/base_s_{clusters}")
     resources:
         mem_mb=get_memory(4000),
     message:
@@ -158,7 +158,7 @@ rule build_daily_heat_demand:
     log:
         logs("build_daily_heat_demand/base_s_{clusters}.log"),
     benchmark:
-        benchmarks("build_daily_heat_demand/total_s_{clusters}")
+        benchmarks("build_daily_heat_demand/base_s_{clusters}")
     threads: 8
     resources:
         mem_mb=get_memory(20000),
@@ -183,7 +183,7 @@ rule build_hourly_heat_demand:
     log:
         logs("build_hourly_heat_demand/base_s_{clusters}.log"),
     benchmark:
-        benchmarks("build_hourly_heat_demand/total_s_{clusters}")
+        benchmarks("build_hourly_heat_demand/base_s_{clusters}")
     threads: 8
     resources:
         mem_mb=get_memory(2000),
@@ -210,7 +210,7 @@ rule build_temperature_profiles:
     log:
         logs("build_temperature_profiles/base_s_{clusters}.log"),
     benchmark:
-        benchmarks("build_temperature_profiles/total_{clusters}")
+        benchmarks("build_temperature_profiles/base_s_{clusters}")
     threads: 8
     resources:
         mem_mb=get_memory(20000),
@@ -240,7 +240,7 @@ rule build_central_heating_temperature_profiles:
         ),
     benchmark:
         benchmarks(
-            "build_central_heating_temperature_profiles/s_{clusters}_{planning_horizons}"
+            "build_central_heating_temperature_profiles/base_s_{clusters}_{planning_horizons}"
         )
     resources:
         mem_mb=get_memory(20000),
@@ -305,7 +305,7 @@ rule build_dh_areas:
     log:
         logs("build_dh_areas/base_s_{clusters}.log"),
     benchmark:
-        benchmarks("build_dh_areas_s/s_{clusters}")
+        benchmarks("build_dh_areas/base_s_{clusters}")
     resources:
         mem_mb=get_memory(2000),
     params:
@@ -331,7 +331,7 @@ rule build_geothermal_heat_potential:
     log:
         logs("build_geothermal_heat_potential/base_s_{clusters}.log"),
     benchmark:
-        benchmarks("build_heat_source_potentials/geothermal_s_{clusters}")
+        benchmarks("build_geothermal_heat_potential/base_s_{clusters}")
     resources:
         mem_mb=get_memory(2000),
     params:
@@ -375,7 +375,7 @@ rule build_ates_potentials:
     log:
         logs("build_ates_potentials/base_s_{clusters}_{planning_horizons}.log"),
     benchmark:
-        benchmarks("build_ates_potentials_geothermal_s_{clusters}_{planning_horizons}")
+        benchmarks("build_ates_potentials/base_s_{clusters}_{planning_horizons}")
     resources:
         mem_mb=get_memory(2000),
     params:
@@ -495,7 +495,7 @@ rule build_river_heat_potential:
     log:
         logs("build_river_heat_potential/base_s_{clusters}.log"),
     benchmark:
-        benchmarks("build_river_water_heat_potential_base_s_{clusters}")
+        benchmarks("build_river_heat_potential/base_s_{clusters}")
     threads: 1
     resources:
         mem_mb=get_memory(20000),
@@ -625,7 +625,7 @@ rule build_sea_heat_potential:
     log:
         logs("build_sea_heat_potential/base_s_{clusters}.log"),
     benchmark:
-        benchmarks("build_sea_water_heat_potential_base_s_{clusters}")
+        benchmarks("build_sea_heat_potential/base_s_{clusters}")
     threads: config["atlite"].get("nprocesses", 4)
     resources:
         mem_mb=get_memory(10000),
@@ -654,7 +654,7 @@ rule build_cop_profiles:
     log:
         logs("build_cop_profiles/base_s_{clusters}_{planning_horizons}.log"),
     benchmark:
-        benchmarks("build_cop_profiles/s_{clusters}_{planning_horizons}")
+        benchmarks("build_cop_profiles/base_s_{clusters}_{planning_horizons}")
     resources:
         mem_mb=get_memory(20000),
     params:
@@ -700,7 +700,7 @@ rule build_ptes_operations:
     log:
         logs("build_ptes_operations/base_s_{clusters}_{planning_horizons}.log"),
     benchmark:
-        benchmarks("build_ptes_operations_s_{clusters}_{planning_horizons}")
+        benchmarks("build_ptes_operations/base_s_{clusters}_{planning_horizons}")
     resources:
         mem_mb=get_memory(2000),
     params:
@@ -738,7 +738,7 @@ rule build_direct_heat_source_utilisation_profiles:
         ),
     benchmark:
         benchmarks(
-            "build_direct_heat_source_utilisation_profiles/s_{clusters}_{planning_horizons}"
+            "build_direct_heat_source_utilisation_profiles/base_s_{clusters}_{planning_horizons}"
         )
     resources:
         mem_mb=get_memory(20000),
@@ -766,7 +766,7 @@ rule build_solar_thermal_profiles:
     log:
         logs("build_solar_thermal_profiles/base_s_{clusters}.log"),
     benchmark:
-        benchmarks("build_solar_thermal_profiles/total_{clusters}")
+        benchmarks("build_solar_thermal_profiles/base_s_{clusters}")
     threads: 16
     resources:
         mem_mb=get_memory(20000),
@@ -897,7 +897,7 @@ if (COUNTRY_HDD_DATASET := dataset_version("country_hdd"))["source"] in ["build"
         log:
             "logs/build_country_hdd.log",
         benchmark:
-            benchmarks("build_country_hdd")
+            "benchmarks/build_country_hdd"
         script:
             scripts("build_country_hdd.py")
 
@@ -941,7 +941,7 @@ rule build_biomass_potentials:
     log:
         logs("build_biomass_potentials/s_{clusters}_{planning_horizons}.log"),
     benchmark:
-        benchmarks("build_biomass_potentials_s_{clusters}_{planning_horizons}")
+        benchmarks("build_biomass_potentials/s_{clusters}_{planning_horizons}")
     threads: 8
     resources:
         mem_mb=get_memory(2000),
@@ -1007,7 +1007,7 @@ rule build_clustered_co2_sequestration_potentials:
     log:
         logs("build_clustered_co2_sequestration_potentials/base_s_{clusters}.log"),
     benchmark:
-        benchmarks("build_clustered_co2_sequestration_potentials_{clusters}")
+        benchmarks("build_clustered_co2_sequestration_potentials/base_s_{clusters}")
     threads: 1
     resources:
         mem_mb=get_memory(4000),
@@ -1031,7 +1031,7 @@ rule build_salt_cavern_potentials:
     log:
         logs("build_salt_cavern_potentials/s_{clusters}.log"),
     benchmark:
-        benchmarks("build_salt_cavern_potentials_s_{clusters}")
+        benchmarks("build_salt_cavern_potentials/s_{clusters}")
     threads: 1
     resources:
         mem_mb=get_memory(2000),
@@ -1097,7 +1097,7 @@ rule build_industry_sector_ratios_intermediate:
     log:
         logs("build_industry_sector_ratios_intermediate/{planning_horizons}.log"),
     benchmark:
-        benchmarks("build_industry_sector_ratios_{planning_horizons}")
+        benchmarks("build_industry_sector_ratios_intermediate/{planning_horizons}")
     threads: 1
     resources:
         mem_mb=get_memory(1000),
@@ -1147,10 +1147,8 @@ rule build_industrial_production_per_country_tomorrow:
     log:
         logs("build_industrial_production_per_country_tomorrow/{planning_horizons}.log"),
     benchmark:
-        (
-            benchmarks(
-                "build_industrial_production_per_country_tomorrow_{planning_horizons}"
-            )
+        benchmarks(
+            "build_industrial_production_per_country_tomorrow/{planning_horizons}"
         )
     threads: 1
     resources:
@@ -1179,7 +1177,7 @@ rule build_industrial_distribution_key:
     log:
         logs("build_industrial_distribution_key/base_s_{clusters}.log"),
     benchmark:
-        benchmarks("build_industrial_distribution_key/s_{clusters}")
+        benchmarks("build_industrial_distribution_key/base_s_{clusters}")
     threads: 1
     resources:
         mem_mb=get_memory(1000),
@@ -1211,10 +1209,8 @@ rule build_industrial_production_per_node:
             "build_industrial_production_per_node/base_s_{clusters}_{planning_horizons}.log"
         ),
     benchmark:
-        (
-            benchmarks(
-                "build_industrial_production_per_node/s_{clusters}_{planning_horizons}"
-            )
+        benchmarks(
+            "build_industrial_production_per_node/base_s_{clusters}_{planning_horizons}"
         )
     threads: 1
     resources:
@@ -1245,10 +1241,8 @@ rule build_industrial_energy_demand_per_node:
             "build_industrial_energy_demand_per_node/base_s_{clusters}_{planning_horizons}.log"
         ),
     benchmark:
-        (
-            benchmarks(
-                "build_industrial_energy_demand_per_node/s_{clusters}_{planning_horizons}"
-            )
+        benchmarks(
+            "build_industrial_energy_demand_per_node/base_s_{clusters}_{planning_horizons}"
         )
     threads: 1
     resources:
@@ -1302,7 +1296,7 @@ rule build_industrial_energy_demand_per_node_today:
     log:
         logs("build_industrial_energy_demand_per_node_today/base_s_{clusters}.log"),
     benchmark:
-        benchmarks("build_industrial_energy_demand_per_node_today/s_{clusters}")
+        benchmarks("build_industrial_energy_demand_per_node_today/base_s_{clusters}")
     threads: 1
     resources:
         mem_mb=get_memory(1000),
@@ -1330,7 +1324,7 @@ rule build_retro_cost:
     log:
         logs("build_retro_cost/base_s_{clusters}.log"),
     benchmark:
-        benchmarks("build_retro_cost/s_{clusters}")
+        benchmarks("build_retro_cost/base_s_{clusters}")
     resources:
         mem_mb=get_memory(1000),
     params:
@@ -1351,7 +1345,7 @@ rule build_population_weighted_energy_totals:
     log:
         logs("build_population_weighted_energy_totals/{kind}_s_{clusters}.log"),
     benchmark:
-        benchmarks("build_population_weighted_{kind}_totals_{clusters}")
+        benchmarks("build_population_weighted_energy_totals/{kind}_s_{clusters}")
     threads: 1
     resources:
         mem_mb=get_memory(2000),
@@ -1405,7 +1399,7 @@ if MOBILITY_PROFILES_DATASET["source"] in ["build"]:
         log:
             "logs/build_mobility_profiles.log",
         benchmark:
-            benchmarks("build_mobility_profiles")
+            "benchmarks/build_mobility_profiles"
         threads: 1
         resources:
             mem_mb=get_memory(5000),
@@ -1460,7 +1454,7 @@ rule build_district_heat_share:
     log:
         logs("build_district_heat_share/base_s_{clusters}_{planning_horizons}.log"),
     benchmark:
-        benchmarks("build_district_heat_share_{clusters}_{planning_horizons}")
+        benchmarks("build_district_heat_share/base_s_{clusters}_{planning_horizons}")
     threads: 1
     resources:
         mem_mb=get_memory(1000),
@@ -1528,7 +1522,7 @@ rule time_aggregation:
     log:
         logs("time_aggregation/base_s_{clusters}_elec_{opts}_{sector_opts}.log"),
     benchmark:
-        benchmarks("time_aggregation_base_s_{clusters}_elec_{opts}_{sector_opts}")
+        benchmarks("time_aggregation/base_s_{clusters}_elec_{opts}_{sector_opts}")
     threads: 1
     resources:
         mem_mb=get_memory(5000),
@@ -1566,7 +1560,7 @@ rule build_egs_potentials:
     log:
         logs("build_egs_potentials/{clusters}.log"),
     benchmark:
-        benchmarks("build_egs_potentials_{clusters}")
+        benchmarks("build_egs_potentials/{clusters}")
     threads: 1
     resources:
         mem_mb=get_memory(2000),

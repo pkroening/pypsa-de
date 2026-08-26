@@ -19,7 +19,7 @@ rule solve_network:
         memory=logs("solve_network/base_s_{clusters}_elec_{opts}_memory.log"),
         python=logs("solve_network/base_s_{clusters}_elec_{opts}_python.log"),
     benchmark:
-        (RESULTS + "benchmarks/solve_network/base_s_{clusters}_elec_{opts}")
+        benchmarks("solve_network/base_s_{clusters}_elec_{opts}")
     shadow:
         shadow_config
     threads: solver_threads
@@ -54,7 +54,7 @@ rule solve_operations_network:
             "solve_operations_network/base_s_{clusters}_elec_{opts}_op_python.log"
         ),
     benchmark:
-        (RESULTS + "benchmarks/solve_operations_network/base_s_{clusters}_elec_{opts}")
+        benchmarks("solve_operations_network/base_s_{clusters}_elec_{opts}_op")
     shadow:
         shadow_config
     threads: 4

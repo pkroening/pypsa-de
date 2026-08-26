@@ -44,7 +44,7 @@ rule build_powerplants:
     log:
         logs("build_powerplants/s_{clusters}.log"),
     benchmark:
-        benchmarks("build_powerplants_s_{clusters}")
+        benchmarks("build_powerplants/s_{clusters}")
     threads: 1
     resources:
         mem_mb=get_memory(7000),
@@ -309,7 +309,7 @@ rule determine_availability_matrix_MD_UA:
     log:
         logs("determine_availability_matrix_MD_UA/{clusters}_{technology}.log"),
     benchmark:
-        benchmarks("determine_availability_matrix_MD_UA_{clusters}_{technology}")
+        benchmarks("determine_availability_matrix_MD_UA/{clusters}_{technology}")
     threads: config["atlite"].get("nprocesses", 4)
     resources:
         mem_mb=get_memory(config["atlite"].get("nprocesses", 4) * 5000),
@@ -382,7 +382,7 @@ rule determine_availability_matrix:
     log:
         logs("determine_availability_matrix/{clusters}_{technology}.log"),
     benchmark:
-        benchmarks("determine_availability_matrix_{clusters}_{technology}")
+        benchmarks("determine_availability_matrix/{clusters}_{technology}")
     threads: config["atlite"].get("nprocesses", 4)
     resources:
         mem_mb=get_memory(config["atlite"].get("nprocesses", 4) * 5000),
@@ -414,7 +414,7 @@ rule build_renewable_profiles:
     log:
         logs("build_renewable_profiles/{clusters}_{technology}.log"),
     benchmark:
-        benchmarks("build_renewable_profile_{clusters}_{technology}")
+        benchmarks("build_renewable_profiles/{clusters}_{technology}")
     wildcard_constraints:
         technology="(?!hydro).*",  # Any technology other than hydro
     threads: config["atlite"].get("nprocesses", 4)
@@ -458,7 +458,7 @@ rule build_fossil_fuel_prices:
     log:
         logs("build_fossil_fuel_prices.log"),
     benchmark:
-        benchmarks("build_monthly_prices")
+        benchmarks("build_fossil_fuel_prices")
     threads: 1
     resources:
         mem_mb=get_memory(5000),
@@ -485,7 +485,7 @@ if COUNTRY_RUNOFF_DATASET["source"] == "build":
         log:
             "logs/build_country_runoff.log",
         benchmark:
-            benchmarks("build_country_runoff")
+            "benchmarks/build_country_runoff"
         script:
             scripts("build_country_runoff.py")
 
@@ -639,7 +639,7 @@ rule build_electricity_demand_base:
     log:
         logs("build_electricity_demand_base.log"),
     benchmark:
-        benchmarks("build_electricity_demand_base_s")
+        benchmarks("build_electricity_demand_base")
     resources:
         mem_mb=get_memory(5000),
     params:
@@ -684,7 +684,7 @@ rule process_cost_data:
     log:
         logs("process_cost_data/{planning_horizons}.log"),
     benchmark:
-        benchmarks("build_cost_data_{planning_horizons}")
+        benchmarks("process_cost_data/{planning_horizons}")
     threads: 1
     resources:
         mem_mb=get_memory(4000),
@@ -709,7 +709,7 @@ rule simplify_network:
     log:
         logs("simplify_network.log"),
     benchmark:
-        benchmarks("simplify_network_b")
+        benchmarks("simplify_network")
     threads: 1
     resources:
         mem_mb=get_memory(12000),
@@ -780,7 +780,7 @@ rule cluster_network:
     log:
         logs("cluster_network/base_s_{clusters}.log"),
     benchmark:
-        benchmarks("cluster_network_base_s_{clusters}")
+        benchmarks("cluster_network/base_s_{clusters}")
     threads: 1
     resources:
         mem_mb=get_memory(10000),
@@ -857,7 +857,7 @@ rule add_electricity:
     log:
         logs("add_electricity/base_s_{clusters}.log"),
     benchmark:
-        benchmarks("add_electricity_{clusters}")
+        benchmarks("add_electricity/base_s_{clusters}")
     threads: 1
     resources:
         mem_mb=get_memory(10000),
@@ -899,7 +899,7 @@ rule prepare_network:
     log:
         logs("prepare_network/base_s_{clusters}_elec_{opts}.log"),
     benchmark:
-        benchmarks("prepare_network_base_s_{clusters}_elec_{opts}")
+        benchmarks("prepare_network/base_s_{clusters}_elec_{opts}")
     threads: 1
     resources:
         mem_mb=get_memory(4000),

@@ -30,9 +30,8 @@ rule solve_sector_network:
             "solve_sector_network/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_python.log"
         ),
     benchmark:
-        (
-            RESULTS
-            + "benchmarks/solve_sector_network/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}"
+        benchmarks(
+            "solve_sector_network/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}"
         )
     shadow:
         shadow_config
