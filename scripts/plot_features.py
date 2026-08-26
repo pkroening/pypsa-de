@@ -29,12 +29,11 @@ import pandas as pd
 from matplotlib.patches import Rectangle
 
 from scripts._helpers import configure_logging, set_scenario_config
-from scripts._mga import parse_feature
+from scripts._mga import clean_columns, parse_feature
 from scripts._plot_mga import (
     COST_OPTIMAL,
     DEFAULT_LEGEND,
     by_scenario,
-    clean_columns,
     finalize,
     objective_styles,
     panel_grid,

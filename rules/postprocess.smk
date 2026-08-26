@@ -524,6 +524,30 @@ rule make_feature_summary:
         scripts("make_feature_summary.py")
 
 
+rule evaluate_flexibility:
+    input:
+        nodal_capacities=RESULTS + "csvs/nodal_capacities.csv",
+    output:
+        design_space=RESULTS + "csvs/design_space.csv",
+        flexibility=RESULTS + "csvs/flexibility.csv",
+    log:
+        logs("evaluate_flexibility.log"),
+    benchmark:
+        benchmarks("evaluate_flexibility")
+    localrule: True
+    threads: 1
+    resources:
+        mem_mb=get_memory(4000),
+    params:
+        country=config_provider("mga", "country"),
+        features=config_provider("mga", "features", default={}),
+        flexibility=config_provider("mga", "flexibility", default={}),
+    message:
+        "Measuring the design flexibility the near optimal pathways leave"
+    script:
+        scripts("evaluate_flexibility.py")
+
+
 rule make_cumulative_costs:
     input:
         costs=RESULTS + "csvs/costs.csv",

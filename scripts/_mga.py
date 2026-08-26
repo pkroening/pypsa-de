@@ -158,6 +158,17 @@ def parse_mga_wildcard(mga: str) -> tuple[str, str]:
     return alternative_objective, slack
 
 
+def clean_columns(columns: pd.MultiIndex) -> pd.MultiIndex:
+    """Empty header cells of the cost optimal solution are read as 'Unnamed: ...'."""
+    return pd.MultiIndex.from_tuples(
+        [
+            tuple("" if "Unnamed" in level else level for level in col)
+            for col in columns
+        ],
+        names=columns.names,
+    )
+
+
 def parse_optimization_sense(alternative_objective: str) -> int:
     """
     Parse the optimization sense of an alternate objective function.

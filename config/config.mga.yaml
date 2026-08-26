@@ -333,6 +333,22 @@ mga:
     #           "import methanol": 0.405
     #           "import gas": 0.570
 
+  # Design flexibility: the room the near-optimal designs of a horizon leave
+  # each other, the convex hull of the designs the study reached
+  flexibility:
+    # Design variables spanning the space, features carrying static weights.
+    # Every technology feature by default; a hull has volume only with more
+    # designs than dimensions.
+    design_variables:
+    - tech_pv
+    - tech_wind_on
+    - tech_wind_off
+    - tech_H2_El
+
+    # Near-optimal spaces are nested, so the designs of the tighter slacks count
+    # towards the hull of the wider ones as well
+    nested_slacks: true
+
   # Scales the near-optimal cost rows away from gurobi's `large rhs` warning.
   constraint_factor: 2.0e-03
 
