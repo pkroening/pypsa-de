@@ -118,7 +118,7 @@ elif (CORINE_DATASET := dataset_version("corine"))["source"] in ["primary"]:
             zip=f"{CORINE_DATASET['folder']}/corine.zip",
             tif_file=f"{CORINE_DATASET['folder']}/corine.tif",
         log:
-            logs("retrieve_corine_primary.log"),
+            "logs/retrieve_corine.log",
         retries: 2
         resources:
             mem_mb=get_memory(2540),
@@ -570,7 +570,7 @@ if (ENTSOE_DEMAND_DATA := dataset_version("entsoe_electricity_demand"))["source"
             csv=f"{ENTSOE_DEMAND_DATA['folder']}"
             + "/electricity_demand_entsoe_raw_{country}.csv",
         log:
-            "logs/retrieve_electricity_demand_entsoe_{country}.log",
+            "logs/retrieve_electricity_demand_entsoe_country/{country}.log",
         retries: 2
         resources:
             mem_mb=get_memory(2540),
@@ -1323,7 +1323,7 @@ if OSM_DATASET["source"] == "build":
                 for file in OSM_RAW_JSON
             },
         log:
-            "logs/retrieve_osm_data_{country}.log",
+            "logs/retrieve_osm_data_raw/{country}.log",
         threads: 1
         params:
             overpass_api=config_provider("overpass_api"),
@@ -1366,7 +1366,7 @@ elif NATURA_DATASET["source"] == "build":
             raw=directory(f"{NATURA_DATASET['folder']}/raw"),
             raster=f"{NATURA_DATASET['folder']}/natura.tiff",
         log:
-            "logs/build_natura.log",
+            "logs/build_natura_raster.log",
         resources:
             mem_mb=get_memory(5000),
         message:
@@ -1383,7 +1383,7 @@ if (OSM_BOUNDARIES_DATASET := dataset_version("osm_boundaries"))["source"] in [
         output:
             json=f"{OSM_BOUNDARIES_DATASET['folder']}/{country}_adm1.json",
         log:
-            "logs/retrieve_osm_boundaries_{country}_adm1.log",
+            "logs/retrieve_osm_boundaries/{country}_adm1.log",
         threads: 1
         message:
             "Retrieving OSM admin boundaries for {wildcards.country}"
@@ -1459,7 +1459,7 @@ if (LAU_REGIONS_DATASET := dataset_version("lau_regions"))["source"] in [
         output:
             seawater_temperature="data/seawater_temperature_{year}.nc",
         log:
-            "logs/retrieve_seawater_temperature_{year}.log",
+            "logs/retrieve_seawater_temperature/{year}.log",
         resources:
             mem_mb=get_memory(10000),
         params:
@@ -1502,7 +1502,7 @@ if (LAU_REGIONS_DATASET := dataset_version("lau_regions"))["source"] in [
             river_discharge="data/hera_{year}/river_discharge_{year}.nc",
             ambient_temperature="data/hera_{year}/ambient_temp_{year}.nc",
         log:
-            "logs/retrieve_hera_data_{year}.log",
+            "logs/retrieve_hera_data/{year}.log",
         retries: 2
         resources:
             mem_mb=get_memory(10000),

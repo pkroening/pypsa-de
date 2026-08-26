@@ -101,7 +101,7 @@ rule map_incumbent:
     output:
         map=resources("osm/comparison/map_incumbent.html"),
     log:
-        logs("prepare_osm_network_release.log"),
+        logs("map_incumbent.log"),
     benchmark:
         benchmarks("prepare_osm_network_release")
     threads: 1

@@ -23,7 +23,7 @@ rule add_existing_baseyear:
         ),
     log:
         logs(
-            "add_existing_baseyear_base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log"
+            "add_existing_baseyear/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log"
         ),
     benchmark:
         benchmarks(
@@ -72,7 +72,7 @@ rule add_brownfield:
         ),
     log:
         logs(
-            "add_brownfield_base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log"
+            "add_brownfield/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log"
         ),
     benchmark:
         benchmarks(
@@ -121,12 +121,15 @@ rule solve_sector_network_myopic:
             else []
         ),
     log:
-        solver=RESULTS
-        + "logs/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_solver.log",
-        memory=RESULTS
-        + "logs/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_memory.log",
-        python=RESULTS
-        + "logs/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_python.log",
+        solver=logs(
+            "solve_sector_network_myopic/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_solver.log"
+        ),
+        memory=logs(
+            "solve_sector_network_myopic/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_memory.log"
+        ),
+        python=logs(
+            "solve_sector_network_myopic/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_python.log"
+        ),
     benchmark:
         (
             RESULTS
@@ -172,12 +175,15 @@ rule solve_sector_network_myopic_mga:
             else []
         ),
     log:
-        solver=RESULTS
-        + "logs/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_{alternative_objectives}_{slack}_solver.log",
-        memory=RESULTS
-        + "logs/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_{alternative_objectives}_{slack}_memory.log",
-        python=RESULTS
-        + "logs/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_{alternative_objectives}_{slack}_python.log",
+        solver=logs(
+            "solve_sector_network_myopic_mga/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_{alternative_objectives}_{slack}_solver.log"
+        ),
+        memory=logs(
+            "solve_sector_network_myopic_mga/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_{alternative_objectives}_{slack}_memory.log"
+        ),
+        python=logs(
+            "solve_sector_network_myopic_mga/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_{alternative_objectives}_{slack}_python.log"
+        ),
     benchmark:
         (
             RESULTS

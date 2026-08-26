@@ -35,7 +35,7 @@ rule build_clustered_population_layouts:
     output:
         clustered_pop_layout=resources("pop_layout_base_s_{clusters}.csv"),
     log:
-        logs("build_clustered_population_layouts_s_{clusters}.log"),
+        logs("build_clustered_population_layouts/base_s_{clusters}.log"),
     benchmark:
         benchmarks("build_clustered_population_layouts/s_{clusters}")
     resources:
@@ -54,7 +54,7 @@ rule build_clustered_solar_rooftop_potentials:
     output:
         potentials=resources("solar_rooftop_potentials_s_{clusters}.csv"),
     log:
-        logs("build_clustered_solar_rooftop_potentials_s_{clusters}.log"),
+        logs("build_clustered_solar_rooftop_potentials/s_{clusters}.log"),
     benchmark:
         benchmarks("build_clustered_solar_rooftop_potentials/s_{clusters}")
     resources:
@@ -75,7 +75,7 @@ rule build_simplified_population_layouts:
     output:
         clustered_pop_layout=resources("pop_layout_base_s.csv"),
     log:
-        logs("build_simplified_population_layouts_s"),
+        logs("build_simplified_population_layouts.log"),
     benchmark:
         benchmarks("build_simplified_population_layouts/s")
     resources:
@@ -116,7 +116,7 @@ rule build_gas_input_locations:
             "gas_input_locations_s_{clusters}_simplified.csv"
         ),
     log:
-        logs("build_gas_input_locations_s_{clusters}.log"),
+        logs("build_gas_input_locations/s_{clusters}.log"),
     benchmark:
         benchmarks("build_gas_input_locations/s_{clusters}")
     resources:
@@ -135,7 +135,7 @@ rule cluster_gas_network:
     output:
         clustered_gas_network=resources("gas_network_base_s_{clusters}.csv"),
     log:
-        logs("cluster_gas_network_{clusters}.log"),
+        logs("cluster_gas_network/base_s_{clusters}.log"),
     benchmark:
         benchmarks("cluster_gas_network/s_{clusters}")
     resources:
@@ -156,7 +156,7 @@ rule build_daily_heat_demand:
     output:
         heat_demand=resources("daily_heat_demand_total_base_s_{clusters}.nc"),
     log:
-        logs("build_daily_heat_demand_total_s_{clusters}.log"),
+        logs("build_daily_heat_demand/base_s_{clusters}.log"),
     benchmark:
         benchmarks("build_daily_heat_demand/total_s_{clusters}")
     threads: 8
@@ -181,7 +181,7 @@ rule build_hourly_heat_demand:
             "residential_heat_dsm_profile_total_base_s_{clusters}.csv"
         ),
     log:
-        logs("build_hourly_heat_demand_total_s_{clusters}.log"),
+        logs("build_hourly_heat_demand/base_s_{clusters}.log"),
     benchmark:
         benchmarks("build_hourly_heat_demand/total_s_{clusters}")
     threads: 8
@@ -208,7 +208,7 @@ rule build_temperature_profiles:
         temp_soil=resources("temp_soil_total_base_s_{clusters}.nc"),
         temp_air=resources("temp_air_total_base_s_{clusters}.nc"),
     log:
-        logs("build_temperature_profiles_total_s_{clusters}.log"),
+        logs("build_temperature_profiles/base_s_{clusters}.log"),
     benchmark:
         benchmarks("build_temperature_profiles/total_{clusters}")
     threads: 8
@@ -236,7 +236,7 @@ rule build_central_heating_temperature_profiles:
         ),
     log:
         logs(
-            "build_central_heating_temperature_profiles_s_{clusters}_{planning_horizons}.log"
+            "build_central_heating_temperature_profiles/base_s_{clusters}_{planning_horizons}.log"
         ),
     benchmark:
         benchmarks(
@@ -303,7 +303,7 @@ rule build_dh_areas:
     output:
         dh_areas=resources("dh_areas_base_s_{clusters}.geojson"),
     log:
-        logs("build_dh_areas_s_{clusters}.log"),
+        logs("build_dh_areas/base_s_{clusters}.log"),
     benchmark:
         benchmarks("build_dh_areas_s/s_{clusters}")
     resources:
@@ -329,7 +329,7 @@ rule build_geothermal_heat_potential:
             "heat_source_power_geothermal_base_s_{clusters}.csv"
         ),
     log:
-        logs("build_heat_source_potentials_geothermal_s_{clusters}.log"),
+        logs("build_geothermal_heat_potential/base_s_{clusters}.log"),
     benchmark:
         benchmarks("build_heat_source_potentials/geothermal_s_{clusters}")
     resources:
@@ -373,7 +373,7 @@ rule build_ates_potentials:
             "ates_potentials_base_s_{clusters}_{planning_horizons}.csv"
         ),
     log:
-        logs("build_ates_potentials_s_{clusters}_{planning_horizons}.log"),
+        logs("build_ates_potentials/base_s_{clusters}_{planning_horizons}.log"),
     benchmark:
         benchmarks("build_ates_potentials_geothermal_s_{clusters}_{planning_horizons}")
     resources:
@@ -493,7 +493,7 @@ rule build_river_heat_potential:
             "heat_source_energy_river_water_base_s_{clusters}_temporal_aggregate.nc"
         ),
     log:
-        logs("build_river_water_heat_potential_base_s_{clusters}.log"),
+        logs("build_river_heat_potential/base_s_{clusters}.log"),
     benchmark:
         benchmarks("build_river_water_heat_potential_base_s_{clusters}")
     threads: 1
@@ -623,7 +623,7 @@ rule build_sea_heat_potential:
             "temp_sea_water_base_s_{clusters}_temporal_aggregate.nc"
         ),
     log:
-        logs("build_sea_water_heat_potential_base_s_{clusters}.log"),
+        logs("build_sea_heat_potential/base_s_{clusters}.log"),
     benchmark:
         benchmarks("build_sea_water_heat_potential_base_s_{clusters}")
     threads: config["atlite"].get("nprocesses", 4)
@@ -652,7 +652,7 @@ rule build_cop_profiles:
     output:
         cop_profiles=resources("cop_profiles_base_s_{clusters}_{planning_horizons}.nc"),
     log:
-        logs("build_cop_profiles_s_{clusters}_{planning_horizons}.log"),
+        logs("build_cop_profiles/base_s_{clusters}_{planning_horizons}.log"),
     benchmark:
         benchmarks("build_cop_profiles/s_{clusters}_{planning_horizons}")
     resources:
@@ -698,7 +698,7 @@ rule build_ptes_operations:
             "ptes_e_max_pu_profiles_base_s_{clusters}_{planning_horizons}.nc"
         ),
     log:
-        logs("build_ptes_operations_s_{clusters}_{planning_horizons}.log"),
+        logs("build_ptes_operations/base_s_{clusters}_{planning_horizons}.log"),
     benchmark:
         benchmarks("build_ptes_operations_s_{clusters}_{planning_horizons}")
     resources:
@@ -734,7 +734,7 @@ rule build_direct_heat_source_utilisation_profiles:
         ),
     log:
         logs(
-            "build_direct_heat_source_utilisation_profiles_s_{clusters}_{planning_horizons}.log"
+            "build_direct_heat_source_utilisation_profiles/base_s_{clusters}_{planning_horizons}.log"
         ),
     benchmark:
         benchmarks(
@@ -764,7 +764,7 @@ rule build_solar_thermal_profiles:
     output:
         solar_thermal=resources("solar_thermal_total_base_s_{clusters}.nc"),
     log:
-        logs("build_solar_thermal_profiles_total_s_{clusters}.log"),
+        logs("build_solar_thermal_profiles/base_s_{clusters}.log"),
     benchmark:
         benchmarks("build_solar_thermal_profiles/total_{clusters}")
     threads: 16
@@ -895,7 +895,7 @@ if (COUNTRY_HDD_DATASET := dataset_version("country_hdd"))["source"] in ["build"
         output:
             era5_hdd=f"{COUNTRY_HDD_DATASET['folder']}/era5-HDD-per-country.csv",
         log:
-            logs("build_country_hdd.log"),
+            "logs/build_country_hdd.log",
         benchmark:
             benchmarks("build_country_hdd")
         script:
@@ -939,7 +939,7 @@ rule build_biomass_potentials:
             "biomass_potentials_s_{clusters}_{planning_horizons}.csv"
         ),
     log:
-        logs("build_biomass_potentials_s_{clusters}_{planning_horizons}.log"),
+        logs("build_biomass_potentials/s_{clusters}_{planning_horizons}.log"),
     benchmark:
         benchmarks("build_biomass_potentials_s_{clusters}_{planning_horizons}")
     threads: 8
@@ -1005,7 +1005,7 @@ rule build_clustered_co2_sequestration_potentials:
             "co2_sequestration_potential_base_s_{clusters}.csv"
         ),
     log:
-        logs("build_clustered_co2_sequestration_potentials_{clusters}.log"),
+        logs("build_clustered_co2_sequestration_potentials/base_s_{clusters}.log"),
     benchmark:
         benchmarks("build_clustered_co2_sequestration_potentials_{clusters}")
     threads: 1
@@ -1029,7 +1029,7 @@ rule build_salt_cavern_potentials:
     output:
         h2_cavern_potential=resources("salt_cavern_potentials_s_{clusters}.csv"),
     log:
-        logs("build_salt_cavern_potentials_s_{clusters}.log"),
+        logs("build_salt_cavern_potentials/s_{clusters}.log"),
     benchmark:
         benchmarks("build_salt_cavern_potentials_s_{clusters}")
     threads: 1
@@ -1095,7 +1095,7 @@ rule build_industry_sector_ratios_intermediate:
             "industry_sector_ratios_{planning_horizons}.csv"
         ),
     log:
-        logs("build_industry_sector_ratios_{planning_horizons}.log"),
+        logs("build_industry_sector_ratios_intermediate/{planning_horizons}.log"),
     benchmark:
         benchmarks("build_industry_sector_ratios_{planning_horizons}")
     threads: 1
@@ -1145,7 +1145,7 @@ rule build_industrial_production_per_country_tomorrow:
             "industrial_production_per_country_tomorrow_{planning_horizons}.csv"
         ),
     log:
-        logs("build_industrial_production_per_country_tomorrow_{planning_horizons}.log"),
+        logs("build_industrial_production_per_country_tomorrow/{planning_horizons}.log"),
     benchmark:
         (
             benchmarks(
@@ -1177,7 +1177,7 @@ rule build_industrial_distribution_key:
             "industrial_distribution_key_base_s_{clusters}.csv"
         ),
     log:
-        logs("build_industrial_distribution_key_{clusters}.log"),
+        logs("build_industrial_distribution_key/base_s_{clusters}.log"),
     benchmark:
         benchmarks("build_industrial_distribution_key/s_{clusters}")
     threads: 1
@@ -1207,7 +1207,9 @@ rule build_industrial_production_per_node:
             "industrial_production_base_s_{clusters}_{planning_horizons}.csv"
         ),
     log:
-        logs("build_industrial_production_per_node_{clusters}_{planning_horizons}.log"),
+        logs(
+            "build_industrial_production_per_node/base_s_{clusters}_{planning_horizons}.log"
+        ),
     benchmark:
         (
             benchmarks(
@@ -1240,7 +1242,7 @@ rule build_industrial_energy_demand_per_node:
         ),
     log:
         logs(
-            "build_industrial_energy_demand_per_node_{clusters}_{planning_horizons}.log"
+            "build_industrial_energy_demand_per_node/base_s_{clusters}_{planning_horizons}.log"
         ),
     benchmark:
         (
@@ -1298,7 +1300,7 @@ rule build_industrial_energy_demand_per_node_today:
             "industrial_energy_demand_today_base_s_{clusters}.csv"
         ),
     log:
-        logs("build_industrial_energy_demand_per_node_today_{clusters}.log"),
+        logs("build_industrial_energy_demand_per_node_today/base_s_{clusters}.log"),
     benchmark:
         benchmarks("build_industrial_energy_demand_per_node_today/s_{clusters}")
     threads: 1
@@ -1326,7 +1328,7 @@ rule build_retro_cost:
         retro_cost=resources("retro_cost_base_s_{clusters}.csv"),
         floor_area=resources("floor_area_base_s_{clusters}.csv"),
     log:
-        logs("build_retro_cost_{clusters}.log"),
+        logs("build_retro_cost/base_s_{clusters}.log"),
     benchmark:
         benchmarks("build_retro_cost/s_{clusters}")
     resources:
@@ -1347,7 +1349,7 @@ rule build_population_weighted_energy_totals:
     output:
         resources("pop_weighted_{kind}_totals_s_{clusters}.csv"),
     log:
-        logs("build_population_weighted_{kind}_totals_{clusters}.log"),
+        logs("build_population_weighted_energy_totals/{kind}_s_{clusters}.log"),
     benchmark:
         benchmarks("build_population_weighted_{kind}_totals_{clusters}")
     threads: 1
@@ -1371,7 +1373,7 @@ rule build_shipping_demand:
     output:
         resources("shipping_demand_s_{clusters}.csv"),
     log:
-        logs("build_shipping_demand_s_{clusters}.log"),
+        logs("build_shipping_demand/s_{clusters}.log"),
     benchmark:
         benchmarks("build_shipping_demand/s_{clusters}")
     threads: 1
@@ -1401,7 +1403,7 @@ if MOBILITY_PROFILES_DATASET["source"] in ["build"]:
             kfz=MOBILITY_PROFILES_DATASET["folder"] / "kfz.csv",
             pkw=MOBILITY_PROFILES_DATASET["folder"] / "pkw.csv",
         log:
-            logs("build_mobility_profiles.log"),
+            "logs/build_mobility_profiles.log",
         benchmark:
             benchmarks("build_mobility_profiles")
         threads: 1
@@ -1430,7 +1432,7 @@ rule build_transport_demand:
         avail_profile=resources("avail_profile_s_{clusters}.csv"),
         dsm_profile=resources("dsm_profile_s_{clusters}.csv"),
     log:
-        logs("build_transport_demand_s_{clusters}.log"),
+        logs("build_transport_demand/s_{clusters}.log"),
     benchmark:
         benchmarks("build_transport_demand/s_{clusters}")
     threads: 1
@@ -1456,7 +1458,7 @@ rule build_district_heat_share:
             "district_heat_share_base_s_{clusters}_{planning_horizons}.csv"
         ),
     log:
-        logs("build_district_heat_share_{clusters}_{planning_horizons}.log"),
+        logs("build_district_heat_share/base_s_{clusters}_{planning_horizons}.log"),
     benchmark:
         benchmarks("build_district_heat_share_{clusters}_{planning_horizons}")
     threads: 1
@@ -1487,7 +1489,7 @@ rule build_existing_heating_distribution:
         ),
     log:
         logs(
-            "build_existing_heating_distribution_base_s_{clusters}_{planning_horizons}.log"
+            "build_existing_heating_distribution/base_s_{clusters}_{planning_horizons}.log"
         ),
     benchmark:
         benchmarks(
@@ -1524,7 +1526,7 @@ rule time_aggregation:
             "snapshot_weightings_base_s_{clusters}_elec_{opts}_{sector_opts}.csv"
         ),
     log:
-        logs("time_aggregation_base_s_{clusters}_elec_{opts}_{sector_opts}.log"),
+        logs("time_aggregation/base_s_{clusters}_elec_{opts}_{sector_opts}.log"),
     benchmark:
         benchmarks("time_aggregation_base_s_{clusters}_elec_{opts}_{sector_opts}")
     threads: 1
@@ -1562,7 +1564,7 @@ rule build_egs_potentials:
         egs_overlap=resources("egs_overlap_{clusters}.csv"),
         egs_capacity_factors=resources("egs_capacity_factors_{clusters}.csv"),
     log:
-        logs("build_egs_potentials_{clusters}.log"),
+        logs("build_egs_potentials/{clusters}.log"),
     benchmark:
         benchmarks("build_egs_potentials_{clusters}")
     threads: 1
@@ -1728,7 +1730,7 @@ rule prepare_sector_network:
         ),
     log:
         logs(
-            "prepare_sector_network_base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.log"
+            "prepare_sector_network/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.log"
         ),
     benchmark:
         benchmarks(
@@ -1788,7 +1790,7 @@ rule prepare_sector_network_regional:
         ),
     log:
         logs(
-            "prepare_sector_network_regional_base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.log"
+            "prepare_sector_network_regional/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.log"
         ),
     benchmark:
         benchmarks(

@@ -20,12 +20,15 @@ rule solve_sector_network:
             else []
         ),
     log:
-        solver=RESULTS
-        + "logs/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_solver.log",
-        memory=RESULTS
-        + "logs/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_memory.log",
-        python=RESULTS
-        + "logs/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_python.log",
+        solver=logs(
+            "solve_sector_network/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_solver.log"
+        ),
+        memory=logs(
+            "solve_sector_network/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_memory.log"
+        ),
+        python=logs(
+            "solve_sector_network/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_python.log"
+        ),
     benchmark:
         (
             RESULTS

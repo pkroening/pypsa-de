@@ -50,8 +50,9 @@ if config["foresight"] != "perfect":
             map=RESULTS
             + "maps/static/base_s_{clusters}_{opts}_{sector_opts}-costs-all_{planning_horizons}{mga}.pdf",
         log:
-            RESULTS
-            + "logs/plot_power_network/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log",
+            logs(
+                "plot_power_network/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log"
+            ),
         benchmark:
             (
                 RESULTS
@@ -77,8 +78,9 @@ if config["foresight"] != "perfect":
             map=RESULTS
             + "maps/static/base_s_{clusters}_{opts}_{sector_opts}-h2_network_{planning_horizons}{mga}.pdf",
         log:
-            RESULTS
-            + "logs/plot_hydrogen_network/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log",
+            logs(
+                "plot_hydrogen_network/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log"
+            ),
         benchmark:
             (
                 RESULTS
@@ -104,8 +106,9 @@ if config["foresight"] != "perfect":
             map=RESULTS
             + "maps/static/base_s_{clusters}_{opts}_{sector_opts}-ch4_network_{planning_horizons}{mga}.pdf",
         log:
-            RESULTS
-            + "logs/plot_gas_network/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log",
+            logs(
+                "plot_gas_network/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log"
+            ),
         benchmark:
             (
                 RESULTS
@@ -130,8 +133,9 @@ if config["foresight"] != "perfect":
             RESULTS
             + "maps/static/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}-balance_map_{carrier}.pdf",
         log:
-            RESULTS
-            + "logs/plot_balance_map/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}_{carrier}.log",
+            logs(
+                "plot_balance_map/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}_{carrier}.log"
+            ),
         benchmark:
             (
                 RESULTS
@@ -157,8 +161,9 @@ if config["foresight"] != "perfect":
             RESULTS
             + "maps/interactive/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}-balance_map_{carrier}.html",
         log:
-            RESULTS
-            + "logs/plot_balance_map_interactive/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}_{carrier}.log",
+            logs(
+                "plot_balance_map_interactive/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}_{carrier}.log"
+            ),
         benchmark:
             (
                 RESULTS
@@ -199,8 +204,9 @@ if config["foresight"] != "perfect":
             energy_map=RESULTS
             + "maps/static/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}-heat_source_energy_map_{carrier}.html",
         log:
-            RESULTS
-            + "logs/plot_heat_source_map/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_{carrier}.log",
+            logs(
+                "plot_heat_source_map/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_{carrier}.log"
+            ),
         benchmark:
             (
                 RESULTS
@@ -278,8 +284,9 @@ rule make_summary:
         metrics=RESULTS
         + "csvs/individual/metrics_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
     log:
-        RESULTS
-        + "logs/make_summary_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log",
+        logs(
+            "make_summary/s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log"
+        ),
     benchmark:
         (
             RESULTS
@@ -396,7 +403,7 @@ rule make_global_summary:
         nodal_energy_balance=RESULTS + "csvs/nodal_energy_balance.csv",
         nodal_capacity_factors=RESULTS + "csvs/nodal_capacity_factors.csv",
     log:
-        RESULTS + "logs/make_global_summary.log",
+        logs("make_global_summary.log"),
     benchmark:
         RESULTS + "benchmarks/make_global_summary"
     threads: 1
@@ -425,8 +432,7 @@ rule evaluate_features:
         features=RESULTS
         + "csvs/individual/features_s_{clusters}_{opts}_{sector_opts}{mga}.csv",
     log:
-        RESULTS
-        + "logs/evaluate_features/base_s_{clusters}_{opts}_{sector_opts}{mga}.log",
+        logs("evaluate_features/s_{clusters}_{opts}_{sector_opts}{mga}.log"),
     benchmark:
         (
             RESULTS
@@ -457,8 +463,7 @@ rule evaluate_constraints:
         constraints=RESULTS
         + "csvs/individual/constraints_s_{clusters}_{opts}_{sector_opts}{mga}.csv",
     log:
-        RESULTS
-        + "logs/evaluate_constraints/base_s_{clusters}_{opts}_{sector_opts}{mga}.log",
+        logs("evaluate_constraints/s_{clusters}_{opts}_{sector_opts}{mga}.log"),
     benchmark:
         (
             RESULTS
@@ -488,8 +493,7 @@ rule evaluate_cost_recovery:
         cost_recovery=RESULTS
         + "csvs/individual/cost_recovery_s_{clusters}_{opts}_{sector_opts}{mga}.csv",
     log:
-        RESULTS
-        + "logs/evaluate_cost_recovery/base_s_{clusters}_{opts}_{sector_opts}{mga}.log",
+        logs("evaluate_cost_recovery/s_{clusters}_{opts}_{sector_opts}{mga}.log"),
     benchmark:
         (
             RESULTS
@@ -542,7 +546,7 @@ rule make_cumulative_costs:
     output:
         cumulative_costs=RESULTS + "csvs/cumulative_costs.csv",
     log:
-        RESULTS + "logs/make_cumulative_costs.log",
+        logs("make_cumulative_costs.log"),
     benchmark:
         RESULTS + "benchmarks/make_cumulative_costs"
     threads: 1
@@ -568,7 +572,7 @@ rule plot_summary:
         energy=RESULTS + "graphs/energy.pdf",
         balances=RESULTS + "graphs/balances-energy.pdf",
     log:
-        RESULTS + "logs/plot_summary.log",
+        logs("plot_summary.log"),
     threads: 2
     resources:
         mem_mb=get_memory(10000),
@@ -594,7 +598,7 @@ rule plot_pathways:
     output:
         pathways=directory(RESULTS + "pathways"),
     log:
-        RESULTS + "logs/plot_pathways.log",
+        logs("plot_pathways.log"),
     benchmark:
         RESULTS + "benchmarks/plot_pathways"
     localrule: True
@@ -615,7 +619,7 @@ rule plot_features:
     output:
         features=directory(RESULTS + "features"),
     log:
-        RESULTS + "logs/plot_features.log",
+        logs("plot_features.log"),
     benchmark:
         RESULTS + "benchmarks/plot_features"
     localrule: True
@@ -642,8 +646,9 @@ rule plot_balance_timeseries:
             + "graphics/balance_timeseries/s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
         ),
     log:
-        RESULTS
-        + "logs/plot_balance_timeseries/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log",
+        logs(
+            "plot_balance_timeseries/s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log"
+        ),
     benchmark:
         RESULTS
         + "benchmarks/plot_balance_timeseries/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
@@ -671,8 +676,9 @@ rule plot_heatmap_timeseries:
             + "graphics/heatmap_timeseries/s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
         ),
     log:
-        RESULTS
-        + "logs/plot_heatmap_timeseries/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log",
+        logs(
+            "plot_heatmap_timeseries/s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log"
+        ),
     benchmark:
         RESULTS
         + "benchmarks/plot_heatmap_timeseries/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
@@ -731,7 +737,7 @@ rule build_ambient_air_temperature_yearly_average:
             "temp_ambient_air_base_s_{clusters}_temporal_aggregate.nc"
         ),
     log:
-        RESULTS + "logs/build_ambient_air_temperature_yearly_average/base_s_{clusters}",
+        logs("build_ambient_air_temperature_yearly_average/base_s_{clusters}.log"),
     benchmark:
         (
             RESULTS
@@ -750,7 +756,7 @@ rule plot_cop_profiles:
     output:
         html=RESULTS + "graphs/cop_profiles_s_{clusters}_{planning_horizons}.html",
     log:
-        RESULTS + "logs/plot_cop_profiles_s_{clusters}_{planning_horizons}.log",
+        logs("plot_cop_profiles/s_{clusters}_{planning_horizons}.log"),
     benchmark:
         RESULTS + "benchmarks/plot_cop_profiles/s_{clusters}_{planning_horizons}"
     resources:
@@ -770,8 +776,9 @@ rule plot_interactive_bus_balance:
             + "graphics/interactive_bus_balance/s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
         ),
     log:
-        RESULTS
-        + "logs/plot_interactive_bus_balance/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log",
+        logs(
+            "plot_interactive_bus_balance/s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log"
+        ),
     benchmark:
         RESULTS
         + "benchmarks/plot_interactive_bus_balance/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"

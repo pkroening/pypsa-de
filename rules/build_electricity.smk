@@ -42,7 +42,7 @@ rule build_powerplants:
     output:
         resources("powerplants_s_{clusters}.csv"),
     log:
-        logs("build_powerplants_s_{clusters}.log"),
+        logs("build_powerplants/s_{clusters}.log"),
     benchmark:
         benchmarks("build_powerplants_s_{clusters}")
     threads: 1
@@ -118,7 +118,7 @@ rule build_osm_boundaries:
     output:
         boundary=f"data/osm_boundaries/build/{OSM_BOUNDARIES_DATASET['version']}/{{country}}_adm1.geojson",
     log:
-        "logs/build_osm_boundaries_{country}.log",
+        "logs/build_osm_boundaries/{country}.log",
     threads: 1
     resources:
         mem_mb=get_memory(1500),
@@ -307,7 +307,7 @@ rule determine_availability_matrix_MD_UA:
             then=resources("availability_matrix_MD-UA_{clusters}_{technology}.png"),
         ),
     log:
-        logs("determine_availability_matrix_MD_UA_{clusters}_{technology}.log"),
+        logs("determine_availability_matrix_MD_UA/{clusters}_{technology}.log"),
     benchmark:
         benchmarks("determine_availability_matrix_MD_UA_{clusters}_{technology}")
     threads: config["atlite"].get("nprocesses", 4)
@@ -380,7 +380,7 @@ rule determine_availability_matrix:
             then=resources("availability_matrix_{clusters}_{technology}.png"),
         ),
     log:
-        logs("determine_availability_matrix_{clusters}_{technology}.log"),
+        logs("determine_availability_matrix/{clusters}_{technology}.log"),
     benchmark:
         benchmarks("determine_availability_matrix_{clusters}_{technology}")
     threads: config["atlite"].get("nprocesses", 4)
@@ -412,7 +412,7 @@ rule build_renewable_profiles:
         profile=resources("profile_{clusters}_{technology}.nc"),
         class_regions=resources("regions_by_class_{clusters}_{technology}.geojson"),
     log:
-        logs("build_renewable_profile_{clusters}_{technology}.log"),
+        logs("build_renewable_profiles/{clusters}_{technology}.log"),
     benchmark:
         benchmarks("build_renewable_profile_{clusters}_{technology}")
     wildcard_constraints:
@@ -456,7 +456,7 @@ rule build_fossil_fuel_prices:
     output:
         fuel_price=resources("monthly_fuel_price.csv"),
     log:
-        logs("build_monthly_prices.log"),
+        logs("build_fossil_fuel_prices.log"),
     benchmark:
         benchmarks("build_monthly_prices")
     threads: 1
@@ -483,7 +483,7 @@ if COUNTRY_RUNOFF_DATASET["source"] == "build":
         output:
             era5_runoff=COUNTRY_RUNOFF_DATASET["folder"] / "era5-runoff-per-country.csv",
         log:
-            logs("build_country_runoff.log"),
+            "logs/build_country_runoff.log",
         benchmark:
             benchmarks("build_country_runoff")
         script:
@@ -637,7 +637,7 @@ rule build_electricity_demand_base:
     output:
         resources("electricity_demand_base_s.nc"),
     log:
-        logs("build_electricity_demand_base_s.log"),
+        logs("build_electricity_demand_base.log"),
     benchmark:
         benchmarks("build_electricity_demand_base_s")
     resources:
@@ -682,7 +682,7 @@ rule process_cost_data:
     output:
         resources("costs_{planning_horizons}_processed.csv"),
     log:
-        logs("build_cost_data_{planning_horizons}.log"),
+        logs("process_cost_data/{planning_horizons}.log"),
     benchmark:
         benchmarks("build_cost_data_{planning_horizons}")
     threads: 1
@@ -778,7 +778,7 @@ rule cluster_network:
         busmap=resources("busmap_base_s_{clusters}.csv"),
         linemap=resources("linemap_base_s_{clusters}.csv"),
     log:
-        logs("cluster_network_base_s_{clusters}.log"),
+        logs("cluster_network/base_s_{clusters}.log"),
     benchmark:
         benchmarks("cluster_network_base_s_{clusters}")
     threads: 1
@@ -855,7 +855,7 @@ rule add_electricity:
     output:
         resources("networks/base_s_{clusters}_elec.nc"),
     log:
-        logs("add_electricity_{clusters}.log"),
+        logs("add_electricity/base_s_{clusters}.log"),
     benchmark:
         benchmarks("add_electricity_{clusters}")
     threads: 1
@@ -897,7 +897,7 @@ rule prepare_network:
     output:
         resources("networks/base_s_{clusters}_elec_{opts}.nc"),
     log:
-        logs("prepare_network_base_s_{clusters}_elec_{opts}.log"),
+        logs("prepare_network/base_s_{clusters}_elec_{opts}.log"),
     benchmark:
         benchmarks("prepare_network_base_s_{clusters}_elec_{opts}")
     threads: 1

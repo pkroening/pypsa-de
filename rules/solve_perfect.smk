@@ -25,7 +25,7 @@ rule add_existing_baseyear:
         ),
     log:
         logs(
-            "add_existing_baseyear_base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.log"
+            "add_existing_baseyear/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.log"
         ),
     benchmark:
         benchmarks(
@@ -73,7 +73,7 @@ rule prepare_perfect_foresight:
             "networks/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years.nc"
         ),
     log:
-        logs("prepare_perfect_foresight_{clusters}_{opts}_{sector_opts}.log"),
+        logs("prepare_perfect_foresight/base_s_{clusters}_{opts}_{sector_opts}.log"),
     benchmark:
         benchmarks("prepare_perfect_foresight_{clusters}_{opts}_{sector_opts}")
     threads: 2
@@ -106,12 +106,15 @@ rule solve_sector_network_perfect:
             else []
         ),
     log:
-        solver=RESULTS
-        + "logs/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years_solver.log",
-        python=RESULTS
-        + "logs/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years_python.log",
-        memory=RESULTS
-        + "logs/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years_memory.log",
+        solver=logs(
+            "solve_sector_network_perfect/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years_solver.log"
+        ),
+        python=logs(
+            "solve_sector_network_perfect/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years_python.log"
+        ),
+        memory=logs(
+            "solve_sector_network_perfect/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years_memory.log"
+        ),
     benchmark:
         (
             RESULTS
