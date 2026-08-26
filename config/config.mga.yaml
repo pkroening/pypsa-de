@@ -19,8 +19,9 @@ solving:
   # To be queued higher
   runtime: 3h
   options:
-    # To improve degeneracy
-    noisy_costs: true
+    # Would perturb the near-optimal cost rows, and not by the same draw on both
+    # sides: the bound is read off the cost-optimal network, the expression built here
+    noisy_costs: false
     # For `evaluate_constraints`
     assign_all_duals: true
   solver:
