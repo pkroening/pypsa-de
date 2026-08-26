@@ -330,3 +330,8 @@ mga:
 
   # Scales the near-optimal cost rows away from gurobi's `large rhs` warning.
   constraint_factor: 2.0e-03
+
+  # Share of the objective a whisper of cost is added with, to break the degeneracy of
+  # an objective naming a handful of capacities. Null leaves the objective alone.
+  # Bounded above by `check_objective`, which reads objective and feature apart.
+  objective_regularisation: 1.0e-03

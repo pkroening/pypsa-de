@@ -361,12 +361,66 @@ def build_equality_objective(
     return build_dispersion_objective(n.model, shares, alternative_objective)
 
 
+def regularise_with_cost(n: pypsa.Network, delta: float | None) -> None:
+    """
+    Break the degeneracy of an alternate objective with a whisper of cost.
+
+    An objective naming a handful of capacities leaves every other decision variable at
+    zero cost, so its optimum is a face rather than a point and there is nothing pulling
+    a solver to any particular place on it. A little of the cost gives everything that
+    spends money a gradient of its own and singles out the cheapest design attaining the
+    same feature value, which is a more defensible thing to report than an arbitrary
+    corner of the face.
+
+    The share is taken on the coefficients rather than on the values: the cost is scaled
+    so that its largest coefficient is `delta` times the largest of the objective, so
+    the feature is given up by that share at most, whatever unit it is measured in.
+    Costs are added rather than subtracted whichever way the feature is optimized, the
+    model minimizing either way, and the whole network is counted rather than the
+    country alone, so that the dispatch a neighbour is free to shift also settles on its
+    cheapest form.
+
+    Only the objectives built from carrier weights are given this, the ones measuring a
+    cost or the emissions carrying a coefficient on every component that bears one and
+    being no more degenerate than the cost optimum itself. Weighting a cost by a share
+    of itself would also leave `check_objective` reading the sum of the two back off the
+    solved network and calling it a deviation.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Network to be optimized, its alternate objective already set
+    delta : float | None
+        Share of the objective the cost is weighted by, none of it to leave it alone
+    """
+    if not delta:
+        return
+
+    objective = n.model.objective.expression
+    cost = (
+        build_cost_expression(n, "capex").sum() + build_cost_expression(n, "opex").sum()
+    ).reset_const()
+
+    scale = float(abs(objective.coeffs).max())
+    cost_scale = float(abs(cost.coeffs).max())
+    if not (scale > 0 and cost_scale > 0):
+        raise ValueError(
+            "An objective without a coefficient of its own, or a network spending "
+            "nothing, leaves no share for the cost to be weighted by."
+        )
+
+    weight = delta * scale / cost_scale
+    logger.info(f"Regularising the objective with {weight:.3e} of the network cost.")
+    n.model.objective = objective + weight * cost
+
+
 def set_mga_objective(
     n: pypsa.Network,
     weights_config: dict,
     alternative_objective: str,
     country: str | None,
     population: pd.Series | None = None,
+    regularisation: float | None = None,
 ) -> None:
     """
     Set the new objective function for modelling to generate alternatives.
@@ -397,6 +451,9 @@ def set_mga_objective(
         Country the study is about, or None for a study without one
     population : pd.Series | None
         People per region, needed by the objectives spreading a quantity per head
+    regularisation : float | None
+        Share of the objective a whisper of cost is weighted by, applied to the
+        objectives built from carrier weights alone, see `regularise_with_cost`
     """
     sense = parse_optimization_sense(alternative_objective)
     objective = parse_feature(alternative_objective)
@@ -414,6 +471,7 @@ def set_mga_objective(
         n.model.objective = build_weighted_objective(
             n, weights_config, alternative_objective, country, sense
         )
+        regularise_with_cost(n, regularisation)
         return
 
     if country and objective != "co2_emissions_total":
@@ -701,4 +759,5 @@ def prepare_mga(
         snakemake.wildcards.alternative_objectives,
         country,
         read_population(snakemake.input.clustered_pop_layout, country),
+        snakemake.params.objective_regularisation,
     )

@@ -200,6 +200,9 @@ rule solve_sector_network_myopic_mga:
         ),
         slack_foreign=config_provider("mga", "slack_foreign"),
         objective_weights=mga_objective_weights,
+        objective_regularisation=config_provider(
+            "mga", "objective_regularisation", default=None
+        ),
         planning_horizons=config_provider("scenario", "planning_horizons"),
         co2_sequestration_potential=config_provider(
             "sector", "co2_sequestration_potential", default=200
