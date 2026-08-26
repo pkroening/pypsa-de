@@ -68,7 +68,7 @@ slurm-partition-config: partitions.yaml
 # in the job script).
 # ---------------------------------------------------------------------------
 slurm-logdir: "logs/slurm"
-slurm-keep-successful-logs: flase
+slurm-keep-successful-logs: false
 slurm-efficiency-report: true
 slurm-efficiency-report-path: "logs/slurm_efficiency_reports"
 
