@@ -32,8 +32,12 @@ solving:
       # fix 'Numerical trouble encountered … Consider BarHomogeneous'
       BarHomogeneous: 1
       # # fix infeasibilities due to tolerance
-      # # disabled due to increase computational time 
+      # # disabled due to increase computational time -> `headroom_demanded`
       # crossover: -1
+      # increase speed by loosening tolerances, costs precision (duals -> el. price)
+      BarConvTol: 1.0e-4
+      # keep default: `reduced_cost_tolerance` clips the cost regularisation by it
+      OptimalityTol: 1.0e-6
 
 sector:
   # Regional study
