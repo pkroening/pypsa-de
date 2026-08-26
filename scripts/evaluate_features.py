@@ -689,8 +689,8 @@ if __name__ == "__main__":
             sector_opts="",
             mga="_min-imports_PE_0.05",
             configfiles=[
-                "config/myopic-mga/config.default.yaml",
-                "config/myopic-mga/config.test.yaml",
+                "config/config.mga.yaml",
+                "config/test/config.mga.yaml",
             ],
         )
 

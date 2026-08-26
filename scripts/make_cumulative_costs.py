@@ -55,8 +55,8 @@ if __name__ == "__main__":
         snakemake = mock_snakemake(
             "make_cumulative_costs",
             configfiles=[
-                "config/myopic-mga/config.default.yaml",
-                "config/myopic-mga/config.test.yaml",
+                "config/config.mga.yaml",
+                "config/test/config.mga.yaml",
             ],
         )
 

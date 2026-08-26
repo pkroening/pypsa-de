@@ -111,8 +111,8 @@ def mga_wildcards(scenario: dict) -> dict[tuple[str, str], str]:
 
     The study spans one run per objective, slack and planning horizon, so the two
     scenario wildcards of the mga study are crossed here the way `expand` crosses the
-    others. Objectives are added by a config of their own, see `config/myopic-mga`, so
-    a run without one yields the cost optimal pathway alone.
+    others. Objectives are added by the scenario config, see `config/config.mga.yaml`,
+    so a run without one yields the cost optimal pathway alone.
 
     Parameters
     ----------
