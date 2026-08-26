@@ -67,10 +67,10 @@ slurm-partition-config: partitions.yaml
 # Slurm-specific submission options (passed via --slurm-* flags or embedded
 # in the job script).
 # ---------------------------------------------------------------------------
-slurm-logdir: "/home/$USER/.snakemake/slurm_logs"
-slurm-keep-successful-logs: true
+slurm-logdir: "logs/slurm"
+slurm-keep-successful-logs: flase
 slurm-efficiency-report: true
-slurm-efficiency-report-path: "/home/$USER/.snakemake/slurm_eff_reports"
+slurm-efficiency-report-path: "logs/slurm_efficiency_reports"
 
 # ---------------------------------------------------------------------------
 # Rerun behaviour
