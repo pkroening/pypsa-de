@@ -224,10 +224,10 @@ def get_memory(base_memory: int | Callable, partition: str = "c23ms"):
         mem_b = mem_per_core * -(-mem_b // mem_per_core)
         # cpus: cpus-per-task is equivalent to threads in Snakemake
         mem_t = mem_per_core * threads
-        # attempt (starting from 1): increase linearly
-        mem_a = (attempt - 0.4) * max(mem_b, mem_t)
+        # # attempt (starting from 1): increase linearly
+        # mem_a = (attempt - 0.4) * max(mem_b, mem_t)
 
-        return int(max(mem_b, mem_t, mem_a))
+        return int(max(mem_b, mem_t))  # mem_a
 
     return mem
 
