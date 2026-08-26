@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: MIT
 import logging
 
+import numpy as np
 import pandas as pd
 import pypsa
 from linopy import LinearExpression, QuadraticExpression, merge
@@ -361,7 +362,40 @@ def build_equality_objective(
     return build_dispersion_objective(n.model, shares, alternative_objective)
 
 
-def regularise_with_cost(n: pypsa.Network, delta: float | None) -> None:
+def reduced_cost_tolerance(solving: dict) -> float:
+    """
+    The reduced cost a solver still tells apart from zero.
+
+    A term whose coefficient falls below it steers nothing: the solver is free to leave
+    the variable it sits on wherever the rest of the problem puts it and still call the
+    point optimal. Every solver names the tolerance differently and the default is the
+    one gurobi comes with, `OptimalityTol` being the option this study sets it by.
+
+    Parameters
+    ----------
+    solving : dict
+        Configuration of the solver, as `solve_network` reads it
+
+    Returns
+    -------
+    float
+        Tolerance the solver is configured with
+    """
+    options = solving["solver_options"].get(solving["solver"]["options"]) or {}
+    for key in (
+        "OptimalityTol",
+        "dual_feasibility_tolerance",
+        "simplex.tolerances.optimality",
+    ):
+        if key in options:
+            return float(options[key])
+
+    return 1e-6
+
+
+def regularise_with_cost(
+    n: pypsa.Network, delta: float | None, tolerance: float
+) -> None:
     """
     Break the degeneracy of an alternate objective with a whisper of cost.
 
@@ -380,6 +414,14 @@ def regularise_with_cost(n: pypsa.Network, delta: float | None) -> None:
     country alone, so that the dispatch a neighbour is free to shift also settles on its
     cheapest form.
 
+    A cost runs from the marginal cost of an hour of dispatch up to the capital cost of
+    a megawatt of capacity, seven orders apart, so weighting it down to a share of the
+    objective puts its lower end below what the solver tells apart from zero. Those
+    terms are dropped rather than carried: they steer nothing, see
+    `reduced_cost_tolerance`, and all they leave behind is a range the barrier is then
+    asked to be well conditioned over. What stays spans the tolerance up to the largest
+    coefficient of the objective, whatever the costs of the network happen to be.
+
     Only the objectives built from carrier weights are given this, the ones measuring a
     cost or the emissions carrying a coefficient on every component that bears one and
     being no more degenerate than the cost optimum itself. Weighting a cost by a share
@@ -392,6 +434,9 @@ def regularise_with_cost(n: pypsa.Network, delta: float | None) -> None:
         Network to be optimized, its alternate objective already set
     delta : float | None
         Share of the objective the cost is weighted by, none of it to leave it alone
+    tolerance : float
+        Reduced cost the solver still tells apart from zero, the coefficient a term of
+        the cost has to carry to be kept, see `reduced_cost_tolerance`
     """
     if not delta:
         return
@@ -410,8 +455,22 @@ def regularise_with_cost(n: pypsa.Network, delta: float | None) -> None:
         )
 
     weight = delta * scale / cost_scale
-    logger.info(f"Regularising the objective with {weight:.3e} of the network cost.")
-    n.model.objective = objective + weight * cost
+    weighted = abs(weight * cost.coeffs.values)
+    carried = weighted > 0
+    resolved = np.flatnonzero(carried & (weighted >= tolerance * scale))
+    if not resolved.size:
+        raise ValueError(
+            f"Weighted by {weight:.3e}, no cost of the network reaches the reduced cost "
+            f"of {tolerance:.3e} the solver tells apart from zero, so there is nothing "
+            "left to single out the cheapest design by."
+        )
+
+    logger.info(
+        f"Regularising the objective with {weight:.3e} of the network cost, on the "
+        f"{resolved.size} of {np.count_nonzero(carried)} terms it puts a coefficient "
+        "on that the solver resolves."
+    )
+    n.model.objective = objective + weight * cost.isel(_term=resolved)
 
 
 def set_mga_objective(
@@ -421,6 +480,7 @@ def set_mga_objective(
     country: str | None,
     population: pd.Series | None = None,
     regularisation: float | None = None,
+    tolerance: float = 1e-6,
 ) -> None:
     """
     Set the new objective function for modelling to generate alternatives.
@@ -454,6 +514,9 @@ def set_mga_objective(
     regularisation : float | None
         Share of the objective a whisper of cost is weighted by, applied to the
         objectives built from carrier weights alone, see `regularise_with_cost`
+    tolerance : float
+        Reduced cost the solver still tells apart from zero, see
+        `reduced_cost_tolerance`
     """
     sense = parse_optimization_sense(alternative_objective)
     objective = parse_feature(alternative_objective)
@@ -471,7 +534,7 @@ def set_mga_objective(
         n.model.objective = build_weighted_objective(
             n, weights_config, alternative_objective, country, sense
         )
-        regularise_with_cost(n, regularisation)
+        regularise_with_cost(n, regularisation, tolerance)
         return
 
     if country and objective != "co2_emissions_total":
@@ -760,4 +823,5 @@ def prepare_mga(
         country,
         read_population(snakemake.input.clustered_pop_layout, country),
         snakemake.params.objective_regularisation,
+        reduced_cost_tolerance(snakemake.params.solving),
     )

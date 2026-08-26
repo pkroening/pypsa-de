@@ -335,4 +335,5 @@ mga:
   # Share of the objective a whisper of cost is added with, to break the degeneracy of
   # an objective naming a handful of capacities. Null leaves the objective alone.
   # Bounded above by `check_objective`, which reads objective and feature apart.
-  objective_regularisation: 1.0e-03
+  # Sets how much of the cost stays above the reduced cost the solver resolves.
+  objective_regularisation: 1.0e-02
