@@ -30,7 +30,7 @@ if config["foresight"] != "perfect":
         output:
             map=resources("maps/power-network-s-{clusters}.pdf"),
         benchmark:
-            benchmarks("plot_power_network_clustered/s_{clusters}")
+            benchmarks("plot_power_network_clustered/wildcards-{clusters}")
         threads: 1
         resources:
             mem_mb=get_memory(4000),
@@ -51,11 +51,11 @@ if config["foresight"] != "perfect":
             + "maps/static/base_s_{clusters}_{opts}_{sector_opts}-costs-all_{planning_horizons}{mga}.pdf",
         log:
             logs(
-                "plot_power_network/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log"
+                "plot_power_network/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log"
             ),
         benchmark:
             benchmarks(
-                "plot_power_network/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
+                "plot_power_network/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
             )
         threads: 2
         resources:
@@ -78,11 +78,11 @@ if config["foresight"] != "perfect":
             + "maps/static/base_s_{clusters}_{opts}_{sector_opts}-h2_network_{planning_horizons}{mga}.pdf",
         log:
             logs(
-                "plot_hydrogen_network/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log"
+                "plot_hydrogen_network/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log"
             ),
         benchmark:
             benchmarks(
-                "plot_hydrogen_network/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
+                "plot_hydrogen_network/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
             )
         threads: 2
         resources:
@@ -105,11 +105,11 @@ if config["foresight"] != "perfect":
             + "maps/static/base_s_{clusters}_{opts}_{sector_opts}-ch4_network_{planning_horizons}{mga}.pdf",
         log:
             logs(
-                "plot_gas_network/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log"
+                "plot_gas_network/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log"
             ),
         benchmark:
             benchmarks(
-                "plot_gas_network/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
+                "plot_gas_network/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
             )
         threads: 2
         resources:
@@ -131,11 +131,11 @@ if config["foresight"] != "perfect":
             + "maps/static/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}-balance_map_{carrier}.pdf",
         log:
             logs(
-                "plot_balance_map/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}_{carrier}.log"
+                "plot_balance_map/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}_{carrier}.log"
             ),
         benchmark:
             benchmarks(
-                "plot_balance_map/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}_{carrier}"
+                "plot_balance_map/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}_{carrier}"
             )
         threads: 1
         resources:
@@ -158,11 +158,11 @@ if config["foresight"] != "perfect":
             + "maps/interactive/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}-balance_map_{carrier}.html",
         log:
             logs(
-                "plot_balance_map_interactive/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}_{carrier}.log"
+                "plot_balance_map_interactive/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}_{carrier}.log"
             ),
         benchmark:
             benchmarks(
-                "plot_balance_map_interactive/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}_{carrier}"
+                "plot_balance_map_interactive/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}_{carrier}"
             )
         threads: 1
         resources:
@@ -200,11 +200,11 @@ if config["foresight"] != "perfect":
             + "maps/static/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}-heat_source_energy_map_{carrier}.html",
         log:
             logs(
-                "plot_heat_source_map/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_{carrier}.log"
+                "plot_heat_source_map/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_{carrier}.log"
             ),
         benchmark:
             benchmarks(
-                "plot_heat_source_map/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_{carrier}"
+                "plot_heat_source_map/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_{carrier}"
             )
         threads: 1
         resources:
@@ -279,11 +279,11 @@ rule make_summary:
         + "csvs/individual/metrics_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
     log:
         logs(
-            "make_summary/s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log"
+            "make_summary/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log"
         ),
     benchmark:
         benchmarks(
-            "make_summary/s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
+            "make_summary/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
         )
     threads: 1
     resources:
@@ -425,9 +425,9 @@ rule evaluate_features:
         features=RESULTS
         + "csvs/individual/features_s_{clusters}_{opts}_{sector_opts}{mga}.csv",
     log:
-        logs("evaluate_features/s_{clusters}_{opts}_{sector_opts}{mga}.log"),
+        logs("evaluate_features/wildcards-{clusters}_{opts}_{sector_opts}{mga}.log"),
     benchmark:
-        benchmarks("evaluate_features/s_{clusters}_{opts}_{sector_opts}{mga}")
+        benchmarks("evaluate_features/wildcards-{clusters}_{opts}_{sector_opts}{mga}")
     threads: 1
     resources:
         mem_mb=get_memory(10000),
@@ -453,9 +453,11 @@ rule evaluate_constraints:
         constraints=RESULTS
         + "csvs/individual/constraints_s_{clusters}_{opts}_{sector_opts}{mga}.csv",
     log:
-        logs("evaluate_constraints/s_{clusters}_{opts}_{sector_opts}{mga}.log"),
+        logs("evaluate_constraints/wildcards-{clusters}_{opts}_{sector_opts}{mga}.log"),
     benchmark:
-        benchmarks("evaluate_constraints/s_{clusters}_{opts}_{sector_opts}{mga}")
+        benchmarks(
+            "evaluate_constraints/wildcards-{clusters}_{opts}_{sector_opts}{mga}"
+        )
     threads: 1
     resources:
         mem_mb=get_memory(10000),
@@ -480,9 +482,13 @@ rule evaluate_cost_recovery:
         cost_recovery=RESULTS
         + "csvs/individual/cost_recovery_s_{clusters}_{opts}_{sector_opts}{mga}.csv",
     log:
-        logs("evaluate_cost_recovery/s_{clusters}_{opts}_{sector_opts}{mga}.log"),
+        logs(
+            "evaluate_cost_recovery/wildcards-{clusters}_{opts}_{sector_opts}{mga}.log"
+        ),
     benchmark:
-        benchmarks("evaluate_cost_recovery/s_{clusters}_{opts}_{sector_opts}{mga}")
+        benchmarks(
+            "evaluate_cost_recovery/wildcards-{clusters}_{opts}_{sector_opts}{mga}"
+        )
     threads: 1
     resources:
         mem_mb=get_memory(10000),
@@ -631,11 +637,11 @@ rule plot_balance_timeseries:
         ),
     log:
         logs(
-            "plot_balance_timeseries/s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log"
+            "plot_balance_timeseries/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log"
         ),
     benchmark:
         benchmarks(
-            "plot_balance_timeseries/s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
+            "plot_balance_timeseries/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
         )
     threads: 16
     resources:
@@ -662,11 +668,11 @@ rule plot_heatmap_timeseries:
         ),
     log:
         logs(
-            "plot_heatmap_timeseries/s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log"
+            "plot_heatmap_timeseries/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log"
         ),
     benchmark:
         benchmarks(
-            "plot_heatmap_timeseries/s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
+            "plot_heatmap_timeseries/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
         )
     threads: 16
     resources:
@@ -723,9 +729,9 @@ rule build_ambient_air_temperature_yearly_average:
             "temp_ambient_air_base_s_{clusters}_temporal_aggregate.nc"
         ),
     log:
-        logs("build_ambient_air_temperature_yearly_average/base_s_{clusters}.log"),
+        logs("build_ambient_air_temperature_yearly_average/wildcards-{clusters}.log"),
     benchmark:
-        benchmarks("build_ambient_air_temperature_yearly_average/base_s_{clusters}")
+        benchmarks("build_ambient_air_temperature_yearly_average/wildcards-{clusters}")
     threads: 1
     resources:
         mem_mb=get_memory(5000),
@@ -739,9 +745,9 @@ rule plot_cop_profiles:
     output:
         html=RESULTS + "graphs/cop_profiles_s_{clusters}_{planning_horizons}.html",
     log:
-        logs("plot_cop_profiles/s_{clusters}_{planning_horizons}.log"),
+        logs("plot_cop_profiles/wildcards-{clusters}_{planning_horizons}.log"),
     benchmark:
-        benchmarks("plot_cop_profiles/s_{clusters}_{planning_horizons}")
+        benchmarks("plot_cop_profiles/wildcards-{clusters}_{planning_horizons}")
     resources:
         mem_mb=get_memory(10000),
     script:
@@ -760,11 +766,11 @@ rule plot_interactive_bus_balance:
         ),
     log:
         logs(
-            "plot_interactive_bus_balance/s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log"
+            "plot_interactive_bus_balance/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log"
         ),
     benchmark:
         benchmarks(
-            "plot_interactive_bus_balance/s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
+            "plot_interactive_bus_balance/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
         )
     resources:
         mem_mb=get_memory(20000),

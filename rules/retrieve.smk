@@ -394,7 +394,7 @@ if (CUTOUT_DATASET := dataset_version("cutout"))["source"] in [
         output:
             CUTOUT_DATASET["folder"] + "/{cutout}.nc",
         log:
-            "logs/retrieve_cutout/{cutout}.log",
+            "logs/retrieve_cutout/wildcards-{cutout}.log",
         retries: 2
         resources:
             mem_mb=get_memory(5000),
@@ -570,7 +570,7 @@ if (ENTSOE_DEMAND_DATA := dataset_version("entsoe_electricity_demand"))["source"
             csv=f"{ENTSOE_DEMAND_DATA['folder']}"
             + "/electricity_demand_entsoe_raw_{country}.csv",
         log:
-            "logs/retrieve_electricity_demand_entsoe_country/{country}.log",
+            "logs/retrieve_electricity_demand_entsoe_country/wildcards-{country}.log",
         retries: 2
         resources:
             mem_mb=get_memory(2540),
@@ -1323,7 +1323,7 @@ if OSM_DATASET["source"] == "build":
                 for file in OSM_RAW_JSON
             },
         log:
-            "logs/retrieve_osm_data_raw/{country}.log",
+            "logs/retrieve_osm_data_raw/wildcards-{country}.log",
         threads: 1
         params:
             overpass_api=config_provider("overpass_api"),
@@ -1383,7 +1383,7 @@ if (OSM_BOUNDARIES_DATASET := dataset_version("osm_boundaries"))["source"] in [
         output:
             json=f"{OSM_BOUNDARIES_DATASET['folder']}/{country}_adm1.json",
         log:
-            "logs/retrieve_osm_boundaries/{country}_adm1.log",
+            "logs/retrieve_osm_boundaries/wildcards-{country}.log",
         threads: 1
         message:
             "Retrieving OSM admin boundaries for {wildcards.country}"
@@ -1459,7 +1459,7 @@ if (LAU_REGIONS_DATASET := dataset_version("lau_regions"))["source"] in [
         output:
             seawater_temperature="data/seawater_temperature_{year}.nc",
         log:
-            "logs/retrieve_seawater_temperature/{year}.log",
+            "logs/retrieve_seawater_temperature/wildcards-{year}.log",
         resources:
             mem_mb=get_memory(10000),
         params:
@@ -1502,7 +1502,7 @@ if (LAU_REGIONS_DATASET := dataset_version("lau_regions"))["source"] in [
             river_discharge="data/hera_{year}/river_discharge_{year}.nc",
             ambient_temperature="data/hera_{year}/ambient_temp_{year}.nc",
         log:
-            "logs/retrieve_hera_data/{year}.log",
+            "logs/retrieve_hera_data/wildcards-{year}.log",
         retries: 2
         resources:
             mem_mb=get_memory(10000),
