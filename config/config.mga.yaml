@@ -215,24 +215,24 @@ mga:
             p_nom:
               "onwind": 1
 
-    # # Offshore sits at a handful of coastal regions and carries the measure alone
-    # equality_wind_all:
-    #   weights:
-    #     static:
-    #       Generator:
-    #         p_nom:
-    #           "onwind": 1
-    #           "offwind-ac": 1
-    #           "offwind-dc": 1
-    #           "offwind-float": 1
+    # Offshore sits at a handful of coastal regions and carries the measure alone
+    equality_wind_all:
+      weights:
+        static:
+          Generator:
+            p_nom:
+              "onwind": 1
+              "offwind-ac": 1
+              "offwind-dc": 1
+              "offwind-float": 1
 
-    # equality_solar:
-    #   weights:
-    #     static:
-    #       Generator:
-    #         p_nom:
-    #           "solar": 1
-    #           "solar-hsat": 1
+    equality_solar:
+      weights:
+        static:
+          Generator:
+            p_nom:
+              "solar": 1
+              "solar-hsat": 1
 
     # Imports (everything entering the country)
     # - Primary energy (PE)
