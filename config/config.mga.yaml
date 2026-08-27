@@ -67,9 +67,7 @@ scenario:
   alternative_objectives:
   # Costs
   - min-capex
-  # - max-capex
   - min-opex
-  # - max-opex
 
   # CO2 emissions (netto)
   - min-co2_emissions   # National (Scope 1)
