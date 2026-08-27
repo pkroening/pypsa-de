@@ -633,7 +633,9 @@ def check_objective(
     An objective carrying a whisper of cost, see `regularise_with_cost`, holds one more
     term than the feature does, and the two part by what that term is worth at the
     solution: what is reported is then the share of the objective the cost carries,
-    which is how far the run was pulled off the extreme it is named after.
+    which is how far the run was pulled off the extreme it is named after. An equality
+    objective carries one too, sized by `dispersion_scale` rather than by the
+    coefficients of the quadratic, and parts from the measured dispersion the same way.
     Only the features the objective is built from are checked this way, the ones
     measured from their weights and the equality ones: another built-in feature is read
     off `n.statistics`, which the objective is built to match rather than to reproduce,
@@ -661,7 +663,7 @@ def check_objective(
     deviation = abs(value - n.objective) / max(abs(n.objective), 1.0)
 
     regularisation = (n.meta.get("mga") or {}).get("objective_regularisation")
-    if regularisation and not measures_equality(feature):
+    if regularisation:
         message = (
             f"The cost term carries {deviation:.2%} of the objective of "
             f"{alternative_objective}: {value:.6e} of {feature} against "

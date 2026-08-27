@@ -149,7 +149,7 @@ def build_weighted_shares(
     weights_config: dict,
     alternative_objective: str,
     country: str | None,
-) -> dict[str, LinearExpression]:
+) -> tuple[dict[str, LinearExpression], float]:
     """
     The share of its potential every region takes up, as a linear expression.
 
@@ -174,8 +174,9 @@ def build_weighted_shares(
 
     Returns
     -------
-    dict[str, LinearExpression]
-        Share of its potential taken up, per region
+    tuple[dict[str, LinearExpression], float]
+        Share of its potential taken up, per region, and the share a region is on as
+        the network stands, see `dispersion_scale`
     """
     m = n.model
     weights = equality_shares(n, weights_config, country)
@@ -186,20 +187,19 @@ def build_weighted_shares(
         )
 
     shares = {}
+    standing = {}
     for region, group in weights.groupby("region"):
         expr = []
         const = 0.0
+        current = 0.0
         for (component, attr), assets in group.groupby(level=["component", "attr"]):
             names = assets.index.get_level_values("name")
             w = pd.Series(assets["weight"].values, index=names)
+            static = n.components[component].static
+            current += float((w * static.loc[names, attr]).sum())
             built = ~assets["extendable"].values
             if built.any():
-                const += float(
-                    (
-                        w[built]
-                        * n.components[component].static.loc[names[built], attr]
-                    ).sum()
-                )
+                const += float((w[built] * static.loc[names[built], attr]).sum())
             free = w[~built]
             if not free.empty:
                 variable = m[f"{component}-{attr}"]
@@ -208,14 +208,15 @@ def build_weighted_shares(
         shares[region] = (
             merge(expr) + const if expr else LinearExpression(None, m) + const
         )
+        standing[region] = current
 
-    return shares
+    return shares, float(np.mean(list(standing.values())))
 
 
 def build_investment_shares(
     n: pypsa.Network,
     population: pd.Series,
-) -> dict[str, LinearExpression]:
+) -> tuple[dict[str, LinearExpression], float]:
     """
     What every region invests in the horizon, per head, as a linear expression.
 
@@ -236,8 +237,9 @@ def build_investment_shares(
 
     Returns
     -------
-    dict[str, LinearExpression]
-        Investment per head, per region
+    tuple[dict[str, LinearExpression], float]
+        Investment per head, per region, and what a region already carries per head,
+        which is the magnitude an investment is on, see `dispersion_scale`
     """
     capex = group_expression_by_country(
         n.optimize.expressions.capex(groupby=location_grouper), level="location"
@@ -252,7 +254,9 @@ def build_investment_shares(
         expr = capex.get(region, LinearExpression(None, n.model))
         shares[region] = (expr - float(installed.get(region, 0.0))) / people
 
-    return shares
+    per_head = installed.reindex(population.index).fillna(0.0) / population
+
+    return shares, float(per_head.abs().mean())
 
 
 def build_dispersion_objective(
@@ -300,6 +304,44 @@ def build_dispersion_objective(
     return len(regions) * (d * d).sum()
 
 
+def dispersion_scale(shares: dict[str, LinearExpression], reference: float) -> float:
+    """
+    The rate the dispersion changes at, per unit of a decision variable.
+
+    What `regularise_with_cost` weighs a cost against, the quadratic counterpart of the
+    largest coefficient of a linear objective. The coefficients of the quadratic carry
+    no such reading: `build_dispersion_objective` puts the number of regions on every
+    squared deviation whatever the shares are measured in, so a cost sized against those
+    would be sized against a count rather than against the feature.
+
+    A sum of squares is flat at its optimum, so a linear term added to it does not trade
+    against its value but displaces it: a gradient `g` moves the deviation of a region
+    by `g / (2 N)`. Sizing the cost against `2 N` times the magnitude a share is on
+    therefore bounds by `delta` how far a region is pushed off even, measured in the
+    share itself, which is what `delta` bounds on a linear objective as well.
+
+    Parameters
+    ----------
+    shares : dict[str, LinearExpression]
+        Quantity spread over the regions, per region
+    reference : float
+        Magnitude a share of a region is on, what the displacement is measured against
+
+    Returns
+    -------
+    float
+        Scale of the objective, in objective units per unit of a decision variable
+    """
+    coeffs = [float(abs(expr.coeffs).max()) for expr in shares.values() if expr.nterm]
+    if not coeffs or not reference > 0:
+        raise ValueError(
+            "No decision of the horizon moves the share of a region, or the shares are "
+            "on no magnitude at all, so there is nothing to size a cost against."
+        )
+
+    return 2 * len(shares) * reference * max(coeffs)
+
+
 def build_equality_objective(
     n: pypsa.Network,
     weights_config: dict,
@@ -307,7 +349,7 @@ def build_equality_objective(
     country: str | None,
     sense: int,
     population: pd.Series | None = None,
-) -> QuadraticExpression:
+) -> tuple[QuadraticExpression, float]:
     """
     Build an objective function spreading a quantity as evenly as possible over the
     regions.
@@ -337,8 +379,9 @@ def build_equality_objective(
 
     Returns
     -------
-    QuadraticExpression
-        Alternate objective function
+    tuple[QuadraticExpression, float]
+        Alternate objective function and the scale a cost is regularised against, see
+        `dispersion_scale`
     """
     if sense < 0:
         raise NotImplementedError(
@@ -353,13 +396,16 @@ def build_equality_objective(
                 f"{alternative_objective} spreads the investment of the horizon over "
                 "the people living in the regions, of which none are known."
             )
-        shares = build_investment_shares(n, population)
+        shares, reference = build_investment_shares(n, population)
     else:
-        shares = build_weighted_shares(
+        shares, reference = build_weighted_shares(
             n, weights_config, alternative_objective, country
         )
 
-    return build_dispersion_objective(n.model, shares, alternative_objective)
+    return (
+        build_dispersion_objective(n.model, shares, alternative_objective),
+        dispersion_scale(shares, reference),
+    )
 
 
 def reduced_cost_tolerance(solving: dict) -> float:
@@ -394,7 +440,7 @@ def reduced_cost_tolerance(solving: dict) -> float:
 
 
 def regularise_with_cost(
-    n: pypsa.Network, delta: float | None, tolerance: float
+    n: pypsa.Network, delta: float | None, tolerance: float, scale: float | None = None
 ) -> None:
     """
     Break the degeneracy of an alternate objective with a whisper of cost.
@@ -422,11 +468,17 @@ def regularise_with_cost(
     asked to be well conditioned over. What stays spans the tolerance up to the largest
     coefficient of the objective, whatever the costs of the network happen to be.
 
-    Only the objectives built from carrier weights are given this, the ones measuring a
-    cost or the emissions carrying a coefficient on every component that bears one and
-    being no more degenerate than the cost optimum itself. Weighting a cost by a share
-    of itself would also leave `check_objective` reading the sum of the two back off the
-    solved network and calling it a deviation.
+    The objectives measuring a cost or the emissions are left alone, carrying a
+    coefficient on every component that bears one and being no more degenerate than the
+    cost optimum itself. Weighting a cost by a share of itself would also leave
+    `check_objective` reading the sum of the two back off the solved network and calling
+    it a deviation.
+
+    An equality objective is quadratic and its coefficients say nothing about the units
+    its shares are measured in, so it hands in a scale of its own, see
+    `dispersion_scale`. It is degenerate all the same: the dispersion is strictly convex
+    in the deviations of a handful of regions, but those are a short expression of the
+    whole design, so the points attaining the same spread are still a face.
 
     Parameters
     ----------
@@ -437,6 +489,9 @@ def regularise_with_cost(
     tolerance : float
         Reduced cost the solver still tells apart from zero, the coefficient a term of
         the cost has to carry to be kept, see `reduced_cost_tolerance`
+    scale : float | None
+        Rate the objective changes at per unit of a decision variable, read off its own
+        coefficients where it is linear
     """
     if not delta:
         return
@@ -446,7 +501,8 @@ def regularise_with_cost(
         build_cost_expression(n, "capex").sum() + build_cost_expression(n, "opex").sum()
     ).reset_const()
 
-    scale = float(abs(objective.coeffs).max())
+    if scale is None:
+        scale = float(abs(objective.coeffs).max())
     cost_scale = float(abs(cost.coeffs).max())
     if not (scale > 0 and cost_scale > 0):
         raise ValueError(
@@ -513,7 +569,8 @@ def set_mga_objective(
         People per region, needed by the objectives spreading a quantity per head
     regularisation : float | None
         Share of the objective a whisper of cost is weighted by, applied to the
-        objectives built from carrier weights alone, see `regularise_with_cost`
+        objectives built from carrier weights and to the equality ones, see
+        `regularise_with_cost`
     tolerance : float
         Reduced cost the solver still tells apart from zero, see
         `reduced_cost_tolerance`
@@ -526,9 +583,10 @@ def set_mga_objective(
     elif objective in ("co2_emissions", "co2_emissions_total"):
         expr = build_co2_expression(n)
     elif measures_equality(objective):
-        n.model.objective = build_equality_objective(
+        n.model.objective, scale = build_equality_objective(
             n, weights_config, alternative_objective, country, sense, population
         )
+        regularise_with_cost(n, regularisation, tolerance, scale)
         return
     else:
         n.model.objective = build_weighted_objective(
