@@ -15,7 +15,7 @@ rule solve_network:
             else []
         ),
     log:
-        solver=normpath(logs("solve_network/wildcards-{clusters}_{opts}_solver.log")),
+        solver=logs("solve_network/wildcards-{clusters}_{opts}_solver.log"),
         memory=logs("solve_network/wildcards-{clusters}_{opts}_memory.log"),
         python=logs("solve_network/wildcards-{clusters}_{opts}_python.log"),
     benchmark:
@@ -45,9 +45,7 @@ rule solve_operations_network:
     output:
         network=RESULTS + "networks/base_s_{clusters}_elec_{opts}_op.nc",
     log:
-        solver=normpath(
-            logs("solve_operations_network/wildcards-{clusters}_{opts}_solver.log")
-        ),
+        solver=logs("solve_operations_network/wildcards-{clusters}_{opts}_solver.log"),
         python=logs("solve_operations_network/wildcards-{clusters}_{opts}_python.log"),
     benchmark:
         benchmarks("solve_operations_network/wildcards-{clusters}_{opts}")
