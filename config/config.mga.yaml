@@ -198,8 +198,10 @@ mga:
       weights:
         dynamic:
           Link:
-            p0:
-              "H2 Electrolysis": 1
+            # Hydrogen delivered: p1 is negative where the link produces, so -1
+            # counts it positive and `max` looks for more of it
+            p1:
+              "H2 Electrolysis": -1
 
     # Regional equality
     #   How far the regions lie apart in what they carry, the sum of the squared

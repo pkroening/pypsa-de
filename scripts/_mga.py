@@ -24,6 +24,7 @@ import logging
 import numpy as np
 import pandas as pd
 import pypsa
+from pypsa.statistics import port_efficiency
 
 from scripts._regional import country_grouper, get_cross_border_components
 
@@ -404,6 +405,64 @@ def import_direction(
     return direction.where(~external, arriving)
 
 
+def port_weights(
+    n: pypsa.Network, component: str, attr: str, w: pd.Series
+) -> tuple[str, pd.Series]:
+    """
+    Move a weight on the flow at a port over to the variable that flow follows.
+
+    Only the flow at the first port is a variable of the model, `Link-p` and `Line-s`.
+    The flows at the other ports exist on the solved network alone and follow it by the
+    efficiency the port injects with, `p0 = p` and `p1 = -efficiency * p`, so weighting
+    one of them is weighting that variable by the efficiency. A feature is then about
+    what a converter delivers rather than about what it draws, with every vintage
+    counted by the efficiency it was built with.
+
+    The efficiency has to be a constant for the two flows to stay proportional. Where
+    it follows the weather, as the coefficient of performance of a heat pump does, the
+    variable itself is to be weighted.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Network to be optimized or measured
+    component : str
+        Name of the component class
+    attr : str
+        Name of the attribute, a port such as "p1" or a variable such as "p"
+    w : pd.Series
+        Weight per component
+
+    Returns
+    -------
+    tuple[str, pd.Series]
+        Name of the variable and the weight on it, both unchanged where the attribute
+        is not a port
+    """
+    base = attr.rstrip("0123456789")
+    port = attr[len(base) :]
+    if not port or port not in n.components[component].ports:
+        return attr, w
+
+    efficiency = port_efficiency(n, component, port, dynamic=True)
+    if isinstance(efficiency, pd.DataFrame):
+        efficiency = efficiency[w.index]
+        varying = efficiency.columns[efficiency.nunique() > 1]
+        if not varying.empty:
+            raise NotImplementedError(
+                f"The efficiency of {sorted(varying)} varies over the snapshots, so "
+                f"their {attr} is no constant multiple of the flow the model decides "
+                f"on. Weight {base} instead."
+            )
+        efficiency = efficiency.iloc[0]
+
+    # A passive branch names its ports after the power flowing over it rather than
+    # after its variable, see `solved_values`
+    variable = "s" if component in n.passive_branch_components else base
+
+    return variable, -w * efficiency[w.index].to_numpy()
+
+
 def objective_weights(
     n: pypsa.Network,
     weights_config: dict,
@@ -417,6 +476,10 @@ def objective_weights(
     Import features weight the connectors crossing the border by their direction,
     everything else weights components by their carrier. A fuel bought outside the
     model crosses no border and is counted where it arrives, see `import_direction`.
+
+    A weight on the flow at a port is moved over to the variable that flow follows and
+    is scaled by the efficiency of the port, see `port_weights`. Weights meeting on the
+    same variable that way are added up.
 
     Only the country is measured. Capacities abroad are fixed to the cost optimum
     anyway, but their dispatch stays free, so without the restriction a national
@@ -442,7 +505,8 @@ def objective_weights(
     Returns
     -------
     dict[tuple[str, str, str], pd.Series]
-        Weight per component, keyed by attribute kind, component class and attribute
+        Weight per component, keyed by attribute kind, component class and the variable
+        the weight applies to
     """
     unknown = set(weights_config) - {STATIC, DYNAMIC}
     if unknown:
@@ -477,8 +541,16 @@ def objective_weights(
                     w = w.where(home, 0.0)
 
                 w = w[w != 0]
-                if not w.empty:
-                    weights[(kind, component, attr)] = w
+                if w.empty:
+                    continue
+
+                if kind == DYNAMIC:
+                    attr, w = port_weights(n, component, attr, w)
+
+                key = (kind, component, attr)
+                if key in weights:
+                    w = w.add(weights[key], fill_value=0.0)
+                weights[key] = w
 
     return weights
 
