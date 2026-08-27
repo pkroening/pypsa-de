@@ -73,9 +73,7 @@ scenario:
 
   # CO2 emissions (netto)
   - min-co2_emissions   # National (Scope 1)
-  # - max-co2_emissions
   # - min-co2_emissions_total   # EU (whole network)
-  # - max-co2_emissions_total
 
   # Technology focus (weights -> features)
   - min-tech_pv
