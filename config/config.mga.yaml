@@ -76,14 +76,14 @@ scenario:
   # - min-co2_emissions_total   # EU (whole network)
 
   # Technology focus (weights -> features)
-  - min-tech_pv
-  - max-tech_pv
-  - min-tech_wind_on
-  - max-tech_wind_on
-  - min-tech_wind_off
-  - max-tech_wind_off
-  - min-tech_H2_El
-  - max-tech_H2_El
+  - min-capac_pv
+  - min-capac_wind_on
+  - min-capac_wind_off
+  - min-capac_H2_El
+  - max-usage_pv
+  - max-usage_wind_on
+  - max-usage_wind_off
+  - max-usage_H2_El
 
   # Regional equality (weights -> features)
   # - min-equality_wind
@@ -145,7 +145,7 @@ mga:
     electricity_price:
 
     # Technology focus
-    tech_pv:
+    capac_pv:
       weights:
         static:
           Generator:
@@ -153,13 +153,13 @@ mga:
               "solar": 1
               "solar-hsat": 1
               "solar rooftop": 1
-    tech_wind_on:
+    capac_wind_on:
       weights:
         static:
           Generator:
             p_nom:
               "onwind": 1
-    tech_wind_off:
+    capac_wind_off:
       weights:
         static:
           Generator:
@@ -167,11 +167,40 @@ mga:
               "offwind-ac": 1
               "offwind-dc": 1
               "offwind-float": 1
-    tech_H2_El:
+    capac_H2_El:
       weights:
         static:
           Link:
             p_nom:
+              "H2 Electrolysis": 1
+
+    usage_pv:
+      weights:
+        dynamic:
+          Generator:
+            p:
+              "solar": 1
+              "solar-hsat": 1
+              "solar rooftop": 1
+    usage_wind_on:
+      weights:
+        dynamic:
+          Generator:
+            p:
+              "onwind": 1
+    usage_wind_off:
+      weights:
+        dynamic:
+          Generator:
+            p:
+              "offwind-ac": 1
+              "offwind-dc": 1
+              "offwind-float": 1
+    usage_H2_El:
+      weights:
+        dynamic:
+          Link:
+            p0:
               "H2 Electrolysis": 1
 
     # Regional equality
