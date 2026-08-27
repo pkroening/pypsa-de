@@ -27,6 +27,17 @@ GRID_PANEL_SIZE: tuple[float, float] = (6, 2.2)
 COST_OPTIMAL: str = "cost optimal"
 
 
+def clean_columns(columns: pd.MultiIndex) -> pd.MultiIndex:
+    """Empty header cells of the cost optimal solution are read as 'Unnamed: ...'."""
+    return pd.MultiIndex.from_tuples(
+        [
+            tuple("" if "Unnamed" in level else level for level in col)
+            for col in columns
+        ],
+        names=columns.names,
+    )
+
+
 def by_scenario(totals: pd.DataFrame, horizons: list[str]) -> dict[tuple, pd.DataFrame]:
     """Split the columns into one row x horizon frame per scenario."""
     return {
