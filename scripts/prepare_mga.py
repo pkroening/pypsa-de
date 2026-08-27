@@ -175,8 +175,8 @@ def build_weighted_shares(
     Returns
     -------
     tuple[dict[str, LinearExpression], float]
-        Share of its potential taken up, per region, and the share a region is on as
-        the network stands, see `dispersion_scale`
+        Share of its potential taken up, per region, and the magnitude a share is on,
+        the part of it no decision of the horizon moves, see `dispersion_scale`
     """
     m = n.model
     weights = equality_shares(n, weights_config, country)
@@ -187,19 +187,20 @@ def build_weighted_shares(
         )
 
     shares = {}
-    standing = {}
     for region, group in weights.groupby("region"):
         expr = []
         const = 0.0
-        current = 0.0
         for (component, attr), assets in group.groupby(level=["component", "attr"]):
             names = assets.index.get_level_values("name")
             w = pd.Series(assets["weight"].values, index=names)
-            static = n.components[component].static
-            current += float((w * static.loc[names, attr]).sum())
             built = ~assets["extendable"].values
             if built.any():
-                const += float((w[built] * static.loc[names[built], attr]).sum())
+                const += float(
+                    (
+                        w[built]
+                        * n.components[component].static.loc[names[built], attr]
+                    ).sum()
+                )
             free = w[~built]
             if not free.empty:
                 variable = m[f"{component}-{attr}"]
@@ -208,9 +209,8 @@ def build_weighted_shares(
         shares[region] = (
             merge(expr) + const if expr else LinearExpression(None, m) + const
         )
-        standing[region] = current
 
-    return shares, float(np.mean(list(standing.values())))
+    return shares, float(np.mean([abs(float(e.const)) for e in shares.values()]))
 
 
 def build_investment_shares(
@@ -308,15 +308,14 @@ def dispersion_scale(shares: dict[str, LinearExpression], reference: float) -> f
     """
     The rate the dispersion changes at, per unit of a decision variable.
 
-    What `regularise_with_cost` weighs a cost against, the quadratic counterpart of the
-    largest coefficient of a linear objective. The coefficients of the quadratic carry
-    no such reading: `build_dispersion_objective` puts the number of regions on every
-    squared deviation whatever the shares are measured in, so a cost sized against those
-    would be sized against a count rather than against the feature.
+    What `regularise_with_cost` weighs a cost against, in place of the largest
+    coefficient of a linear objective. The coefficients of the quadratic carry no such
+    reading: `build_dispersion_objective` puts the number of regions on every squared
+    deviation whatever the shares are measured in.
 
     A sum of squares is flat at its optimum, so a linear term added to it does not trade
     against its value but displaces it: a gradient `g` moves the deviation of a region
-    by `g / (2 N)`. Sizing the cost against `2 N` times the magnitude a share is on
+    by `g / (2 N)`. Sizing a cost against `2 N` times the magnitude a share is on
     therefore bounds by `delta` how far a region is pushed off even, measured in the
     share itself, which is what `delta` bounds on a linear objective as well.
 
@@ -325,7 +324,8 @@ def dispersion_scale(shares: dict[str, LinearExpression], reference: float) -> f
     shares : dict[str, LinearExpression]
         Quantity spread over the regions, per region
     reference : float
-        Magnitude a share of a region is on, what the displacement is measured against
+        Magnitude a share of a region is on, what a region carries as the network
+        stands, reported by the builder the shares come from
 
     Returns
     -------
