@@ -27,9 +27,9 @@ configfile: "config/config.default.yaml"
 configfile: "config/plotting.default.yaml"
 
 
-if Path("config/config.yaml").exists():
+if Path("config/config.mga.yaml").exists():
 
-    configfile: "config/config.yaml"
+    configfile: "config/config.mga.yaml"
 
 
 validate_config(config)
