@@ -368,3 +368,11 @@ mga:
   # Bounded above by `check_objective`, which reads objective and feature apart.
   # Sets how much of the cost stays above the reduced cost the solver resolves.
   objective_regularisation: 1.0e-02
+
+
+plotting:
+  interactive_bus_balance:
+    bus_name_pattern:
+    - "*DE*"
+    - "EU*"
+    - "co2 atmosphere"
