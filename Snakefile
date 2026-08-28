@@ -229,7 +229,7 @@ rule all:
         ),
         expand(
             RESULTS
-            + "graphs/cop_profiles/wildcards-{clusters}_{planning_horizons}.html",
+            + "cop_profiles/wildcards-{clusters}_{planning_horizons}.html",
             run=config["run"]["name"],
             **config["scenario"],
         ),
