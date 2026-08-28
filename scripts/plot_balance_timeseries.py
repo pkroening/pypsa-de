@@ -18,6 +18,7 @@ import pypsa
 from tqdm import tqdm
 
 from scripts._helpers import configure_logging, get_snapshots, set_scenario_config
+from scripts._regional import select_country
 
 logger = logging.getLogger(__name__)
 
@@ -217,8 +218,13 @@ if __name__ == "__main__":
         lambda x: x.strftime("%Y-%m")
     )
 
-    # Calculate energy balance
-    balance = n.statistics.energy_balance(aggregate_time=False, nice_names=False)
+    # Calculate energy balance, of the country of interest where one is studied
+    country = snakemake.params.country
+    grouper = (["country"] if country else []) + ["carrier", "bus_carrier"]
+    balance = n.statistics.energy_balance(
+        aggregate_time=False, nice_names=False, groupby=grouper
+    )
+    balance = select_country(balance, country)
 
     # Get colors for carriers
     n.carriers.update({"color": snakemake.params.plotting["tech_colors"]})
@@ -228,7 +234,8 @@ if __name__ == "__main__":
     groups = config["carrier_groups"]
     groups.update({c: [c] for c in config["carriers"]})
 
-    missing_bus_carriers = set(config["carriers"]).difference(n.buses.carrier.unique())
+    buses = n.buses[n.buses.country == country] if country else n.buses
+    missing_bus_carriers = set(config["carriers"]).difference(buses.carrier.unique())
     if missing_bus_carriers:
         logger.warning(f"Skipping missing bus carriers: {missing_bus_carriers}")
     groups = {k: v for k, v in groups.items() if k not in missing_bus_carriers}

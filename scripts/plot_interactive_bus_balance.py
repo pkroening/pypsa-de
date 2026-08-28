@@ -189,7 +189,7 @@ def get_bus_balance(n: pypsa.Network, bus_name: str) -> pd.DataFrame:
 
 
 def prepare_all_buses_data(
-    n: pypsa.Network, bus_name_pattern: str | None = None
+    n: pypsa.Network, bus_name_pattern: str | None = None, country: str | None = None
 ) -> dict[str, pd.DataFrame]:
     """
     Prepare data for all buses in the network, optionally filtering by a pattern.
@@ -201,6 +201,8 @@ def prepare_all_buses_data(
     bus_name_pattern : str, optional
         Shell-style pattern to filter bus names (e.g., 'DE*')
         If set to "NONE_BY_DEFAULT", no buses will be selected.
+    country : str, optional
+        Country the study is about, narrowing the buses down to the ones it holds
 
     Returns
     -------
@@ -217,7 +219,8 @@ def prepare_all_buses_data(
         return buses_data
 
     # Get all buses from the network
-    all_buses = list(n.buses.index)
+    buses = n.buses[n.buses.country == country] if country else n.buses
+    all_buses = list(buses.index)
     if bus_name_pattern:
         all_buses = [bus for bus in all_buses if fnmatch.fnmatch(bus, bus_name_pattern)]
     logger.info(
@@ -524,7 +527,9 @@ if __name__ == "__main__":
     )
 
     # Calculate energy balance
-    bus_data = prepare_all_buses_data(n, bus_name_pattern=bus_name_pattern)
+    bus_data = prepare_all_buses_data(
+        n, bus_name_pattern=bus_name_pattern, country=snakemake.params.country
+    )
     if len(bus_data) == 0:
         logger.warning(
             f"No buses found matching the pattern {bus_name_pattern}. Exiting."

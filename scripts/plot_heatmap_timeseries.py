@@ -15,6 +15,7 @@ import pypsa
 import seaborn as sns
 
 from scripts._helpers import configure_logging, get_snapshots, set_scenario_config
+from scripts._regional import country_grouper, select_country
 
 logger = logging.getLogger(__name__)
 
@@ -111,6 +112,10 @@ if __name__ == "__main__":
 
     n = pypsa.Network(snakemake.input.network)
 
+    country = snakemake.params.country
+    buses = n.buses[n.buses.country == country] if country else n.buses
+    grouper = ([country_grouper] if country else []) + ["carrier"]
+
     snapshots = get_snapshots(snakemake.params.snapshots, drop_leap_day)
     carriers = n.carriers
 
@@ -123,13 +128,22 @@ if __name__ == "__main__":
 
     # filter for build capacities
     optimal_capacity = (
-        n.statistics.optimal_capacity(nice_names=False).groupby("carrier").sum()
+        select_country(
+            n.statistics.optimal_capacity(nice_names=False, groupby=grouper), country
+        )
+        .groupby("carrier")
+        .sum()
     )
     built_idx = optimal_capacity.where(optimal_capacity > 100).dropna().index
 
     # utilisation rates
     cf = (
-        n.statistics.capacity_factor(aggregate_time=False, nice_names=False)
+        select_country(
+            n.statistics.capacity_factor(
+                aggregate_time=False, nice_names=False, groupby=grouper
+            ),
+            country,
+        )
         .dropna()
         .groupby("carrier")
         .sum()
@@ -159,7 +173,7 @@ if __name__ == "__main__":
         )
 
     # marginal prices
-    prices = n.buses_t.marginal_price.T.groupby(n.buses.carrier).mean()
+    prices = n.buses_t.marginal_price.T.groupby(buses.carrier).mean()
     prices = prices.loc[prices.index.intersection(config["marginal_price"])]
 
     for carrier, s in prices.iterrows():
@@ -185,8 +199,9 @@ if __name__ == "__main__":
         )
 
     # SOCs
-    e_nom_opt = n.stores.groupby("carrier").e_nom_opt.sum()
-    socs = n.stores_t.e.T.groupby(n.stores.carrier).sum().div(e_nom_opt, axis=0) * 100
+    stores = n.stores[n.stores.bus.isin(buses.index)] if country else n.stores
+    e_nom_opt = stores.groupby("carrier").e_nom_opt.sum()
+    socs = n.stores_t.e.T.groupby(stores.carrier).sum().div(e_nom_opt, axis=0) * 100
     socs = socs.loc[socs.index.intersection(config["soc"]).intersection(built_idx)]
 
     for carrier, s in socs.iterrows():

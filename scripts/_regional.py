@@ -301,6 +301,36 @@ def split_df_by_country(
     return df.loc[home], df.loc[~home]
 
 
+def select_country(
+    df: pd.DataFrame | pd.Series, country: str | None
+) -> pd.DataFrame | pd.Series:
+    """
+    Keep the country's part of a statistic and drop the level it was read off.
+
+    The counterpart of `split_df_by_country` for postprocessing, which throws the
+    foreign part away and hands back a statistic of the shape the network wide one
+    has. A run without a country of interest is left alone.
+
+    Parameters
+    ----------
+    df : pd.DataFrame | pd.Series
+        Values with a "country" index level
+    country : str | None
+        Country the study is about, or None to leave the values alone
+
+    Returns
+    -------
+    pd.DataFrame | pd.Series
+        Values of the country, without the "country" level
+    """
+    if not country:
+        return df
+
+    home, _ = split_df_by_country(df, country)
+
+    return home.droplevel("country")
+
+
 def split_expression_by_country(
     expr: LinearExpression, country: str
 ) -> tuple[LinearExpression, LinearExpression]:

@@ -288,6 +288,8 @@ rule make_summary:
     threads: 1
     resources:
         mem_mb=get_memory(8000),
+    params:
+        country=config_provider("mga", "country"),
     message:
         "Creating optimization results summary statistics for {wildcards.planning_horizons}{wildcards.mga}"
     script:
@@ -650,6 +652,7 @@ rule plot_balance_timeseries:
         plotting=config_provider("plotting"),
         snapshots=config_provider("snapshots"),
         drop_leap_day=config_provider("enable", "drop_leap_day"),
+        country=config_provider("mga", "country"),
     message:
         "Plotting energy balance time series{wildcards.mga} for {wildcards.clusters} clusters, {wildcards.opts} electric options, {wildcards.sector_opts} sector options and {wildcards.planning_horizons} planning horizons"
     script:
@@ -681,6 +684,7 @@ rule plot_heatmap_timeseries:
         plotting=config_provider("plotting"),
         snapshots=config_provider("snapshots"),
         drop_leap_day=config_provider("enable", "drop_leap_day"),
+        country=config_provider("mga", "country"),
     message:
         "Plotting heatmap time series visualization{wildcards.mga} for {wildcards.clusters} clusters, {wildcards.opts} electric options, {wildcards.sector_opts} sector options and {wildcards.planning_horizons} planning horizons"
     script:
@@ -781,5 +785,6 @@ rule plot_interactive_bus_balance:
         bus_name_pattern=config_provider(
             "plotting", "interactive_bus_balance", "bus_name_pattern"
         ),
+        country=config_provider("mga", "country"),
     script:
         scripts("plot_interactive_bus_balance.py")
