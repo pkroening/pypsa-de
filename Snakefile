@@ -111,7 +111,7 @@ if config["foresight"] == "perfect":
 rule all:
     input:
         # Summary:
-        expand(RESULTS + "graphics/costs/summary.pdf", run=config["run"]["name"]),
+        expand(RESULTS + "figures/costs/summary.pdf", run=config["run"]["name"]),
         lambda w: expand(
             (
                 RESULTS + "csvs/costs_cumulative.csv"
@@ -132,14 +132,14 @@ rule all:
         ),
         expand(
             RESULTS
-            + "graphics/maps/network-power/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.pdf",
+            + "figures/maps/network-power/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.pdf",
             run=config["run"]["name"],
             **scenario_wildcards(),
         ),
         lambda w: expand(
             (
                 RESULTS
-                + "graphics/maps/network-hydrogen/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.pdf"
+                + "figures/maps/network-hydrogen/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.pdf"
                 if config_provider("sector", "H2_network")(w)
                 else []
             ),
@@ -149,7 +149,7 @@ rule all:
         lambda w: expand(
             (
                 RESULTS
-                + "graphics/maps/network-gas/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.pdf"
+                + "figures/maps/network-gas/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.pdf"
                 if config_provider("sector", "gas_network")(w)
                 else []
             ),
@@ -160,7 +160,7 @@ rule all:
         lambda w: expand(
             (
                 RESULTS
-                + "graphics/maps/heat_source/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_river_water-temperature.html"
+                + "figures/maps/heat_source/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_river_water-temperature.html"
                 if config_provider("plotting", "enable_heat_source_maps")(w)
                 and "river_water"
                 in config_provider("sector", "heat_pump_sources", "urban central")(w)
@@ -172,7 +172,7 @@ rule all:
         lambda w: expand(
             (
                 RESULTS
-                + "graphics/maps/heat_source/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_sea_water-temperature.html"
+                + "figures/maps/heat_source/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_sea_water-temperature.html"
                 if config_provider("plotting", "enable_heat_source_maps")(w)
                 and "sea_water"
                 in config_provider("sector", "heat_pump_sources", "urban central")(w)
@@ -184,7 +184,7 @@ rule all:
         lambda w: expand(
             (
                 RESULTS
-                + "graphics/maps/heat_source/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_ambient_air-temperature.html"
+                + "figures/maps/heat_source/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_ambient_air-temperature.html"
                 if config_provider("plotting", "enable_heat_source_maps")(w)
                 and "air"
                 in config_provider("sector", "heat_pump_sources", "urban central")(w)
@@ -197,7 +197,7 @@ rule all:
         lambda w: expand(
             (
                 RESULTS
-                + "graphics/maps/heat_source/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_river_water-energy.html"
+                + "figures/maps/heat_source/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_river_water-energy.html"
                 if config_provider("plotting", "enable_heat_source_maps")(w)
                 and "river_water"
                 in config_provider("sector", "heat_pump_sources", "urban central")(w)
@@ -211,25 +211,25 @@ rule all:
         # Time series:
         expand(
             RESULTS
-            + "graphics/balances/timeseries/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}",
+            + "figures/balances/timeseries/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}",
             run=config["run"]["name"],
             **scenario_wildcards(),
         ),
         # expand(
         #     RESULTS
-        #     + "graphics/heatmap_timeseries/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}",
+        #     + "figures/heatmap_timeseries/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}",
         #     run=config["run"]["name"],
         #     **scenario_wildcards(),
         # ),
         expand(
             RESULTS
-            + "graphics/balances/buses/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}",
+            + "figures/balances/buses/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}",
             run=config["run"]["name"],
             **scenario_wildcards(),
         ),
         expand(
             RESULTS
-            + "graphics/cop_profiles/wildcards-{clusters}_{planning_horizons}.html",
+            + "figures/cop_profiles/wildcards-{clusters}_{planning_horizons}.html",
             run=config["run"]["name"],
             **config["scenario"],
         ),
