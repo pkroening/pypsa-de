@@ -319,6 +319,7 @@ rule rulegraph:
         pdf=RESULTS + "workflow/dag_rulegraph.pdf",
         png=RESULTS + "workflow/dag_rulegraph.png",
         svg=RESULTS + "workflow/dag_rulegraph.svg",
+    priority: 101
     params:
         default_target=workflow.default_target,  # track default target to ensure rule is re-triggered
     message:
@@ -358,6 +359,7 @@ rule filegraph:
         pdf=RESULTS + "workflow/dag_filegraph.pdf",
         png=RESULTS + "workflow/dag_filegraph.png",
         svg=RESULTS + "workflow/dag_filegraph.svg",
+    priority: 101
     params:
         default_target=workflow.default_target,  # track default target to ensure rule is re-triggered
     message:
