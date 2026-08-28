@@ -215,12 +215,12 @@ rule all:
             run=config["run"]["name"],
             **scenario_wildcards(),
         ),
-        expand(
-            RESULTS
-            + "graphics/heatmap_timeseries/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}",
-            run=config["run"]["name"],
-            **scenario_wildcards(),
-        ),
+        # expand(
+        #     RESULTS
+        #     + "graphics/heatmap_timeseries/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}",
+        #     run=config["run"]["name"],
+        #     **scenario_wildcards(),
+        # ),
         expand(
             RESULTS
             + "balances/buses/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}",
