@@ -110,7 +110,7 @@ if config["foresight"] == "perfect":
 
 rule all:
     input:
-        # expand(RESULTS + "graphs/costs.pdf", run=config["run"]["name"]),
+        expand(RESULTS + "graphs/costs.pdf", run=config["run"]["name"]),
         # lambda w: expand(
         #     (
         #         RESULTS + "csvs/cumulative_costs.csv"
