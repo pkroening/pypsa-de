@@ -48,7 +48,7 @@ if config["foresight"] != "perfect":
             regions=resources("regions_onshore_base_s_{clusters}.geojson"),
         output:
             map=RESULTS
-            + "figures/maps/network-power/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.pdf",
+            + "figures/networks/power/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.pdf",
         log:
             logs(
                 "plot_power_network/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log"
@@ -75,7 +75,7 @@ if config["foresight"] != "perfect":
             regions=resources("regions_onshore_base_s_{clusters}.geojson"),
         output:
             map=RESULTS
-            + "figures/maps/network-hydrogen/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.pdf",
+            + "figures/networks/hydrogen/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.pdf",
         log:
             logs(
                 "plot_hydrogen_network/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log"
@@ -102,7 +102,7 @@ if config["foresight"] != "perfect":
             regions=resources("regions_onshore_base_s_{clusters}.geojson"),
         output:
             map=RESULTS
-            + "figures/maps/network-gas/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.pdf",
+            + "figures/networks/gas/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.pdf",
         log:
             logs(
                 "plot_gas_network/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log"
@@ -221,7 +221,7 @@ if config["foresight"] == "perfect":
     def output_map_year(w):
         return {
             f"map_{year}": RESULTS
-            + "figures/maps/network-power/wildcards-{clusters}_{opts}_{sector_opts}_"
+            + "figures/networks/power/wildcards-{clusters}_{opts}_{sector_opts}_"
             + f"{year}.pdf"
             for year in config_provider("scenario", "planning_horizons")(w)
         }

@@ -132,14 +132,14 @@ rule all:
         ),
         expand(
             RESULTS
-            + "figures/maps/network-power/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.pdf",
+            + "figures/networks/power/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.pdf",
             run=config["run"]["name"],
             **scenario_wildcards(),
         ),
         lambda w: expand(
             (
                 RESULTS
-                + "figures/maps/network-hydrogen/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.pdf"
+                + "figures/networks/hydrogen/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.pdf"
                 if config_provider("sector", "H2_network")(w)
                 else []
             ),
@@ -149,7 +149,7 @@ rule all:
         lambda w: expand(
             (
                 RESULTS
-                + "figures/maps/network-gas/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.pdf"
+                + "figures/networks/gas/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.pdf"
                 if config_provider("sector", "gas_network")(w)
                 else []
             ),

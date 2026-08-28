@@ -92,7 +92,7 @@ rule solve_sector_networks_perfect:
     input:
         expand(
             RESULTS
-            + "figures/maps/network-power/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}.pdf",
+            + "figures/networks/power/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}.pdf",
             **config["scenario"],
             run=config["run"]["name"],
         ),
