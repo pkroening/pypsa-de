@@ -49,11 +49,11 @@ sector:
     regional_methanol_demand: true
   # Custom: Reroute EU-wide commodity pools over one bus per country
   regionalise_eu_buses: true
-  # For import:
-  solid_biomass_import:
-    enable: true
-  imports:
-    enable: true
+  # # For import:
+  # solid_biomass_import:
+  #   enable: true
+  # imports:
+  #   enable: true
 
 scenario:
   planning_horizons:
