@@ -195,9 +195,9 @@ if config["foresight"] != "perfect":
             ),
         output:
             temp_map=RESULTS
-            + "figures/maps/heat_source/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_{carrier}-temperature.html",
+            + "figures/heat_sources/maps/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_{carrier}-temperature.html",
             energy_map=RESULTS
-            + "figures/maps/heat_source/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_{carrier}-energy.html",
+            + "figures/heat_sources/maps/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_{carrier}-energy.html",
         log:
             logs(
                 "plot_heat_source_map/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_{carrier}.log"
@@ -745,7 +745,7 @@ rule plot_cop_profiles:
     input:
         cop_profiles=resources("cop_profiles_base_s_{clusters}_{planning_horizons}.nc"),
     output:
-        html=RESULTS + "figures/cop_profiles/wildcards-{clusters}_{planning_horizons}.html",
+        html=RESULTS + "figures/heat_sources/cop_profiles/wildcards-{clusters}_{planning_horizons}.html",
     log:
         logs("plot_cop_profiles/wildcards-{clusters}_{planning_horizons}.log"),
     benchmark:
