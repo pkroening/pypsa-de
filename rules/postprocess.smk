@@ -560,7 +560,7 @@ rule plot_summary:
         eurostat=resources("eurostat_energy_balances.csv"),
         co2=rules.retrieve_ghg_emissions.output["csv"],
     output:
-        costs=RESULTS + "graphs/costs.pdf",
+        costs=RESULTS + "costs/summary.pdf",
         energy=RESULTS + "balances/energy.pdf",
         balances=RESULTS + "balances/summary_energy.pdf",
     log:
