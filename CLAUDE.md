@@ -25,9 +25,8 @@ myopic solve and all postprocessing.
 New, thesis-only files:
 
 - MGA:
-  `config/myopic-mga/config.default.yaml`,
-  `config/myopic-mga/config.obj.*.yaml`,
-  `config/myopic-mga/config.test.yaml`,
+  `config/config.mga.yaml`,
+  `config/test/config.mga.yaml`,
   `scripts/_mga.py`,
   `scripts/prepare_mga.py`,
   `scripts/prepare_mga_regional.py`,
