@@ -298,67 +298,67 @@ mga:
               "import methanol": 1
               "import gas": 1
 
-    # # - Electricity equivalents (ELEQ)
-    # #     Weights are the efficiency of each fuel's link into an AC bus
-    # #     Fixed reference, despite drifting by 1-3 % over the horizons TODO
-    # imports_ELEQ:
-    #   weights:
-    #     dynamic:
-    #       Generator:
-    #         p:
-    #           "uranium": 0.326
-    #           "oil primary": 0.332
-    #           "coal": 0.356
-    #           "lignite": 0.330
-    #           "gas": 0.570
-    #           "import H2": 0.500
-    #           "import NH3": 0.342
-    #       Link:
-    #         p:
-    #           "oil interface": 0.350
-    #           "gas pipeline": 0.570
-    #           "H2 pipeline": 0.500
-    #           "H2 pipeline retrofitted": 0.500
-    #           "NH3 interface": 0.342
-    #           "methanol interface": 0.405
-    #           "import oil": 0.350
-    #           "import methanol": 0.405
-    #           "import gas": 0.570
-    #           "DC": 1
-    #       Line:
-    #         s:
-    #           "AC": 1
+    # - Electricity equivalents (ELEQ)
+    #     Weights are the efficiency of each fuel's link into an AC bus
+    #     Read off the 2040 costs halfway along the pathway.
+    imports_ELEQ:
+      weights:
+        dynamic:
+          Generator:
+            p:
+              "uranium": 0.326
+              "oil primary": 0.332
+              "coal": 0.356
+              "lignite": 0.330
+              "gas": 0.590
+              "import H2": 0.500
+              "import NH3": 0.342
+          Link:
+            p:
+              "oil interface": 0.350
+              "gas pipeline": 0.590
+              "H2 pipeline": 0.500
+              "H2 pipeline retrofitted": 0.500
+              "NH3 interface": 0.342
+              "methanol interface": 0.420
+              "import oil": 0.350
+              "import methanol": 0.420
+              "import gas": 0.590
+              "DC": 1
+          Line:
+            s:
+              "AC": 1
 
-    # imports_ELEQ_fossil:
-    #   weights:
-    #     dynamic:
-    #       Generator:
-    #         p:
-    #           "oil primary": 0.332  # weighted before refining, 0.350 * 0.949
-    #           "coal": 0.356
-    #           "lignite": 0.330
-    #           "gas": 0.570
-    #       Link:
-    #         p:
-    #           "oil interface": 0.350
-    #           "gas pipeline": 0.570
+    imports_ELEQ_fossil:
+      weights:
+        dynamic:
+          Generator:
+            p:
+              "oil primary": 0.332  # weighted before refining, 0.350 * 0.949
+              "coal": 0.356
+              "lignite": 0.330
+              "gas": 0.590
+          Link:
+            p:
+              "oil interface": 0.350
+              "gas pipeline": 0.590
 
-    # imports_ELEQ_synfuel:
-    #   weights:
-    #     dynamic:
-    #       Generator:
-    #         p:
-    #           "import H2": 0.500
-    #           "import NH3": 0.342
-    #       Link:
-    #         p:
-    #           "H2 pipeline": 0.500  # fuel cell
-    #           "H2 pipeline retrofitted": 0.500
-    #           "NH3 interface": 0.342  # cracker first: 0.6849 * 0.500
-    #           "methanol interface": 0.405  # OCGT methanol
-    #           "import oil": 0.350
-    #           "import methanol": 0.405
-    #           "import gas": 0.570
+    imports_ELEQ_synfuel:
+      weights:
+        dynamic:
+          Generator:
+            p:
+              "import H2": 0.500
+              "import NH3": 0.342
+          Link:
+            p:
+              "H2 pipeline": 0.500  # fuel cell
+              "H2 pipeline retrofitted": 0.500
+              "NH3 interface": 0.342  # cracker first: 0.6849 * 0.500
+              "methanol interface": 0.420  # OCGT methanol
+              "import oil": 0.350
+              "import methanol": 0.420
+              "import gas": 0.590
 
   # Scales the near-optimal cost rows away from gurobi's `large rhs` warning.
   constraint_factor: 2.0e-03
