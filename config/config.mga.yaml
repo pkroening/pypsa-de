@@ -380,3 +380,4 @@ plotting:
     - "*DE*"
     - "EU*"
     - "co2 atmosphere"
+  enable_heat_source_maps: true
