@@ -92,7 +92,7 @@ rule solve_sector_networks_perfect:
     input:
         expand(
             RESULTS
-            + "maps/static/base_s_{clusters}_{opts}_{sector_opts}-costs-all_{planning_horizons}.pdf",
+            + "maps/static/network-power/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}.pdf",
             **config["scenario"],
             run=config["run"]["name"],
         ),
@@ -108,8 +108,8 @@ def balance_map_paths(kind, w):
 
     return expand(
         RESULTS
-        + f"maps/{kind}/base_s_{{clusters}}_{{opts}}_{{sector_opts}}_{{planning_horizons}}{{mga}}"
-        f"-balance_map_{{carrier}}.{'pdf'if kind== 'static' else 'html'}",
+        + f"maps/{kind}/balance_map/wildcards-{{clusters}}_{{opts}}_{{sector_opts}}_{{planning_horizons}}{{mga}}"
+        f"_{{carrier}}.{'pdf' if kind == 'static' else 'html'}",
         **scenario_wildcards(),
         run=config["run"]["name"],
         carrier=config_provider("plotting", cfg_key, "bus_carriers")(w),

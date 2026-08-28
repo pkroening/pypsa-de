@@ -48,7 +48,7 @@ if config["foresight"] != "perfect":
             regions=resources("regions_onshore_base_s_{clusters}.geojson"),
         output:
             map=RESULTS
-            + "maps/static/base_s_{clusters}_{opts}_{sector_opts}-costs-all_{planning_horizons}{mga}.pdf",
+            + "maps/static/network-power/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.pdf",
         log:
             logs(
                 "plot_power_network/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log"
@@ -75,7 +75,7 @@ if config["foresight"] != "perfect":
             regions=resources("regions_onshore_base_s_{clusters}.geojson"),
         output:
             map=RESULTS
-            + "maps/static/base_s_{clusters}_{opts}_{sector_opts}-h2_network_{planning_horizons}{mga}.pdf",
+            + "maps/static/network-hydrogen/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.pdf",
         log:
             logs(
                 "plot_hydrogen_network/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log"
@@ -102,7 +102,7 @@ if config["foresight"] != "perfect":
             regions=resources("regions_onshore_base_s_{clusters}.geojson"),
         output:
             map=RESULTS
-            + "maps/static/base_s_{clusters}_{opts}_{sector_opts}-ch4_network_{planning_horizons}{mga}.pdf",
+            + "maps/static/network-gas/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.pdf",
         log:
             logs(
                 "plot_gas_network/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log"
@@ -128,7 +128,7 @@ if config["foresight"] != "perfect":
             regions=resources("regions_onshore_base_s_{clusters}.geojson"),
         output:
             RESULTS
-            + "maps/static/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}-balance_map_{carrier}.pdf",
+            + "maps/static/balance_map/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}_{carrier}.pdf",
         log:
             logs(
                 "plot_balance_map/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}_{carrier}.log"
@@ -155,7 +155,7 @@ if config["foresight"] != "perfect":
             regions=resources("regions_onshore_base_s_{clusters}.geojson"),
         output:
             RESULTS
-            + "maps/interactive/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}-balance_map_{carrier}.html",
+            + "maps/interactive/balance_map/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}_{carrier}.html",
         log:
             logs(
                 "plot_balance_map_interactive/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}_{carrier}.log"
@@ -195,9 +195,9 @@ if config["foresight"] != "perfect":
             ),
         output:
             temp_map=RESULTS
-            + "maps/static/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}-heat_source_temperature_map_{carrier}.html",
+            + "maps/static/heat_source/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_{carrier}-temperature.html",
             energy_map=RESULTS
-            + "maps/static/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}-heat_source_energy_map_{carrier}.html",
+            + "maps/static/heat_source/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_{carrier}-energy.html",
         log:
             logs(
                 "plot_heat_source_map/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_{carrier}.log"
@@ -221,7 +221,7 @@ if config["foresight"] == "perfect":
     def output_map_year(w):
         return {
             f"map_{year}": RESULTS
-            + "maps/static/base_s_{clusters}_{opts}_{sector_opts}-costs-all_"
+            + "maps/static/network-power/wildcards-{clusters}_{opts}_{sector_opts}_"
             + f"{year}.pdf"
             for year in config_provider("scenario", "planning_horizons")(w)
         }
@@ -250,33 +250,33 @@ rule make_summary:
         + "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.nc",
     output:
         nodal_costs=RESULTS
-        + "csvs/individual/nodal_costs_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
+        + "csvs/individual/nodal_costs/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
         nodal_capacities=RESULTS
-        + "csvs/individual/nodal_capacities_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
+        + "csvs/individual/nodal_capacities/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
         nodal_capacity_factors=RESULTS
-        + "csvs/individual/nodal_capacity_factors_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
+        + "csvs/individual/nodal_capacity_factors/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
         capacity_factors=RESULTS
-        + "csvs/individual/capacity_factors_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
+        + "csvs/individual/capacity_factors/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
         costs=RESULTS
-        + "csvs/individual/costs_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
+        + "csvs/individual/costs/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
         capacities=RESULTS
-        + "csvs/individual/capacities_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
+        + "csvs/individual/capacities/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
         curtailment=RESULTS
-        + "csvs/individual/curtailment_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
+        + "csvs/individual/curtailment/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
         energy=RESULTS
-        + "csvs/individual/energy_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
+        + "csvs/individual/energy/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
         energy_balance=RESULTS
-        + "csvs/individual/energy_balance_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
+        + "csvs/individual/energy_balance/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
         nodal_energy_balance=RESULTS
-        + "csvs/individual/nodal_energy_balance_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
+        + "csvs/individual/nodal_energy_balance/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
         prices=RESULTS
-        + "csvs/individual/prices_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
+        + "csvs/individual/prices/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
         weighted_prices=RESULTS
-        + "csvs/individual/weighted_prices_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
+        + "csvs/individual/weighted_prices/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
         market_values=RESULTS
-        + "csvs/individual/market_values_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
+        + "csvs/individual/market_values/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
         metrics=RESULTS
-        + "csvs/individual/metrics_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
+        + "csvs/individual/metrics/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
     log:
         logs(
             "make_summary/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log"
@@ -298,85 +298,85 @@ rule make_global_summary:
     input:
         nodal_costs=expand(
             RESULTS
-            + "csvs/individual/nodal_costs_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
+            + "csvs/individual/nodal_costs/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
             **scenario_wildcards(),
             allow_missing=True,
         ),
         nodal_capacities=expand(
             RESULTS
-            + "csvs/individual/nodal_capacities_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
+            + "csvs/individual/nodal_capacities/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
             **scenario_wildcards(),
             allow_missing=True,
         ),
         nodal_capacity_factors=expand(
             RESULTS
-            + "csvs/individual/nodal_capacity_factors_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
+            + "csvs/individual/nodal_capacity_factors/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
             **scenario_wildcards(),
             allow_missing=True,
         ),
         capacity_factors=expand(
             RESULTS
-            + "csvs/individual/capacity_factors_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
+            + "csvs/individual/capacity_factors/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
             **scenario_wildcards(),
             allow_missing=True,
         ),
         costs=expand(
             RESULTS
-            + "csvs/individual/costs_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
+            + "csvs/individual/costs/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
             **scenario_wildcards(),
             allow_missing=True,
         ),
         capacities=expand(
             RESULTS
-            + "csvs/individual/capacities_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
+            + "csvs/individual/capacities/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
             **scenario_wildcards(),
             allow_missing=True,
         ),
         curtailment=expand(
             RESULTS
-            + "csvs/individual/curtailment_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
+            + "csvs/individual/curtailment/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
             **scenario_wildcards(),
             allow_missing=True,
         ),
         energy=expand(
             RESULTS
-            + "csvs/individual/energy_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
+            + "csvs/individual/energy/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
             **scenario_wildcards(),
             allow_missing=True,
         ),
         energy_balance=expand(
             RESULTS
-            + "csvs/individual/energy_balance_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
+            + "csvs/individual/energy_balance/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
             **scenario_wildcards(),
             allow_missing=True,
         ),
         nodal_energy_balance=expand(
             RESULTS
-            + "csvs/individual/nodal_energy_balance_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
+            + "csvs/individual/nodal_energy_balance/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
             **scenario_wildcards(),
             allow_missing=True,
         ),
         prices=expand(
             RESULTS
-            + "csvs/individual/prices_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
+            + "csvs/individual/prices/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
             **scenario_wildcards(),
             allow_missing=True,
         ),
         weighted_prices=expand(
             RESULTS
-            + "csvs/individual/weighted_prices_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
+            + "csvs/individual/weighted_prices/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
             **scenario_wildcards(),
             allow_missing=True,
         ),
         market_values=expand(
             RESULTS
-            + "csvs/individual/market_values_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
+            + "csvs/individual/market_values/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
             **scenario_wildcards(),
             allow_missing=True,
         ),
         metrics=expand(
             RESULTS
-            + "csvs/individual/metrics_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
+            + "csvs/individual/metrics/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
             **scenario_wildcards(),
             allow_missing=True,
         ),
@@ -423,7 +423,7 @@ rule evaluate_features:
         clustered_pop_layout=resources("pop_layout_base_s_{clusters}.csv"),
     output:
         features=RESULTS
-        + "csvs/individual/features_s_{clusters}_{opts}_{sector_opts}{mga}.csv",
+        + "csvs/individual/features/wildcards-{clusters}_{opts}_{sector_opts}{mga}.csv",
     log:
         logs("evaluate_features/wildcards-{clusters}_{opts}_{sector_opts}{mga}.log"),
     benchmark:
@@ -451,7 +451,7 @@ rule evaluate_constraints:
         ),
     output:
         constraints=RESULTS
-        + "csvs/individual/constraints_s_{clusters}_{opts}_{sector_opts}{mga}.csv",
+        + "csvs/individual/constraints/wildcards-{clusters}_{opts}_{sector_opts}{mga}.csv",
     log:
         logs("evaluate_constraints/wildcards-{clusters}_{opts}_{sector_opts}{mga}.log"),
     benchmark:
@@ -480,7 +480,7 @@ rule evaluate_cost_recovery:
         clustered_pop_layout=resources("pop_layout_base_s_{clusters}.csv"),
     output:
         cost_recovery=RESULTS
-        + "csvs/individual/cost_recovery_s_{clusters}_{opts}_{sector_opts}{mga}.csv",
+        + "csvs/individual/cost_recovery/wildcards-{clusters}_{opts}_{sector_opts}{mga}.csv",
     log:
         logs(
             "evaluate_cost_recovery/wildcards-{clusters}_{opts}_{sector_opts}{mga}.log"
@@ -506,7 +506,7 @@ rule make_feature_summary:
     input:
         features=expand(
             RESULTS
-            + "csvs/individual/features_s_{clusters}_{opts}_{sector_opts}{mga}.csv",
+            + "csvs/individual/features/wildcards-{clusters}_{opts}_{sector_opts}{mga}.csv",
             **scenario_wildcards("planning_horizons"),
             allow_missing=True,
         ),
@@ -633,7 +633,7 @@ rule plot_balance_timeseries:
     output:
         directory(
             RESULTS
-            + "graphics/balance_timeseries/s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
+            + "graphics/balance_timeseries/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
         ),
     log:
         logs(
@@ -664,7 +664,7 @@ rule plot_heatmap_timeseries:
     output:
         directory(
             RESULTS
-            + "graphics/heatmap_timeseries/s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
+            + "graphics/heatmap_timeseries/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
         ),
     log:
         logs(
@@ -706,11 +706,11 @@ rule plot_base_statistics:
     output:
         **{
             f"{plot}_bar": RESULTS
-            + f"figures/statistics_{plot}_bar_base_s_{{clusters}}_elec_{{opts}}.pdf"
+            + f"figures/statistics/{plot}_bar/wildcards-{{clusters}}_elec_{{opts}}.pdf"
             for plot in STATISTICS_BARPLOTS
         },
         barplots_touch=RESULTS
-        + "figures/.statistics_plots_base_s_{clusters}_elec_{opts}",
+        + "figures/statistics/.plots_wildcards-{clusters}_elec_{opts}",
     params:
         plotting=config_provider("plotting"),
         barplots=STATISTICS_BARPLOTS,
@@ -743,7 +743,7 @@ rule plot_cop_profiles:
     input:
         cop_profiles=resources("cop_profiles_base_s_{clusters}_{planning_horizons}.nc"),
     output:
-        html=RESULTS + "graphs/cop_profiles_s_{clusters}_{planning_horizons}.html",
+        html=RESULTS + "graphs/cop_profiles/wildcards-{clusters}_{planning_horizons}.html",
     log:
         logs("plot_cop_profiles/wildcards-{clusters}_{planning_horizons}.log"),
     benchmark:
@@ -762,7 +762,7 @@ rule plot_interactive_bus_balance:
     output:
         directory=directory(
             RESULTS
-            + "graphics/interactive_bus_balance/s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
+            + "graphics/interactive_bus_balance/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
         ),
     log:
         logs(

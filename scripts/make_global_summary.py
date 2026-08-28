@@ -49,7 +49,7 @@ if __name__ == "__main__":
         summaries_dict = {
             (cluster, opt + sector_opt, *alternative, planning_horizon): "results/"
             + snakemake.params.RDIR
-            + f"csvs/individual/{kind}_s_{cluster}_{opt}_{sector_opt}_{planning_horizon}{suffix}.csv"
+            + f"csvs/individual/{kind}/wildcards-{cluster}_{opt}_{sector_opt}_{planning_horizon}{suffix}.csv"
             for cluster in snakemake.params.scenario["clusters"]
             for opt in snakemake.params.scenario["opts"]
             for sector_opt in snakemake.params.scenario["sector_opts"]

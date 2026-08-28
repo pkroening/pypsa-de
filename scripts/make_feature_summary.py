@@ -35,7 +35,7 @@ def pathway_files(scenario: dict, mga_wildcards: dict, rdir: str) -> dict[tuple,
     """
     return {
         (cluster, opt + sector_opt, *alternative): (
-            f"results/{rdir}csvs/individual/features_s_{cluster}_{opt}_{sector_opt}{suffix}.csv"
+            f"results/{rdir}csvs/individual/features/wildcards-{cluster}_{opt}_{sector_opt}{suffix}.csv"
         )
         for cluster in scenario["clusters"]
         for opt in scenario["opts"]
