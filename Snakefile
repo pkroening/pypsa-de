@@ -119,127 +119,127 @@ rule all:
             ),
             run=config["run"]["name"],
         ),
-        # expand(resources("maps/power-network.pdf"), run=config["run"]["name"]),
-        # expand(
-        #     resources("maps/power-network-s-{clusters}.pdf"),
-        #     run=config["run"]["name"],
-        #     **config["scenario"],
-        # ),
-        # expand(
-        #     RESULTS
-        #     + "maps/static/network-power/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.pdf",
-        #     run=config["run"]["name"],
-        #     **scenario_wildcards(),
-        # ),
-        # # COP profiles plots
-        # expand(
-        #     RESULTS
-        #     + "graphs/cop_profiles/wildcards-{clusters}_{planning_horizons}.html",
-        #     run=config["run"]["name"],
-        #     **config["scenario"],
-        # ),
-        # lambda w: expand(
-        #     (
-        #         RESULTS
-        #         + "maps/static/network-hydrogen/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.pdf"
-        #         if config_provider("sector", "H2_network")(w)
-        #         else []
-        #     ),
-        #     run=config["run"]["name"],
-        #     **scenario_wildcards(),
-        # ),
-        # lambda w: expand(
-        #     (
-        #         RESULTS
-        #         + "maps/static/network-gas/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.pdf"
-        #         if config_provider("sector", "gas_network")(w)
-        #         else []
-        #     ),
-        #     run=config["run"]["name"],
-        #     **scenario_wildcards(),
-        # ),
-        # expand(
-        #     RESULTS
-        #     + "graphics/balance_timeseries/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}",
-        #     run=config["run"]["name"],
-        #     **scenario_wildcards(),
-        # ),
-        # expand(
-        #     RESULTS
-        #     + "graphics/heatmap_timeseries/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}",
-        #     run=config["run"]["name"],
-        #     **scenario_wildcards(),
-        # ),
-        # # Explicitly list heat source types for temperature maps
-        # lambda w: expand(
-        #     (
-        #         RESULTS
-        #         + "maps/static/heat_source/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_river_water-temperature.html"
-        #         if config_provider("plotting", "enable_heat_source_maps")(w)
-        #         and "river_water"
-        #         in config_provider("sector", "heat_pump_sources", "urban central")(w)
-        #         else []
-        #     ),
-        #     **config["scenario"],
-        #     run=config["run"]["name"],
-        # ),
-        # lambda w: expand(
-        #     (
-        #         RESULTS
-        #         + "maps/static/heat_source/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_sea_water-temperature.html"
-        #         if config_provider("plotting", "enable_heat_source_maps")(w)
-        #         and "sea_water"
-        #         in config_provider("sector", "heat_pump_sources", "urban central")(w)
-        #         else []
-        #     ),
-        #     **config["scenario"],
-        #     run=config["run"]["name"],
-        # ),
-        # lambda w: expand(
-        #     (
-        #         RESULTS
-        #         + "maps/static/heat_source/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_ambient_air-temperature.html"
-        #         if config_provider("plotting", "enable_heat_source_maps")(w)
-        #         and "air"
-        #         in config_provider("sector", "heat_pump_sources", "urban central")(w)
-        #         else []
-        #     ),
-        #     **config["scenario"],
-        #     run=config["run"]["name"],
-        # ),
-        # # Only river_water has energy maps
-        # lambda w: expand(
-        #     (
-        #         RESULTS
-        #         + "maps/static/heat_source/energy/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_river_water.html"
-        #         if config_provider("plotting", "enable_heat_source_maps")(w)
-        #         and "river_water"
-        #         in config_provider("sector", "heat_pump_sources", "urban central")(w)
-        #         else []
-        #     ),
-        #     **config["scenario"],
-        #     run=config["run"]["name"],
-        # ),
-        # expand(
-        #     RESULTS
-        #     + "graphics/balance_timeseries/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}",
-        #     run=config["run"]["name"],
-        #     **scenario_wildcards(),
-        # ),
-        # expand(
-        #     RESULTS
-        #     + "graphics/heatmap_timeseries/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}",
-        #     run=config["run"]["name"],
-        #     **scenario_wildcards(),
-        # ),
-        # expand(
-        #     RESULTS
-        #     + "graphics/interactive_bus_balance/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}",
-        #     run=config["run"]["name"],
-        #     **scenario_wildcards(),
-        # ),
-        # lambda w: balance_map_paths("static", w),
-        # lambda w: balance_map_paths("interactive", w),
+        expand(resources("maps/power-network.pdf"), run=config["run"]["name"]),
+        expand(
+            resources("maps/power-network-s-{clusters}.pdf"),
+            run=config["run"]["name"],
+            **config["scenario"],
+        ),
+        expand(
+            RESULTS
+            + "maps/static/network-power/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.pdf",
+            run=config["run"]["name"],
+            **scenario_wildcards(),
+        ),
+        # COP profiles plots
+        expand(
+            RESULTS
+            + "graphs/cop_profiles/wildcards-{clusters}_{planning_horizons}.html",
+            run=config["run"]["name"],
+            **config["scenario"],
+        ),
+        lambda w: expand(
+            (
+                RESULTS
+                + "maps/static/network-hydrogen/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.pdf"
+                if config_provider("sector", "H2_network")(w)
+                else []
+            ),
+            run=config["run"]["name"],
+            **scenario_wildcards(),
+        ),
+        lambda w: expand(
+            (
+                RESULTS
+                + "maps/static/network-gas/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.pdf"
+                if config_provider("sector", "gas_network")(w)
+                else []
+            ),
+            run=config["run"]["name"],
+            **scenario_wildcards(),
+        ),
+        expand(
+            RESULTS
+            + "graphics/balance_timeseries/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}",
+            run=config["run"]["name"],
+            **scenario_wildcards(),
+        ),
+        expand(
+            RESULTS
+            + "graphics/heatmap_timeseries/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}",
+            run=config["run"]["name"],
+            **scenario_wildcards(),
+        ),
+        # Explicitly list heat source types for temperature maps
+        lambda w: expand(
+            (
+                RESULTS
+                + "maps/static/heat_source/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_river_water-temperature.html"
+                if config_provider("plotting", "enable_heat_source_maps")(w)
+                and "river_water"
+                in config_provider("sector", "heat_pump_sources", "urban central")(w)
+                else []
+            ),
+            **config["scenario"],
+            run=config["run"]["name"],
+        ),
+        lambda w: expand(
+            (
+                RESULTS
+                + "maps/static/heat_source/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_sea_water-temperature.html"
+                if config_provider("plotting", "enable_heat_source_maps")(w)
+                and "sea_water"
+                in config_provider("sector", "heat_pump_sources", "urban central")(w)
+                else []
+            ),
+            **config["scenario"],
+            run=config["run"]["name"],
+        ),
+        lambda w: expand(
+            (
+                RESULTS
+                + "maps/static/heat_source/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_ambient_air-temperature.html"
+                if config_provider("plotting", "enable_heat_source_maps")(w)
+                and "air"
+                in config_provider("sector", "heat_pump_sources", "urban central")(w)
+                else []
+            ),
+            **config["scenario"],
+            run=config["run"]["name"],
+        ),
+        # Only river_water has energy maps
+        lambda w: expand(
+            (
+                RESULTS
+                + "maps/static/heat_source/energy/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_river_water.html"
+                if config_provider("plotting", "enable_heat_source_maps")(w)
+                and "river_water"
+                in config_provider("sector", "heat_pump_sources", "urban central")(w)
+                else []
+            ),
+            **config["scenario"],
+            run=config["run"]["name"],
+        ),
+        expand(
+            RESULTS
+            + "graphics/balance_timeseries/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}",
+            run=config["run"]["name"],
+            **scenario_wildcards(),
+        ),
+        expand(
+            RESULTS
+            + "graphics/heatmap_timeseries/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}",
+            run=config["run"]["name"],
+            **scenario_wildcards(),
+        ),
+        expand(
+            RESULTS
+            + "graphics/interactive_bus_balance/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}",
+            run=config["run"]["name"],
+            **scenario_wildcards(),
+        ),
+        lambda w: balance_map_paths("static", w),
+        lambda w: balance_map_paths("interactive", w),
         # Thesis additions
         # expand(
         #     RESULTS
