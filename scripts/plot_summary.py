@@ -74,10 +74,50 @@ def check_tech_colors(tech_colors, keys):
         )
 
 
+def order_runs(df: pd.DataFrame) -> pd.DataFrame:
+    """
+    Sort the runs by horizon and objective, and name them by what tells them apart.
+
+    The cost optimum has neither alternative objective nor slack, so its header
+    cells are empty and read back as "Unnamed: ..." placeholders. Its slack is
+    padded with digit-wide figure spaces, so that the rotated labels line up.
+    """
+    df.columns = pd.MultiIndex.from_frame(
+        df.columns.to_frame(index=False).map(
+            lambda value: "" if str(value).startswith("Unnamed:") else str(value)
+        )
+    )
+    df = df.sort_index(
+        axis=1,
+        level=["cluster", "opt", "planning_horizon", "alternative_objectives", "slack"],
+    )
+
+    runs = df.columns.to_frame(index=False)
+    decimals = int(runs.slack.str.split(".").str[-1].str.len().max())
+    slack = (
+        pd.to_numeric(runs.pop("slack"), errors="coerce")
+        .map(lambda value: f"{value:.{decimals}f}", na_action="ignore")
+        .fillna(f"{'':\u2007>{decimals + 2}}")
+    )
+    objective = runs.pop("alternative_objectives").replace("", "cost-optimal")
+
+    context = runs.loc[:, runs.nunique() > 1]
+    df.columns = pd.Index(
+        (objective + " " + slack).str.cat(context, sep=" – "), name="run"
+    )
+    return df
+
+
+def run_width(df: pd.DataFrame) -> float:
+    """Widen the figure with the number of runs, to keep their labels apart."""
+    return max(12, 0.3 * df.shape[1])
+
+
 def plot_costs():
     cost_df = pd.read_csv(
         snakemake.input.costs, index_col=list(range(3)), header=list(range(n_header))
     )
+    cost_df = order_runs(cost_df)
 
     df = cost_df.groupby("carrier").sum()
 
@@ -105,13 +145,14 @@ def plot_costs():
 
     check_tech_colors(snakemake.params.plotting["tech_colors"], new_index)
 
-    fig, ax = plt.subplots(figsize=(12, 8))
+    fig, ax = plt.subplots(figsize=(run_width(df), 8))
 
     df.loc[new_index].T.plot(
         kind="bar",
         ax=ax,
         stacked=True,
         color=[snakemake.params.plotting["tech_colors"][i] for i in new_index],
+        fontsize=8,
     )
 
     handles, labels = ax.get_legend_handles_labels()
@@ -139,6 +180,7 @@ def plot_energy():
     energy_df = pd.read_csv(
         snakemake.input.energy, index_col=list(range(2)), header=list(range(n_header))
     )
+    energy_df = order_runs(energy_df)
 
     df = energy_df.groupby("carrier").sum()
 
@@ -161,7 +203,7 @@ def plot_energy():
     logger.info(f"Total energy of {round(df.sum().iloc[0])} TWh/a")
 
     if df.empty:
-        fig, ax = plt.subplots(figsize=(12, 8))
+        fig, ax = plt.subplots(figsize=(run_width(df), 8))
         fig.savefig(snakemake.output.energy, bbox_inches="tight")
         plt.close(fig)
         return
@@ -174,7 +216,7 @@ def plot_energy():
 
     check_tech_colors(snakemake.params.plotting["tech_colors"], new_index)
 
-    fig, ax = plt.subplots(figsize=(12, 8))
+    fig, ax = plt.subplots(figsize=(run_width(df), 8))
 
     logger.debug(df.loc[new_index])
 
@@ -183,6 +225,7 @@ def plot_energy():
         ax=ax,
         stacked=True,
         color=[snakemake.params.plotting["tech_colors"][i] for i in new_index],
+        fontsize=8,
     )
 
     handles, labels = ax.get_legend_handles_labels()
@@ -217,6 +260,7 @@ def plot_balances():
     balances_df = pd.read_csv(
         snakemake.input.balances, index_col=list(range(3)), header=list(range(n_header))
     )
+    balances_df = order_runs(balances_df)
 
     balances = {k: df for k, df in balances_df.groupby("bus_carrier")}
     balances["energy"] = balances_df.groupby(["component", "carrier"]).sum()
@@ -252,17 +296,16 @@ def plot_balances():
             df.index.difference(preferred_order)
         )
 
-        new_columns = df.columns.sort_values()
-
         check_tech_colors(snakemake.params.plotting["tech_colors"], new_index)
 
-        fig, ax = plt.subplots(figsize=(12, 8))
+        fig, ax = plt.subplots(figsize=(run_width(df), 8))
 
-        df.loc[new_index, new_columns].T.plot(
+        df.loc[new_index].T.plot(
             kind="bar",
             ax=ax,
             stacked=True,
             color=[snakemake.params.plotting["tech_colors"][i] for i in new_index],
+            fontsize=8,
         )
 
         handles, labels = ax.get_legend_handles_labels()
