@@ -128,7 +128,7 @@ if config["foresight"] != "perfect":
             regions=resources("regions_onshore_base_s_{clusters}.geojson"),
         output:
             RESULTS
-            + "maps/static/balance_map/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}_{carrier}.pdf",
+            + "balances/maps_static/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}_{carrier}.pdf",
         log:
             logs(
                 "plot_balance_map/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}_{carrier}.log"
@@ -155,7 +155,7 @@ if config["foresight"] != "perfect":
             regions=resources("regions_onshore_base_s_{clusters}.geojson"),
         output:
             RESULTS
-            + "maps/interactive/balance_map/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}_{carrier}.html",
+            + "balances/maps_interactive/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}_{carrier}.html",
         log:
             logs(
                 "plot_balance_map_interactive/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}_{carrier}.log"
@@ -561,8 +561,8 @@ rule plot_summary:
         co2=rules.retrieve_ghg_emissions.output["csv"],
     output:
         costs=RESULTS + "graphs/costs.pdf",
-        energy=RESULTS + "graphs/energy.pdf",
-        balances=RESULTS + "graphs/balances-energy.pdf",
+        energy=RESULTS + "balances/energy.pdf",
+        balances=RESULTS + "balances/summary_energy.pdf",
     log:
         logs("plot_summary.log"),
     threads: 2
@@ -635,7 +635,7 @@ rule plot_balance_timeseries:
     output:
         directory(
             RESULTS
-            + "graphics/balance_timeseries/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
+            + f"balances/timeseries/wildcards-{{clusters}}_{{opts}}_{{sector_opts}}_{{planning_horizons}}{{mga}}"
         ),
     log:
         logs(
@@ -766,7 +766,7 @@ rule plot_interactive_bus_balance:
     output:
         directory=directory(
             RESULTS
-            + "graphics/interactive_bus_balance/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
+            + "balances/buses/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
         ),
     log:
         logs(

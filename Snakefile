@@ -211,7 +211,7 @@ rule all:
         # Time series:
         expand(
             RESULTS
-            + "graphics/balance_timeseries/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}",
+            + "balances/timeseries/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}",
             run=config["run"]["name"],
             **scenario_wildcards(),
         ),
@@ -223,7 +223,7 @@ rule all:
         ),
         expand(
             RESULTS
-            + "graphics/interactive_bus_balance/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}",
+            + "balances/buses/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}",
             run=config["run"]["name"],
             **scenario_wildcards(),
         ),

@@ -6,6 +6,7 @@ Creates plots from summary CSV files.
 """
 
 import logging
+from pathlib import Path
 
 import matplotlib.gridspec as gridspec
 import matplotlib.pyplot as plt
@@ -287,9 +288,10 @@ def plot_balances():
             frameon=False,
         )
 
-        fig.savefig(
-            snakemake.output.balances[:-10] + bus_carrier + ".pdf", bbox_inches="tight"
-        )
+        out = Path(snakemake.output.balances)
+        fn = out.with_name(out.name.replace("energy", bus_carrier.replace(" ", "_")))
+        fn.parent.mkdir(parents=True, exist_ok=True)
+        fig.savefig(fn, bbox_inches="tight")
         plt.close(fig)
 
 

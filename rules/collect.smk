@@ -108,8 +108,8 @@ def balance_map_paths(kind, w):
 
     return expand(
         RESULTS
-        + f"maps/{kind}/balance_map/wildcards-{{clusters}}_{{opts}}_{{sector_opts}}_{{planning_horizons}}{{mga}}"
-        f"_{{carrier}}.{'pdf' if kind == 'static' else 'html'}",
+        + f"balances/maps_{kind}/wildcards-{{clusters}}_{{opts}}_{{sector_opts}}_{{planning_horizons}}{{mga}}_{{carrier}}"
+        f".{'pdf' if kind == 'static' else 'html'}",
         **scenario_wildcards(),
         run=config["run"]["name"],
         carrier=config_provider("plotting", cfg_key, "bus_carriers")(w),
