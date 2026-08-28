@@ -110,15 +110,15 @@ if config["foresight"] == "perfect":
 
 rule all:
     input:
-        expand(RESULTS + "graphs/costs.pdf", run=config["run"]["name"]),
-        lambda w: expand(
-            (
-                RESULTS + "csvs/cumulative_costs.csv"
-                if config_provider("foresight")(w) == "myopic"
-                else []
-            ),
-            run=config["run"]["name"],
-        ),
+        # expand(RESULTS + "graphs/costs.pdf", run=config["run"]["name"]),
+        # lambda w: expand(
+        #     (
+        #         RESULTS + "csvs/cumulative_costs.csv"
+        #         if config_provider("foresight")(w) == "myopic"
+        #         else []
+        #     ),
+        #     run=config["run"]["name"],
+        # ),
         # expand(resources("maps/power-network.pdf"), run=config["run"]["name"]),
         # expand(
         #     resources("maps/power-network-s-{clusters}.pdf"),
@@ -133,7 +133,8 @@ rule all:
         # ),
         # # COP profiles plots
         # expand(
-        #     RESULTS + "graphs/cop_profiles/wildcards-{clusters}_{planning_horizons}.html",
+        #     RESULTS
+        #     + "graphs/cop_profiles/wildcards-{clusters}_{planning_horizons}.html",
         #     run=config["run"]["name"],
         #     **config["scenario"],
         # ),
@@ -240,21 +241,21 @@ rule all:
         # lambda w: balance_map_paths("static", w),
         # lambda w: balance_map_paths("interactive", w),
         # Thesis additions
-        expand(
-            RESULTS
-            + "csvs/individual/constraints/wildcards-{clusters}_{opts}_{sector_opts}{mga}.csv",
-            run=config["run"]["name"],
-            **scenario_wildcards("planning_horizons"),
-        ),
-        expand(
-            RESULTS
-            + "csvs/individual/cost_recovery/wildcards-{clusters}_{opts}_{sector_opts}{mga}.csv",
-            run=config["run"]["name"],
-            **scenario_wildcards("planning_horizons"),
-        ),
-        expand(RESULTS + "csvs/features.csv", run=config["run"]["name"]),
-        expand(RESULTS + "pathways", run=config["run"]["name"]),
-        expand(RESULTS + "features", run=config["run"]["name"]),
+        # expand(
+        #     RESULTS
+        #     + "csvs/individual/constraints/wildcards-{clusters}_{opts}_{sector_opts}{mga}.csv",
+        #     run=config["run"]["name"],
+        #     **scenario_wildcards("planning_horizons"),
+        # ),
+        # expand(
+        #     RESULTS
+        #     + "csvs/individual/cost_recovery/wildcards-{clusters}_{opts}_{sector_opts}{mga}.csv",
+        #     run=config["run"]["name"],
+        #     **scenario_wildcards("planning_horizons"),
+        # ),
+        # expand(RESULTS + "csvs/features.csv", run=config["run"]["name"]),
+        # expand(RESULTS + "pathways", run=config["run"]["name"]),
+        # expand(RESULTS + "features", run=config["run"]["name"]),
         # Config + workflow
         RESULTS + "configs/.config.yaml",
         resources("workflow/dag_rulegraph.svg"),
