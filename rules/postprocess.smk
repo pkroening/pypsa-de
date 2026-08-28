@@ -534,7 +534,7 @@ rule make_cumulative_costs:
     input:
         costs=RESULTS + "csvs/costs.csv",
     output:
-        cumulative_costs=RESULTS + "csvs/cumulative_costs.csv",
+        cumulative_costs=RESULTS + "csvs/costs_cumulative.csv",
     log:
         logs("make_cumulative_costs.log"),
     benchmark:

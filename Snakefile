@@ -111,14 +111,14 @@ if config["foresight"] == "perfect":
 rule all:
     input:
         expand(RESULTS + "graphs/costs.pdf", run=config["run"]["name"]),
-        # lambda w: expand(
-        #     (
-        #         RESULTS + "csvs/cumulative_costs.csv"
-        #         if config_provider("foresight")(w) == "myopic"
-        #         else []
-        #     ),
-        #     run=config["run"]["name"],
-        # ),
+        lambda w: expand(
+            (
+                RESULTS + "csvs/costs_cumulative.csv"
+                if config_provider("foresight")(w) == "myopic"
+                else []
+            ),
+            run=config["run"]["name"],
+        ),
         # expand(resources("maps/power-network.pdf"), run=config["run"]["name"]),
         # expand(
         #     resources("maps/power-network-s-{clusters}.pdf"),
