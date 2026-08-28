@@ -371,6 +371,10 @@ mga:
 
 
 plotting:
+  # Autoscale, the defaults are meant for the whole EU
+  costs_max:
+  energy_min:
+  energy_max:
   interactive_bus_balance:
     bus_name_pattern:
     - "*DE*"
