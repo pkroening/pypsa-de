@@ -111,6 +111,14 @@ if config["foresight"] == "perfect":
 rule all:
     input:
         expand(RESULTS + "graphs/costs.pdf", run=config["run"]["name"]),
+        lambda w: expand(
+            (
+                RESULTS + "csvs/cumulative_costs.csv"
+                if config_provider("foresight")(w) == "myopic"
+                else []
+            ),
+            run=config["run"]["name"],
+        ),
         # expand(resources("maps/power-network.pdf"), run=config["run"]["name"]),
         # expand(
         #     resources("maps/power-network-s-{clusters}.pdf"),
@@ -149,14 +157,6 @@ rule all:
         #     run=config["run"]["name"],
         #     **scenario_wildcards(),
         # ),
-        lambda w: expand(
-            (
-                RESULTS + "csvs/cumulative_costs.csv"
-                if config_provider("foresight")(w) == "myopic"
-                else []
-            ),
-            run=config["run"]["name"],
-        ),
         # expand(
         #     RESULTS
         #     + "graphics/balance_timeseries/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}",
