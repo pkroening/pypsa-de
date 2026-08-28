@@ -132,14 +132,14 @@ rule all:
         ),
         expand(
             RESULTS
-            + "graphics/maps/static/network-power/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.pdf",
+            + "graphics/maps/network-power/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.pdf",
             run=config["run"]["name"],
             **scenario_wildcards(),
         ),
         lambda w: expand(
             (
                 RESULTS
-                + "graphics/maps/static/network-hydrogen/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.pdf"
+                + "graphics/maps/network-hydrogen/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.pdf"
                 if config_provider("sector", "H2_network")(w)
                 else []
             ),
@@ -149,7 +149,7 @@ rule all:
         lambda w: expand(
             (
                 RESULTS
-                + "graphics/maps/static/network-gas/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.pdf"
+                + "graphics/maps/network-gas/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.pdf"
                 if config_provider("sector", "gas_network")(w)
                 else []
             ),
@@ -160,7 +160,7 @@ rule all:
         lambda w: expand(
             (
                 RESULTS
-                + "graphics/maps/static/heat_source/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_river_water-temperature.html"
+                + "graphics/maps/heat_source/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_river_water-temperature.html"
                 if config_provider("plotting", "enable_heat_source_maps")(w)
                 and "river_water"
                 in config_provider("sector", "heat_pump_sources", "urban central")(w)
@@ -172,7 +172,7 @@ rule all:
         lambda w: expand(
             (
                 RESULTS
-                + "graphics/maps/static/heat_source/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_sea_water-temperature.html"
+                + "graphics/maps/heat_source/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_sea_water-temperature.html"
                 if config_provider("plotting", "enable_heat_source_maps")(w)
                 and "sea_water"
                 in config_provider("sector", "heat_pump_sources", "urban central")(w)
@@ -184,7 +184,7 @@ rule all:
         lambda w: expand(
             (
                 RESULTS
-                + "graphics/maps/static/heat_source/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_ambient_air-temperature.html"
+                + "graphics/maps/heat_source/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_ambient_air-temperature.html"
                 if config_provider("plotting", "enable_heat_source_maps")(w)
                 and "air"
                 in config_provider("sector", "heat_pump_sources", "urban central")(w)
@@ -197,7 +197,7 @@ rule all:
         lambda w: expand(
             (
                 RESULTS
-                + "graphics/maps/static/heat_source/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_river_water-energy.html"
+                + "graphics/maps/heat_source/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_river_water-energy.html"
                 if config_provider("plotting", "enable_heat_source_maps")(w)
                 and "river_water"
                 in config_provider("sector", "heat_pump_sources", "urban central")(w)

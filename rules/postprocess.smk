@@ -48,7 +48,7 @@ if config["foresight"] != "perfect":
             regions=resources("regions_onshore_base_s_{clusters}.geojson"),
         output:
             map=RESULTS
-            + "graphics/maps/static/network-power/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.pdf",
+            + "graphics/maps/network-power/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.pdf",
         log:
             logs(
                 "plot_power_network/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log"
@@ -75,7 +75,7 @@ if config["foresight"] != "perfect":
             regions=resources("regions_onshore_base_s_{clusters}.geojson"),
         output:
             map=RESULTS
-            + "graphics/maps/static/network-hydrogen/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.pdf",
+            + "graphics/maps/network-hydrogen/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.pdf",
         log:
             logs(
                 "plot_hydrogen_network/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log"
@@ -102,7 +102,7 @@ if config["foresight"] != "perfect":
             regions=resources("regions_onshore_base_s_{clusters}.geojson"),
         output:
             map=RESULTS
-            + "graphics/maps/static/network-gas/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.pdf",
+            + "graphics/maps/network-gas/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.pdf",
         log:
             logs(
                 "plot_gas_network/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log"
@@ -195,9 +195,9 @@ if config["foresight"] != "perfect":
             ),
         output:
             temp_map=RESULTS
-            + "graphics/maps/static/heat_source/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_{carrier}-temperature.html",
+            + "graphics/maps/heat_source/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_{carrier}-temperature.html",
             energy_map=RESULTS
-            + "graphics/maps/static/heat_source/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_{carrier}-energy.html",
+            + "graphics/maps/heat_source/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_{carrier}-energy.html",
         log:
             logs(
                 "plot_heat_source_map/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_{carrier}.log"
@@ -221,7 +221,7 @@ if config["foresight"] == "perfect":
     def output_map_year(w):
         return {
             f"map_{year}": RESULTS
-            + "graphics/maps/static/network-power/wildcards-{clusters}_{opts}_{sector_opts}_"
+            + "graphics/maps/network-power/wildcards-{clusters}_{opts}_{sector_opts}_"
             + f"{year}.pdf"
             for year in config_provider("scenario", "planning_horizons")(w)
         }
