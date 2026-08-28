@@ -176,84 +176,6 @@ def plot_costs():
     plt.close(fig)
 
 
-def plot_energy():
-    energy_df = pd.read_csv(
-        snakemake.input.energy, index_col=list(range(2)), header=list(range(n_header))
-    )
-    energy_df = order_runs(energy_df)
-
-    df = energy_df.groupby("carrier").sum()
-
-    # convert MWh to TWh
-    df = df / 1e6
-
-    df = df.groupby(df.index.map(rename_techs)).sum()
-
-    to_drop = df.index[
-        df.abs().max(axis=1) < snakemake.params.plotting["energy_threshold"]
-    ]
-
-    logger.info(
-        f"Dropping all technology with energy consumption or production below {snakemake.params['plotting']['energy_threshold']} TWh/a"
-    )
-    logger.debug(df.loc[to_drop])
-
-    df = df.drop(to_drop)
-
-    logger.info(f"Total energy of {round(df.sum().iloc[0])} TWh/a")
-
-    if df.empty:
-        fig, ax = plt.subplots(figsize=(run_width(df), 8))
-        fig.savefig(snakemake.output.energy, bbox_inches="tight")
-        plt.close(fig)
-        return
-
-    new_index = preferred_order.intersection(df.index).append(
-        df.index.difference(preferred_order)
-    )
-
-    # new_columns = df.columns.sort_values()
-
-    check_tech_colors(snakemake.params.plotting["tech_colors"], new_index)
-
-    fig, ax = plt.subplots(figsize=(run_width(df), 8))
-
-    logger.debug(df.loc[new_index])
-
-    df.loc[new_index].T.plot(
-        kind="bar",
-        ax=ax,
-        stacked=True,
-        color=[snakemake.params.plotting["tech_colors"][i] for i in new_index],
-        fontsize=8,
-    )
-
-    handles, labels = ax.get_legend_handles_labels()
-
-    handles.reverse()
-    labels.reverse()
-
-    ax.set_ylim(
-        [
-            snakemake.params.plotting["energy_min"],
-            snakemake.params.plotting["energy_max"],
-        ]
-    )
-
-    ax.set_ylabel("Energy [TWh/a]")
-
-    ax.set_xlabel("")
-
-    ax.grid(axis="x")
-
-    ax.legend(
-        handles, labels, ncol=1, loc="upper left", bbox_to_anchor=[1, 1], frameon=False
-    )
-
-    fig.savefig(snakemake.output.energy, bbox_inches="tight")
-    plt.close(fig)
-
-
 def plot_balances():
     co2_carriers = ["co2", "co2 stored", "process emissions"]
 
@@ -332,9 +254,7 @@ def plot_balances():
         )
 
         out = Path(snakemake.output.balances)
-        fn = out.with_name(out.name.replace("energy", bus_carrier.replace(" ", "_")))
-        fn.parent.mkdir(parents=True, exist_ok=True)
-        fig.savefig(fn, bbox_inches="tight")
+        fig.savefig(out.with_stem(f"{out.stem}_{bus_carrier.replace(' ', '_')}"), bbox_inches="tight")
         plt.close(fig)
 
 
@@ -562,8 +482,6 @@ if __name__ == "__main__":
     n_header = len(LEVELS)
 
     plot_costs()
-
-    plot_energy()
 
     plot_balances()
 

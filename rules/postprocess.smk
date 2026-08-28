@@ -555,14 +555,12 @@ rule make_cumulative_costs:
 rule plot_summary:
     input:
         costs=RESULTS + "csvs/costs.csv",
-        energy=RESULTS + "csvs/energy.csv",
         balances=RESULTS + "csvs/energy_balance.csv",
         eurostat=resources("eurostat_energy_balances.csv"),
         co2=rules.retrieve_ghg_emissions.output["csv"],
     output:
         costs=RESULTS + "costs/summary.pdf",
-        energy=RESULTS + "balances/energy.pdf",
-        balances=RESULTS + "balances/summary_energy.pdf",
+        balances=RESULTS + "balances/summary.pdf",
     log:
         logs("plot_summary.log"),
     threads: 2
