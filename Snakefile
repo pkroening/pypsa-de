@@ -235,7 +235,7 @@ rule all:
         # Heat maps:
         # expand(
         #     RESULTS
-        #     + "figures/heatmap_timeseries/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}",
+        #     + "figures/heatmaps/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}",
         #     run=config["run"]["name"],
         #     **scenario_wildcards(),
         # ),

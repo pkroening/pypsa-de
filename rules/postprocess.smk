@@ -665,7 +665,7 @@ rule plot_heatmap_timeseries:
     output:
         directory(
             RESULTS
-            + "figures/heatmap_timeseries/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
+            + "figures/heatmaps/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
         ),
     log:
         logs(
