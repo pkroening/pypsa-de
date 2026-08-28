@@ -255,8 +255,10 @@ rule all:
         expand(RESULTS + "csvs/features.csv", run=config["run"]["name"]),
         expand(RESULTS + "pathways", run=config["run"]["name"]),
         expand(RESULTS + "features", run=config["run"]["name"]),
-        # Config
+        # Config + workflow
         RESULTS + "configs/config.yaml",
+        resources("workflow/dag_rulegraph.svg"),
+        resources("workflow/dag_filegraph.svg"),
 
 
 rule create_scenarios:
@@ -312,10 +314,10 @@ rule rulegraph:
     input:
         config_file=rules.dump_config.output.config_file,
     output:
-        dot=resources("dag_rulegraph.dot"),
-        pdf=resources("dag_rulegraph.pdf"),
-        png=resources("dag_rulegraph.png"),
-        svg=resources("dag_rulegraph.svg"),
+        dot=resources("workflow/dag_rulegraph.dot"),
+        pdf=resources("workflow/dag_rulegraph.pdf"),
+        png=resources("workflow/dag_rulegraph.png"),
+        svg=resources("workflow/dag_rulegraph.svg"),
     params:
         default_target=workflow.default_target,  # track default target to ensure rule is re-triggered
     message:
@@ -351,10 +353,10 @@ rule filegraph:
     input:
         config_file=rules.dump_config.output.config_file,
     output:
-        dot=resources("dag_filegraph.dot"),
-        pdf=resources("dag_filegraph.pdf"),
-        png=resources("dag_filegraph.png"),
-        svg=resources("dag_filegraph.svg"),
+        dot=resources("workflow/dag_filegraph.dot"),
+        pdf=resources("workflow/dag_filegraph.pdf"),
+        png=resources("workflow/dag_filegraph.png"),
+        svg=resources("workflow/dag_filegraph.svg"),
     params:
         default_target=workflow.default_target,  # track default target to ensure rule is re-triggered
     message:
