@@ -6,8 +6,10 @@ run:
   name: "myopic-mga-test"
 
 countries:
+- BE
 - DE
 - FR
+- NL
 
 snapshots:
   start: "2013-01-01"
