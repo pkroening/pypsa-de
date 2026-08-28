@@ -198,11 +198,13 @@ def prepare_all_buses_data(
     ----------
     n : pypsa.Network
         PyPSA network
-    bus_name_pattern : str, optional
-        Shell-style pattern to filter bus names (e.g., 'DE*')
+    bus_name_pattern : str or list of str, optional
+        Shell-style pattern(s) to filter bus names (e.g., 'DE*'), a bus is kept
+        when it matches any of them.
         If set to "NONE_BY_DEFAULT", no buses will be selected.
     country : str, optional
         Country the study is about, narrowing the buses down to the ones it holds
+        next to the EU-wide and global ones, which carry no country
 
     Returns
     -------
@@ -218,11 +220,20 @@ def prepare_all_buses_data(
         )
         return buses_data
 
-    # Get all buses from the network
-    buses = n.buses[n.buses.country == country] if country else n.buses
+    # Get all buses from the network, keeping the EU-wide and global ones
+    buses = n.buses[n.buses.country.isin([country, ""])] if country else n.buses
     all_buses = list(buses.index)
     if bus_name_pattern:
-        all_buses = [bus for bus in all_buses if fnmatch.fnmatch(bus, bus_name_pattern)]
+        patterns = (
+            [bus_name_pattern]
+            if isinstance(bus_name_pattern, str)
+            else bus_name_pattern
+        )
+        all_buses = [
+            bus
+            for bus in all_buses
+            if any(fnmatch.fnmatch(bus, pattern) for pattern in patterns)
+        ]
     logger.info(
         f"Found {len(all_buses)} buses matching pattern '{bus_name_pattern}'"
         if bus_name_pattern
