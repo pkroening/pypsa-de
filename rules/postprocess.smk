@@ -128,7 +128,7 @@ if config["foresight"] != "perfect":
             regions=resources("regions_onshore_base_s_{clusters}.geojson"),
         output:
             RESULTS
-            + "figures/balances/maps_static/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}_{carrier}.pdf",
+            + "figures/balances/maps/static/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}_{carrier}.pdf",
         log:
             logs(
                 "plot_balance_map/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}_{carrier}.log"
@@ -155,7 +155,7 @@ if config["foresight"] != "perfect":
             regions=resources("regions_onshore_base_s_{clusters}.geojson"),
         output:
             RESULTS
-            + "figures/balances/maps_interactive/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}_{carrier}.html",
+            + "figures/balances/maps/interactive/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}_{carrier}.html",
         log:
             logs(
                 "plot_balance_map_interactive/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}_{carrier}.log"
