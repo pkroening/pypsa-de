@@ -256,7 +256,7 @@ rule all:
         expand(RESULTS + "pathways", run=config["run"]["name"]),
         expand(RESULTS + "features", run=config["run"]["name"]),
         # Config + workflow
-        RESULTS + "configs/config.yaml",
+        RESULTS + "configs/.config.yaml",
         resources("workflow/dag_rulegraph.svg"),
         resources("workflow/dag_filegraph.svg"),
 
@@ -300,7 +300,7 @@ rule purge:
 rule dump_config:
     """Dump the current Snakemake configuration to a YAML file for graph generation."""
     output:
-        config_file=RESULTS + "configs/config.yaml",
+        config_file=RESULTS + "configs/.config.yaml",
     priority: 101
     run:
         import yaml
