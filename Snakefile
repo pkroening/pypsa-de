@@ -257,9 +257,9 @@ rule all:
         # expand(RESULTS + "pathways", run=config["run"]["name"]),
         # expand(RESULTS + "features", run=config["run"]["name"]),
         # Config + workflow
-        RESULTS + "configs/.config.yaml",
-        resources("workflow/dag_rulegraph.svg"),
-        resources("workflow/dag_filegraph.svg"),
+        RESULTS + "workflow/config.yaml",
+        RESULTS + "workflow/dag_rulegraph.svg",
+        RESULTS + "workflow/dag_filegraph.svg",
 
 
 rule create_scenarios:
@@ -301,7 +301,7 @@ rule purge:
 rule dump_config:
     """Dump the current Snakemake configuration to a YAML file for graph generation."""
     output:
-        config_file=RESULTS + "configs/.config.yaml",
+        config_file=RESULTS + "workflow/config.yaml",
     priority: 101
     run:
         import yaml
@@ -315,10 +315,10 @@ rule rulegraph:
     input:
         config_file=rules.dump_config.output.config_file,
     output:
-        dot=resources("workflow/dag_rulegraph.dot"),
-        pdf=resources("workflow/dag_rulegraph.pdf"),
-        png=resources("workflow/dag_rulegraph.png"),
-        svg=resources("workflow/dag_rulegraph.svg"),
+        dot=RESULTS + "workflow/dag_rulegraph.dot",
+        pdf=RESULTS + "workflow/dag_rulegraph.pdf",
+        png=RESULTS + "workflow/dag_rulegraph.png",
+        svg=RESULTS + "workflow/dag_rulegraph.svg",
     params:
         default_target=workflow.default_target,  # track default target to ensure rule is re-triggered
     message:
@@ -354,10 +354,10 @@ rule filegraph:
     input:
         config_file=rules.dump_config.output.config_file,
     output:
-        dot=resources("workflow/dag_filegraph.dot"),
-        pdf=resources("workflow/dag_filegraph.pdf"),
-        png=resources("workflow/dag_filegraph.png"),
-        svg=resources("workflow/dag_filegraph.svg"),
+        dot=RESULTS + "workflow/dag_filegraph.dot",
+        pdf=RESULTS + "workflow/dag_filegraph.pdf",
+        png=RESULTS + "workflow/dag_filegraph.png",
+        svg=RESULTS + "workflow/dag_filegraph.svg",
     params:
         default_target=workflow.default_target,  # track default target to ensure rule is re-triggered
     message:
