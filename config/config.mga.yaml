@@ -107,10 +107,10 @@ scenario:
   - min-equality_investment
 
   # Onshore wind, per the potential it hosts itself
-  - min-equality_wind_potential
-  - min-equality_wind_potential_R0.001
+  # - min-equality_wind_potential
+  # - min-equality_wind_potential_R0.001
   - min-equality_wind_potential_R0.01
-  - min-equality_wind_potential_R0.1
+  # - min-equality_wind_potential_R0.1
 
   # Onshore wind, as it stands, over the regions
   # - min-equality_wind_absolute
@@ -121,13 +121,13 @@ scenario:
   # Onshore wind, per head
   # - min-equality_wind_capita
   # - min-equality_wind_capita_R100
-  # - min-equality_wind_capita_R1000
+  - min-equality_wind_capita_R1000
   # - min-equality_wind_capita_R10000
 
   # Onshore wind, per the electricity industry draws
   # - min-equality_wind_industry
   # - min-equality_wind_industry_R100
-  # - min-equality_wind_industry_R1000
+  - min-equality_wind_industry_R1000
   # - min-equality_wind_industry_R10000
 
   # Onshore and offshore wind, per the potential it hosts itself
@@ -135,24 +135,6 @@ scenario:
   # - min-equality_wind_all_potential_R0.001
   # - min-equality_wind_all_potential_R0.01
   # - min-equality_wind_all_potential_R0.1
-
-  # Onshore and offshore wind, as it stands, over the regions
-  # - min-equality_wind_all_absolute
-  # - min-equality_wind_all_absolute_R100
-  # - min-equality_wind_all_absolute_R1000
-  # - min-equality_wind_all_absolute_R10000
-
-  # Onshore and offshore wind, per head
-  # - min-equality_wind_all_capita
-  # - min-equality_wind_all_capita_R100
-  # - min-equality_wind_all_capita_R1000
-  # - min-equality_wind_all_capita_R10000
-
-  # Onshore and offshore wind, per the electricity industry draws
-  # - min-equality_wind_all_industry
-  # - min-equality_wind_all_industry_R100
-  # - min-equality_wind_all_industry_R1000
-  # - min-equality_wind_all_industry_R10000
 
   # Solar, per the potential it hosts itself
   # - min-equality_solar_potential
