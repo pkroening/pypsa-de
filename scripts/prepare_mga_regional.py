@@ -7,10 +7,8 @@ import pandas as pd
 import pypsa
 from pypsa.descriptors import nominal_attrs
 
-from scripts._regional import (
-    country_grouper,
-    get_buses_of_country,
-)
+from scripts.regional.buses import get_buses_of_country
+from scripts.regional.components import country_grouper
 
 logger = logging.getLogger(__name__)
 

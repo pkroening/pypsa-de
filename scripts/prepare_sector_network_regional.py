@@ -17,7 +17,8 @@ from scripts._helpers import (
     set_scenario_config,
     update_config_from_wildcards,
 )
-from scripts._regional import country_grouper, national_name
+from scripts.regional.buses import national_name
+from scripts.regional.components import country_grouper
 
 logger = logging.getLogger(__name__)
 

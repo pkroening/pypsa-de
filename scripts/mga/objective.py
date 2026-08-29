@@ -15,7 +15,6 @@ import numpy as np
 import pandas as pd
 import pypsa
 
-from scripts._regional import build_co2_expression, split_expression_by_country
 from scripts.mga.features.cost import build_cost_expression
 from scripts.mga.features.equality.measures import measures_equality
 from scripts.mga.features.equality.objective import (
@@ -29,6 +28,8 @@ from scripts.mga.nearoptimal import (
     COST_WEIGHT,
     OBJECTIVE_SCALE,
 )
+from scripts.regional.co2 import build_co2_expression
+from scripts.regional.split import split_expression_by_country
 
 logger = logging.getLogger(__name__)
 

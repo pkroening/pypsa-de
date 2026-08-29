@@ -24,11 +24,11 @@ from scripts._helpers import (
     set_scenario_config,
     update_config_from_wildcards,
 )
-from scripts._regional import national_buses
 from scripts.add_electricity import sanitize_carriers
 from scripts.build_energy_totals import cartesian
 from scripts.definitions.heat_system import HeatSystem
 from scripts.prepare_sector_network import cluster_heat_buses, define_spatial
+from scripts.regional.buses import national_buses
 
 logger = logging.getLogger(__name__)
 cc = coco.CountryConverter()

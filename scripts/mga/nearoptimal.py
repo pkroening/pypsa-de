@@ -15,13 +15,13 @@ import logging
 import pandas as pd
 import pypsa
 
-from scripts._regional import (
-    country_grouper,
+from scripts.mga.features.cost import build_cost_expression
+from scripts.regional.components import country_grouper
+from scripts.regional.split import (
     group_expression_by_country,
     split_df_by_country,
     split_expression_by_country,
 )
-from scripts.mga.features.cost import build_cost_expression
 
 logger = logging.getLogger(__name__)
 

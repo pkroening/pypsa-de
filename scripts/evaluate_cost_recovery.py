@@ -29,7 +29,6 @@ import pandas as pd
 import pypsa
 
 from scripts._helpers import configure_logging, set_scenario_config
-from scripts._regional import country_grouper
 from scripts.mga.features.equality.measured import equality_contributions
 from scripts.mga.features.equality.measures import measures_equality
 from scripts.mga.features.imports import measures_imports
@@ -41,6 +40,7 @@ from scripts.mga.naming import (
 )
 from scripts.mga.nearoptimal import near_optimal_mu
 from scripts.mga.population import read_population
+from scripts.regional.components import country_grouper
 
 logger = logging.getLogger(__name__)
 

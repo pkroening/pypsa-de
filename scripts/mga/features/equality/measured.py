@@ -8,7 +8,6 @@ What the regions of a solved network carry, and what the objective charged them 
 import pandas as pd
 import pypsa
 
-from scripts._regional import location_grouper
 from scripts.mga.features.equality.measures import (
     EQUALITY_INVESTMENT,
     EQUALITY_MEASURES,
@@ -18,6 +17,7 @@ from scripts.mga.features.equality.measures import (
 from scripts.mga.features.equality.shares import POTENTIAL, equality_shares
 from scripts.mga.labels import INDEX, STATIC, TOTAL
 from scripts.mga.weights import solved_values
+from scripts.regional.components import location_grouper
 
 
 def measured_shares(

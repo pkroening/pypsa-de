@@ -14,8 +14,8 @@ import pandas as pd
 import pypsa
 from pypsa.statistics import port_efficiency
 
-from scripts._regional import country_grouper
 from scripts.mga.labels import ELECTRICITY_CARRIERS, STATIC
+from scripts.regional.components import country_grouper
 
 
 def carrier_weights(static: pd.DataFrame, carriers: dict | None) -> pd.Series:

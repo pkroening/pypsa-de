@@ -28,7 +28,6 @@ from scripts._helpers import (
     set_scenario_config,
     update_config_from_wildcards,
 )
-from scripts._regional import NATIONAL_CO2_LIMIT, national_co2_limit_name
 from scripts.add_electricity import (
     attach_storageunits,
     attach_stores,
@@ -42,6 +41,7 @@ from scripts.build_transport_demand import transport_degree_factor
 from scripts.definitions.heat_sector import HeatSector
 from scripts.definitions.heat_system import HeatSystem
 from scripts.prepare_network import maybe_adjust_costs_and_potentials
+from scripts.regional.co2 import NATIONAL_CO2_LIMIT, national_co2_limit_name
 
 spatial = SimpleNamespace()
 logger = logging.getLogger(__name__)

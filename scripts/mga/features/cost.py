@@ -11,7 +11,7 @@ import pandas as pd
 import pypsa
 from linopy.expressions import LinearExpression
 
-from scripts._regional import country_grouper
+from scripts.regional.components import country_grouper
 
 
 def build_cost_expression(

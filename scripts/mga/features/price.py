@@ -14,10 +14,10 @@ import logging
 import pandas as pd
 import pypsa
 
-from scripts._regional import country_grouper, get_cross_border_components
 from scripts.mga.labels import ELECTRICITY_CARRIERS, TOTAL
 from scripts.mga.nearoptimal import near_optimal_country, near_optimal_mu
 from scripts.mga.weights import electricity_buses
+from scripts.regional.components import country_grouper, get_cross_border_components
 
 logger = logging.getLogger(__name__)
 

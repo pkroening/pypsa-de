@@ -15,7 +15,8 @@ import pypsa
 import seaborn as sns
 
 from scripts._helpers import configure_logging, get_snapshots, set_scenario_config
-from scripts._regional import country_grouper, select_country
+from scripts.regional.components import country_grouper
+from scripts.regional.split import select_country
 
 logger = logging.getLogger(__name__)
 

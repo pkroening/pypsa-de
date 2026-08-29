@@ -17,8 +17,9 @@ import pandas as pd
 import pypsa
 
 from scripts._helpers import configure_logging, set_scenario_config
-from scripts._regional import country_grouper, location_grouper, select_country
 from scripts.mga.nearoptimal import near_optimal_mu
+from scripts.regional.components import country_grouper, location_grouper
+from scripts.regional.split import select_country
 
 idx = pd.IndexSlice
 logger = logging.getLogger(__name__)

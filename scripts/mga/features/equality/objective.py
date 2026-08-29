@@ -17,13 +17,14 @@ import pandas as pd
 import pypsa
 from linopy import LinearExpression, QuadraticExpression, merge
 
-from scripts._regional import group_expression_by_country, location_grouper
 from scripts.mga.features.equality.measures import (
     EQUALITY_INVESTMENT,
     parse_denominator,
 )
 from scripts.mga.features.equality.shares import equality_shares
 from scripts.mga.naming import parse_feature
+from scripts.regional.components import location_grouper
+from scripts.regional.split import group_expression_by_country
 
 logger = logging.getLogger(__name__)
 

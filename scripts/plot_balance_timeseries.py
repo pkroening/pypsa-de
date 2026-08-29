@@ -18,7 +18,7 @@ import pypsa
 from tqdm import tqdm
 
 from scripts._helpers import configure_logging, get_snapshots, set_scenario_config
-from scripts._regional import select_country
+from scripts.regional.split import select_country
 
 logger = logging.getLogger(__name__)
 
