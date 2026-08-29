@@ -3,8 +3,14 @@
 # SPDX-License-Identifier: MIT
 rule add_existing_baseyear:
     input:
-        network=resources(
-            "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.nc"
+        network=lambda w: resources(
+            "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}"
+            + (
+                "_regional"
+                if config_provider("sector", "regionalise_eu_buses")(w)
+                else ""
+            )
+            + ".nc"
         ),
         powerplants=resources("powerplants_s_{clusters}.csv"),
         busmap_s=resources("busmap_base_s.csv"),

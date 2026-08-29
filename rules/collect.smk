@@ -54,9 +54,15 @@ rule prepare_elec_networks:
 
 rule prepare_sector_networks:
     input:
-        expand(
+        lambda w: expand(
             resources(
-                "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.nc"
+                "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}"
+                + (
+                    "_regional"
+                    if config_provider("sector", "regionalise_eu_buses")(w)
+                    else ""
+                )
+                + ".nc"
             ),
             **config["scenario"],
             run=config["run"]["name"],
