@@ -29,14 +29,13 @@ New, thesis-only files:
   (`cost.py`, `carbon.py`, `price.py`, `imports.py`, `weighted.py` and the
   `equality/` subpackage), the machinery around them beside it
   (`labels.py`, `naming.py`, `weights.py`, `registry.py`, `objective.py`,
-  `nearoptimal.py`, `population.py`, `plot.py`),
+  `nearoptimal.py`, `foreign.py`, `population.py`, `plot.py`),
 - MGA configuration and entry points:
   `config/config.mga.yaml`,
   `config/test/config.mga.yaml`,
   `scripts/prepare_mga.py`,
-  `scripts/prepare_mga_regional.py`,
-- Regionalisation of EU-wide buses:
-  `scripts/_regional.py`,
+- Regionalisation of EU-wide buses, `scripts/regional/`:
+  `buses.py`, `components.py`, `split.py`, `co2.py`, and the entry point
   `scripts/prepare_sector_network_regional.py`,
 - Feature evaluation:
   `scripts/evaluate_features.py`,
@@ -51,9 +50,11 @@ New, thesis-only files:
 
 A feature belongs to a family module if it changes when that feature's definition
 changes; it belongs beside them if it changes when the optimisation machinery does.
-The layering runs `labels`/`naming`/`weights` -> `features/*` -> `registry` ->
-`objective`, so a family may reach down but the machinery reaches a family only
-through `registry`. `scripts/mga/features/__init__.py` stays empty to keep that
+The layering runs `scripts/regional/` -> `labels`/`naming`/`weights` ->
+`features/*` -> `registry` -> `objective`, so a family may reach down but the
+machinery reaches a family only through `registry`. Nothing under
+`scripts/regional/` may import from `scripts/mga/`; upstream scripts depend on it
+too. `scripts/mga/features/__init__.py` stays empty to keep that
 acyclic. `prepare_mga.py` keeps its name because `solve_network` loads it by path
 and calls the function named after the file.
 
@@ -78,6 +79,8 @@ Upstream files carrying thesis modifications:
   `scripts/make_global_summary.py`,
   `scripts/make_cumulative_costs.py`,
   `scripts/plot_summary.py`,
+  `scripts/plot_balance_timeseries.py`,
+  `scripts/plot_heatmap_timeseries.py`,
 - Configuration:
   `config/config.default.yaml`,
   `scripts/lib/validation/config/solving.py`
