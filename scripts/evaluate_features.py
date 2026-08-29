@@ -32,6 +32,7 @@ from scripts._mga import (
     get_feature_weights,
     measures_equality,
     measures_imports,
+    near_optimal_country,
     near_optimal_mu,
     objective_weights,
     parse_feature,
@@ -436,13 +437,19 @@ def price_features(n: pypsa.Network) -> dict[str, pd.Series]:
     alternative is. A run whose row does not bind is left without prices.
 
     Averaged over what the loads on the electricity buses of a country pay, so that an
-    hour weighs as much as is consumed in it, and over all of them for the total.
+    hour weighs as much as is consumed in it.
 
     Only the country the study is about is priced this way. A national objective leaves
     the costs of a neighbour in the run only through the row bounding them, see
     `set_mga_constraints`, so its prices come out scaled by the ratio of the two
     multipliers rather than in currency, and are far below what a market would pay
     wherever that row is slack. `evaluate_constraints` reports the ratio.
+
+    A total is the price over all of them and is therefore one only where they share a
+    scale, see `near_optimal_country`: over the whole network of a cost optimal run, and
+    of a run held near the cost optimum by a row over that whole network. Averaging the
+    countries of a national run would divide what they pay in currency by what its
+    neighbours pay on a scale of their own, so that run reports no total.
 
     Parameters
     ----------
@@ -466,7 +473,9 @@ def price_features(n: pypsa.Network) -> dict[str, pd.Series]:
 
     mu = near_optimal_mu(n)
     price = paid.div(demand) / mu
-    price[TOTAL] = paid.sum() / demand.sum() / mu
+    price[TOTAL] = (
+        float("nan") if near_optimal_country(n) else paid.sum() / demand.sum() / mu
+    )
 
     return {"electricity_price": price}
 

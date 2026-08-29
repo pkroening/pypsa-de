@@ -137,6 +137,35 @@ def near_optimal_mu(n: pypsa.Network) -> float:
     return float(mu + rows.at[home[0], COST_WEIGHT])
 
 
+def near_optimal_country(n: pypsa.Network) -> str | None:
+    """
+    The country a solved network is held near the cost optimum of.
+
+    What `near_optimal_mu` states in currency and, with it, the one region of the run a
+    price may be read for: a neighbour enters the objective only through the row
+    bounding its own costs, see `set_mga_constraints`, so its multipliers come out on a
+    scale of their own. A row over the whole network prices every country alike and
+    names none, which is what the missing country stands for, and so does a cost optimal
+    run carrying no row at all.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Solved network
+
+    Returns
+    -------
+    str | None
+        Country the run belongs to, none where every country is on the same scale
+    """
+    rows = n.global_constraints
+    home = rows.index[rows["type"] == NEAR_COST_OPTIMALITY]
+    if home.empty or home[0] == NEAR_COST_OPTIMALITY:
+        return None
+
+    return home[0].removeprefix(f"{NEAR_COST_OPTIMALITY}_")
+
+
 def mga_wildcards(scenario: dict) -> dict[tuple[str, str], str]:
     """
     The `{mga}` wildcard of the cost optimal run and of every near optimal one.
