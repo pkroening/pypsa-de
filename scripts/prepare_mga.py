@@ -908,7 +908,11 @@ def add_headroom(value: float, slack: float) -> float:
 
 def set_mga_constraints(
     n: pypsa.Network,
-    snakemake,
+    network_opt: str,
+    country: str | None,
+    slack: float,
+    slack_foreign: float | None = None,
+    constraint_factor: float | None = None,
 ) -> None:
     """
     Constrain the system costs to stay within the slack around the cost optimum.
@@ -952,21 +956,21 @@ def set_mga_constraints(
     ----------
     n : pypsa.Network
         Network to be optimized
-    snakemake
+    network_opt : str
+        Path of the cost-optimal network the bounds are read off, opened here and
+        dropped again rather than held next to the model
+    country : str | None
+        Country the study is about, or None for a study without one
+    slack : float
+        Room the country gets to deviate from its cost optimum, of the horizon
+    slack_foreign : float | None
+        Room a neighbour gets, or None to give it the room of the country
+    constraint_factor : float | None
+        Scaling of the rows, see `cost_row_factor`
     """
     m = n.model
 
-    factor = cost_row_factor(snakemake.params.constraint_factor)
-    slack = float(snakemake.wildcards.slack)
-    if snakemake.params.foresight == "myopic":
-        slack = calculate_slack_myopic(
-            slack,
-            snakemake.params.slack_initial_fraction,
-            int(snakemake.wildcards.planning_horizons),
-            snakemake.params.planning_horizons,
-        )
-
-    slack_foreign = snakemake.params.slack_foreign
+    factor = cost_row_factor(constraint_factor)
     slack_foreign = slack if slack_foreign is None else float(slack_foreign)
 
     def calc_bound(capex: pd.Series, opex: pd.Series) -> float:
@@ -978,7 +982,7 @@ def set_mga_constraints(
         return add_headroom(bound, slack)
 
     # Get cost-optimal network and values
-    n_opt = pypsa.Network(snakemake.input.network_opt)
+    n_opt = pypsa.Network(network_opt)
     capex = n_opt.statistics.capex(groupby=country_grouper, groupby_method="sum")
     opex = n_opt.statistics.opex(groupby=country_grouper, groupby_method="sum")
 
@@ -987,7 +991,6 @@ def set_mga_constraints(
     opex_expr = build_cost_expression(n, "opex")
 
     # Check whether to split by country
-    country = snakemake.params.country
     if country:
         capex_home, _ = split_df_by_country(capex, country)
         opex_home, opex_foreign = split_df_by_country(opex, country)
@@ -1160,7 +1163,23 @@ def prepare_mga(
     country = snakemake.params.country
     tolerance = reduced_cost_tolerance(snakemake.params.solving)
 
-    set_mga_constraints(n, snakemake)
+    slack = float(snakemake.wildcards.slack)
+    if snakemake.params.foresight == "myopic":
+        slack = calculate_slack_myopic(
+            slack,
+            snakemake.params.slack_initial_fraction,
+            int(snakemake.wildcards.planning_horizons),
+            snakemake.params.planning_horizons,
+        )
+
+    set_mga_constraints(
+        n,
+        snakemake.input.network_opt,
+        country,
+        slack,
+        snakemake.params.slack_foreign,
+        snakemake.params.constraint_factor,
+    )
     annotations = set_mga_objective(
         n,
         snakemake.params.objective_weights,
