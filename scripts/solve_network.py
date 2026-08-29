@@ -50,8 +50,8 @@ from scripts._helpers import (
     set_scenario_config,
     update_config_from_wildcards,
 )
+from scripts.mga.foreign import fix_foreign_countries
 from scripts.mga.nearoptimal import unscale_constraint_duals
-from scripts.prepare_mga_regional import prepare_mga_regional
 from scripts.regional.co2 import add_national_co2_limits
 
 logger = logging.getLogger(__name__)
@@ -1529,7 +1529,7 @@ if __name__ == "__main__":
 
     mga = "alternative_objectives" in snakemake.wildcards.keys()
     if mga and snakemake.params.country:
-        prepare_mga_regional(n, snakemake)
+        fix_foreign_countries(n, snakemake.input.network_opt, snakemake.params.country)
 
     # Determine solve mode
     rolling_horizon = cf_solving.get("rolling_horizon", False)

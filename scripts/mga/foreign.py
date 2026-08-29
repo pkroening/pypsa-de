@@ -1,6 +1,15 @@
 # SPDX-FileCopyrightText: Peter Kröning
 #
 # SPDX-License-Identifier: MIT
+"""
+Holding the foreign countries at their cost optimum.
+
+Only the country the study is about is free to deviate: abroad the cost-optimal
+capacities are fixed and may merely be redispatched, within the room
+`scripts.mga.nearoptimal` gives a neighbour to serve what the country shifts across
+the border.
+"""
+
 import logging
 
 import pandas as pd
@@ -139,9 +148,10 @@ def fix_capacities_with_headroom(
         logger.info(message)
 
 
-def prepare_mga_regional(
+def fix_foreign_countries(
     n: pypsa.Network,
-    snakemake,
+    network_opt: str,
+    country: str,
 ) -> None:
     """
     Replace every foreign country by the cost-optimal network.
@@ -154,14 +164,16 @@ def prepare_mga_regional(
     ----------
     n : pypsa.Network
         Network to be optimized, modified in place
-    snakemake
+    network_opt : str
+        Path of the cost-optimal network the foreign countries are taken from
+    country : str
+        Country the study is about, the only one left free
     """
-    country = snakemake.params.country
     buses_home, buses_foreign = get_buses_of_country(
         n=n, country=country, eu_assignment="home"
     )
 
-    n_opt = pypsa.Network(snakemake.input.network_opt)
+    n_opt = pypsa.Network(network_opt)
     fix_capacities_with_headroom(n_opt)
     if set(n.buses.index) != set(n_opt.buses.index):
         raise IndexError(
