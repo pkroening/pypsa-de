@@ -13,7 +13,8 @@ import pandas as pd
 import pypsa
 
 # Transmission and distribution make up one electricity pool per region: the link
-# between them never crosses a border and rooftop generation is not left out
+# between them never crosses a border and rooftop generation is not left out. DC is
+# a carrier of the links between AC buses, not of a bus, so it needs no entry here
 ELECTRICITY_CARRIERS: list[str] = ["AC", "low voltage"]
 
 
