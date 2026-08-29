@@ -70,6 +70,8 @@ BUILT_IN_UNITS = {
     "co2_electricity_exported": "t/a",
     "co2_electricity_consumed": "t/a",
     "electricity_price": "EUR/MWh",
+    "electricity_price_transmission": "EUR/MWh",
+    "electricity_import_share": "-",
 }
 
 
