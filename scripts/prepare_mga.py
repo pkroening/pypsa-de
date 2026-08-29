@@ -9,6 +9,7 @@ import pypsa
 from linopy import LinearExpression, QuadraticExpression, merge
 
 from scripts._mga import (
+    COST_WEIGHT,
     EQUALITY_INVESTMENT,
     FOREIGN_COST_OPTIMALITY,
     MU_FLOOR,
@@ -846,29 +847,28 @@ def set_mga_constraints(
         )
 
 
-def set_mu_floor(
+def annotate_cost_row(
     n: pypsa.Network,
     tolerance: float,
     constraint_factor: float | None,
     weight: float,
 ) -> None:
     """
-    Record what passes for a multiplier of zero on the near optimal cost row.
+    Record how the multiplier of the near optimal cost row is to be read.
 
-    The rate a run states its results in currency at, see `near_optimal_mu`, is only
-    worth dividing by while it stands out from what the run puts on cost for reasons of
-    its own. Two of those are known once the problem is built, and the larger one is
-    written onto the row of the country.
+    What a run puts on cost is the multiplier of its budget and the weight the
+    regularisation prices cost with anyway, see `regularise_with_cost`, so
+    `near_optimal_mu` adds the two rather than dividing by the multiplier alone. The
+    weight is written onto the row of the country for it, `COST_WEIGHT`, and with it
+    what the multiplier has to stand out against before it is read at all, `MU_FLOOR`.
 
-    The solver resolves a reduced cost down to `tolerance`, on the row as it is scaled,
-    see `cost_row_factor`, so `unscale_constraint_duals` carries that into a multiplier
-    of `tolerance` times the factor. Below it the sign of the multiplier is a coin toss,
-    a barrier having no basis to put an inactive row exactly at zero.
-
-    The regularisation prices cost at `weight` on its own, see `regularise_with_cost`,
-    so that a run keeps steering long after the budget stops binding. A multiplier under
-    it says the budget moves the design less than a term added to break a degeneracy,
-    and what it would convert are the prices of that term.
+    The floor is the larger of two amounts a multiplier says nothing below. The solver
+    resolves a reduced cost down to `tolerance`, on the row as it is scaled, see
+    `cost_row_factor`, so `unscale_constraint_duals` carries that into a multiplier of
+    `tolerance` times the factor; under it the sign is a coin toss, a barrier having no
+    basis to put an inactive row exactly at zero. And under the weight itself the budget
+    moves the design less than a term added to break a degeneracy does, so what a rate
+    resting on it converts are the prices of that term.
 
     Parameters
     ----------
@@ -885,11 +885,11 @@ def set_mu_floor(
     rows = n.global_constraints
     home = rows.index[rows["type"] == NEAR_COST_OPTIMALITY]
     floor = max(tolerance * cost_row_factor(constraint_factor), weight)
-    rows.loc[home, MU_FLOOR] = floor
+    rows.loc[home, [MU_FLOOR, COST_WEIGHT]] = floor, weight
     logger.info(
         f"A multiplier of the cost row is read as a price above {floor:.3e}, the "
         f"larger of the {tolerance:.3e} the solver resolves and the {weight:.3e} the "
-        "objective prices cost with itself."
+        f"objective prices cost with itself, and is read with that {weight:.3e} added."
     )
 
 
@@ -946,4 +946,4 @@ def prepare_mga(
         snakemake.params.objective_regularisation,
         tolerance,
     )
-    set_mu_floor(n, tolerance, snakemake.params.constraint_factor, weight)
+    annotate_cost_row(n, tolerance, snakemake.params.constraint_factor, weight)

@@ -40,18 +40,23 @@ EQUALITY_INVESTMENT: str = "equality_investment"
 NEAR_COST_OPTIMALITY: str = "near_cost_optimality"
 FOREIGN_COST_OPTIMALITY: str = f"{NEAR_COST_OPTIMALITY}_foreign"
 MU_FLOOR: str = "mu_floor"
+COST_WEIGHT: str = "cost_weight"
 
 
 def near_optimal_mu(n: pypsa.Network) -> float:
     """
-    Read the multiplier of the near optimal cost row off a solved network.
+    Read the rate a solved network trades its objective for currency at.
 
-    The rate at which the alternate objective improves per unit of cost budget, and with
-    it the scale everything the mga problem measures is on. Dividing a multiplier of the
+    The scale everything the mga problem measures is on. Dividing a multiplier of the
     mga problem by it states the same quantity in currency again: a nodal price becomes
     a price per MWh, and the weight an objective puts on a decision variable becomes the
     premium per unit that makes the alternative the cost optimum of a market. Finke,
     Weber and Bertsch (2026), https://doi.org/10.1016/j.ejor.2026.03.032.
+
+    What a run pays for cost is what stationarity puts on it, the multiplier of the cost
+    row of the country and the weight the regularisation already prices cost with, see
+    `regularise_with_cost`. Dividing by the multiplier alone overstates every price by
+    the share the weight carries, so both are read and added, see `COST_WEIGHT`.
 
     A cost optimal run carries no such row and its multipliers are prices already, which
     is what the neutral factor of one stands for.
@@ -62,9 +67,11 @@ def near_optimal_mu(n: pypsa.Network) -> float:
     a run cannot be told by whether its costs reach the bound. What passes for zero is
     written onto the row when the run is set up, see `MU_FLOOR`: below it a multiplier
     is either under what the solver tells apart from zero or under the weight the
-    objective already prices cost with itself, and states nothing either way. A network
-    solved before the rows carried their type or their floor is refused rather than
-    mistaken for a cost optimal one.
+    objective already prices cost with itself, and states nothing either way. The gate
+    is on the multiplier alone: the weight is positive whatever the budget does, and a
+    rate resting on it would price a run by the term that breaks its degeneracy rather
+    than by its budget. A network solved before the rows carried their type or their
+    reading is refused rather than mistaken for a cost optimal one.
 
     Parameters
     ----------
@@ -74,8 +81,9 @@ def near_optimal_mu(n: pypsa.Network) -> float:
     Returns
     -------
     float
-        Multiplier of the cost row of the country, in objective units per unit of
-        currency, one on a cost optimal network and nan where the row does not bind
+        Rate the objective is traded for currency at, in objective units per unit of
+        currency, one on a cost optimal network and nan where the budget carries no
+        price of its own
     """
     rows = n.global_constraints
     home = rows.index[rows["type"] == NEAR_COST_OPTIMALITY]
@@ -100,12 +108,18 @@ def near_optimal_mu(n: pypsa.Network) -> float:
             f"by {list(home)}."
         )
 
-    if MU_FLOOR not in rows or pd.isna(rows.at[home[0], MU_FLOOR]):
+    unread = [
+        column
+        for column in (MU_FLOOR, COST_WEIGHT)
+        if column not in rows or pd.isna(rows.at[home[0], column])
+    ]
+    if unread:
         raise ValueError(
             f"The row {home[0]} holds this run near the cost optimum without carrying "
-            f"the {MU_FLOOR} its multiplier has to stand out against: the network was "
-            "solved before the floor was written, and a multiplier of its own order "
-            "would be read as a price. Solve it again to read prices off it."
+            f"{unread}, what its multiplier has to stand out against and what has to "
+            "be added to it: the network was solved before the reading was written, "
+            "and a multiplier of its own order would be read as a price. Solve it "
+            "again to read prices off it."
         )
 
     # The row bounds the costs from above, where a multiplier is negative by convention
@@ -120,7 +134,7 @@ def near_optimal_mu(n: pypsa.Network) -> float:
         )
         return float("nan")
 
-    return float(mu)
+    return float(mu + rows.at[home[0], COST_WEIGHT])
 
 
 def mga_wildcards(scenario: dict) -> dict[tuple[str, str], str]:
