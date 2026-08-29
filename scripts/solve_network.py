@@ -51,7 +51,7 @@ from scripts._helpers import (
     update_config_from_wildcards,
 )
 from scripts._regional import add_national_co2_limits
-from scripts.prepare_mga import unscale_constraint_duals
+from scripts.mga.nearoptimal import unscale_constraint_duals
 from scripts.prepare_mga_regional import prepare_mga_regional
 
 logger = logging.getLogger(__name__)

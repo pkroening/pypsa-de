@@ -29,8 +29,9 @@ import pandas as pd
 from matplotlib.patches import Rectangle
 
 from scripts._helpers import configure_logging, set_scenario_config
-from scripts._mga import parse_feature
-from scripts._plot_mga import (
+from scripts.make_global_summary import LEVELS
+from scripts.mga.naming import parse_feature
+from scripts.mga.plot import (
     COST_OPTIMAL,
     DEFAULT_LEGEND,
     by_scenario,
@@ -43,7 +44,6 @@ from scripts._plot_mga import (
     slack_label,
     slack_style,
 )
-from scripts.make_global_summary import LEVELS
 
 logger = logging.getLogger(__name__)
 plt.switch_backend("Agg")

@@ -28,7 +28,7 @@ import pandas as pd
 import pypsa
 
 from scripts._helpers import configure_logging, set_scenario_config
-from scripts._mga import near_optimal_mu
+from scripts.mga.nearoptimal import near_optimal_mu
 
 logger = logging.getLogger(__name__)
 

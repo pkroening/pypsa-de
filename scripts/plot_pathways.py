@@ -10,7 +10,8 @@ import numpy as np
 import pandas as pd
 
 from scripts._helpers import configure_logging, set_scenario_config
-from scripts._plot_mga import (
+from scripts.make_global_summary import LEVELS
+from scripts.mga.plot import (
     by_scenario,
     clean_columns,
     finalize,
@@ -18,7 +19,6 @@ from scripts._plot_mga import (
     plot_comparison,
     reset,
 )
-from scripts.make_global_summary import LEVELS
 
 logger = logging.getLogger(__name__)
 plt.switch_backend("Agg")

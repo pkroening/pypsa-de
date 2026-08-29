@@ -17,8 +17,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from scripts._mga import parse_feature, parse_optimization_sense
 from scripts.make_global_summary import LEVELS
+from scripts.mga.naming import parse_feature, parse_optimization_sense
 
 SCENARIO_LEVELS: list[str] = LEVELS[:-1]
 DEFAULT_LEGEND: dict = {"loc": "outside right center"}

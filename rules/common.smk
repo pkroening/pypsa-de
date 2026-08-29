@@ -17,7 +17,8 @@ path = workflow.source_path("../scripts/_helpers.py")
 sys.path.insert(0, os.path.dirname(path))
 
 from scripts._helpers import update_config_from_wildcards, load_data_versions
-from scripts._mga import get_objective_weights, mga_wildcards, parse_mga_wildcard
+from scripts.mga.naming import mga_wildcards, parse_mga_wildcard
+from scripts.mga.registry import get_objective_weights
 from snakemake.utils import update_config
 
 

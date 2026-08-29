@@ -2,7 +2,12 @@
 #
 # SPDX-License-Identifier: MIT
 """
-Consumption based accounting of the CO2 carried along with traded electricity.
+What the country emits, as an expression of the model and as a measurement of it.
+
+Scope 1 is what the assets of the country put into the atmosphere. The electricity
+figures are consumption based instead: the CO2 carried along with traded
+electricity is followed through the trade between the national pools, so that a
+country importing its power carries the emissions of whoever generated it.
 """
 
 import numpy as np
@@ -277,3 +282,60 @@ def traded_emissions(n: pypsa.Network) -> pd.DataFrame:
     )
 
     return traded_emissions
+
+
+def co2_features(n: pypsa.Network) -> dict[str, pd.Series]:
+    """
+    Measure the CO2 a country puts into the atmosphere itself, its scope 1.
+
+    The counterpart of the `co2_emissions` objective. Networks without an atmosphere
+    bus, electricity only ones, yield nothing: their emissions are an attribute of the
+    generator carriers rather than a flow.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Solved network
+
+    Returns
+    -------
+    dict[str, pd.Series]
+        Emissions per country, per feature
+    """
+    if "co2" not in n.buses.carrier.values:
+        return {}
+
+    emissions = n.statistics.energy_balance(
+        components=["Link"], bus_carrier="co2", groupby=country_grouper
+    )
+
+    return {"co2_emissions": emissions.groupby(level="country").sum()}
+
+
+def co2_electricity_features(n: pypsa.Network) -> dict[str, pd.Series]:
+    """
+    Measure the CO2 of the power sector, before and after trade, per country.
+
+    Splits the power sector off the emissions of a country and follows it across the
+    border, see `traded_emissions`: what a country buys is scope 2 of its
+    electricity, and netting it against what it sold on leaves the consumption based
+    figure. Yields nothing on a network without an atmosphere bus, as `co2_features`.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Solved network
+
+    Returns
+    -------
+    dict[str, pd.Series]
+        Emissions per country, per feature
+    """
+    if "co2" not in n.buses.carrier.values:
+        return {}
+
+    traded = traded_emissions(n)
+
+    return {
+        f"co2_electricity_{quantity}": traded[quantity] for quantity in traded.columns
+    }

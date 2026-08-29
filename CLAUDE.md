@@ -24,10 +24,15 @@ myopic solve and all postprocessing.
 
 New, thesis-only files:
 
-- MGA:
+- MGA library, `scripts/mga/`:
+  one module per feature family under `scripts/mga/features/`
+  (`cost.py`, `carbon.py`, `price.py`, `imports.py`, `weighted.py` and the
+  `equality/` subpackage), the machinery around them beside it
+  (`labels.py`, `naming.py`, `weights.py`, `registry.py`, `objective.py`,
+  `nearoptimal.py`, `population.py`, `plot.py`),
+- MGA configuration and entry points:
   `config/config.mga.yaml`,
   `config/test/config.mga.yaml`,
-  `scripts/_mga.py`,
   `scripts/prepare_mga.py`,
   `scripts/prepare_mga_regional.py`,
 - Regionalisation of EU-wide buses:
@@ -38,14 +43,19 @@ New, thesis-only files:
   `scripts/evaluate_constraints.py`,
   `scripts/evaluate_cost_recovery.py`,
   `scripts/make_feature_summary.py`,
-- Emission accounting:
-  `scripts/_carbon_flow.py`,
 - Pathway plots:
-  `scripts/_plot_mga.py`,
   `scripts/plot_pathways.py`,
   `scripts/plot_features.py`,
 - Cluster runs:
   `profiles/claix/`
+
+A feature belongs to a family module if it changes when that feature's definition
+changes; it belongs beside them if it changes when the optimisation machinery does.
+The layering runs `labels`/`naming`/`weights` -> `features/*` -> `registry` ->
+`objective`, so a family may reach down but the machinery reaches a family only
+through `registry`. `scripts/mga/features/__init__.py` stays empty to keep that
+acyclic. `prepare_mga.py` keeps its name because `solve_network` loads it by path
+and calls the function named after the file.
 
 Upstream files carrying thesis modifications:
 

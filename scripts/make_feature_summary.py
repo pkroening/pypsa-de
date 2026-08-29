@@ -24,7 +24,7 @@ def pathway_files(scenario: dict, mga_wildcards: dict, rdir: str) -> dict[tuple,
     scenario : dict
         Configuration of the scenario wildcards
     mga_wildcards : dict
-        The `{mga}` wildcard of every run, see `_mga.mga_wildcards`
+        The `{mga}` wildcard of every run, see `naming.mga_wildcards`
     rdir : str
         Results directory of the run
 
