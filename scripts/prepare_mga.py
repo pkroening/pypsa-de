@@ -16,6 +16,7 @@ from scripts._mga import (
     MU_FLOOR,
     NEAR_COST_OPTIMALITY,
     OBJECTIVE_SCALE,
+    equality_denominator,
     equality_shares,
     measures_equality,
     measures_imports,
@@ -154,9 +155,11 @@ def build_weighted_shares(
     weights_config: dict,
     alternative_objective: str,
     country: str | None,
+    population: pd.Series | None = None,
 ) -> tuple[dict[str, LinearExpression], float]:
     """
-    The share of its potential every region takes up, as a linear expression.
+    The share of what every region is measured against that it takes up, as a linear
+    expression.
 
     The weights are spread over the regions by `equality_shares`, which
     `evaluate_features` reads the same way off the solved network. What already stands
@@ -176,15 +179,22 @@ def build_weighted_shares(
         Name of the alternate objective function
     country : str | None
         Country the study is about, or None for a study without one
+    population : pd.Series | None
+        People per region, needed by the objectives spreading a quantity per head
 
     Returns
     -------
     tuple[dict[str, LinearExpression], float]
-        Share of its potential taken up, per region, and the magnitude a share is on,
-        the part of it no decision of the horizon moves, see `dispersion_scale`
+        Share taken up, per region, and the magnitude a share is on, the part of it no
+        decision of the horizon moves, see `dispersion_scale`
     """
     m = n.model
-    weights = equality_shares(n, weights_config, country)
+    weights = equality_shares(
+        n,
+        weights_config,
+        country,
+        per=equality_denominator(n, alternative_objective, population),
+    )
     if weights.empty:
         raise ValueError(
             f"None of the weights of {alternative_objective} apply to a component "
@@ -413,7 +423,9 @@ def build_equality_shares(
             )
         return build_investment_shares(n, population)
 
-    return build_weighted_shares(n, weights_config, alternative_objective, country)
+    return build_weighted_shares(
+        n, weights_config, alternative_objective, country, population
+    )
 
 
 def constrain_equality_range(

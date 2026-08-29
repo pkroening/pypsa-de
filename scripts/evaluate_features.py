@@ -23,10 +23,12 @@ import pypsa
 from scripts._carbon_flow import traded_emissions
 from scripts._helpers import configure_logging, set_scenario_config
 from scripts._mga import (
+    EQUALITY_DENOMINATORS,
     EQUALITY_INVESTMENT,
     EQUALITY_MEASURES,
     NO_COUNTRY,
     STATIC,
+    equality_denominator,
     equality_marginal,
     equality_shares,
     get_feature_weights,
@@ -166,9 +168,10 @@ def measured_shares(
     weights_config: dict,
     country: str | None,
     groupers: dict[str, pd.Series] | None = None,
+    per: pd.Series | None = None,
 ) -> pd.Series:
     """
-    Measure the share of its potential every region takes up on the solved network.
+    Measure the share every region takes up of what it is measured against.
 
     The counterpart of the expressions `build_equality_objective` spreads a quantity
     over the regions with, read off the optimized capacities.
@@ -184,12 +187,15 @@ def measured_shares(
     groupers : dict[str, pd.Series] | None
         Country per component of the classes grouped so far, extended in place
 
+    per : pd.Series | None
+        What a region is measured against, per region, see `EQUALITY_DENOMINATORS`
+
     Returns
     -------
     pd.Series
-        Share of its potential taken up, per region
+        Share taken up, per region
     """
-    shares = equality_shares(n, weights_config, country, groupers)
+    shares = equality_shares(n, weights_config, country, groupers, per)
     if shares.empty:
         return pd.Series(dtype=float)
 
@@ -307,6 +313,7 @@ def evaluate_weighted_feature(
     country: str | None,
     groupers: dict[str, pd.Series] | None = None,
     measure: str = "",
+    population: pd.Series | None = None,
 ) -> float:
     """
     Measure a feature defined by carrier weights on the solved network.
@@ -329,6 +336,9 @@ def evaluate_weighted_feature(
         Country per component of the classes grouped so far, extended in place
     measure : str
         How an equality feature is read off its shares, see `EQUALITY_MEASURES`
+    population : pd.Series | None
+        People per region, what a feature spreading a quantity per head is measured
+        against, see `EQUALITY_DENOMINATORS`
 
     Returns
     -------
@@ -339,7 +349,13 @@ def evaluate_weighted_feature(
 
     if measures_equality(feature):
         return EQUALITY_MEASURES[measure](
-            measured_shares(n, weights_config, country, groupers)
+            measured_shares(
+                n,
+                weights_config,
+                country,
+                groupers,
+                equality_denominator(n, feature, population),
+            )
         )
 
     contributions = weighted_contributions(
@@ -757,12 +773,23 @@ def evaluate_features(
         # An equality feature is read off its shares every way they are measured, so
         # that a run searched along one of them is reported on all of them. The one the
         # objective is built from keeps the bare name of the feature
-        measures = EQUALITY_MEASURES if measures_equality(feature) else {"": None}
-        for measure in measures:
+        equality = measures_equality(feature)
+        variants = [
+            (f"{feature}_{per}" if per else feature, measure)
+            for per in (EQUALITY_DENOMINATORS if equality else {""})
+            for measure in (EQUALITY_MEASURES if equality else {""})
+        ]
+        for named, measure in variants:
             values = pd.Series(
                 {
                     country: evaluate_weighted_feature(
-                        n, features_config, feature, country, groupers, measure
+                        n,
+                        features_config,
+                        named,
+                        country,
+                        groupers,
+                        measure,
+                        population,
                     )
                     for country in countries
                 }
@@ -772,9 +799,14 @@ def evaluate_features(
                 # rather than added up over the countries, which would drop what
                 # belongs to none
                 values[TOTAL] = evaluate_weighted_feature(
-                    n, features_config, feature, None, measure=measure
+                    n,
+                    features_config,
+                    named,
+                    None,
+                    measure=measure,
+                    population=population,
                 )
-            features[f"{feature}_{measure}" if measure else feature] = values
+            features[f"{named}_{measure}" if measure else named] = values
 
     return pd.concat(features, names=["feature", "region"])
 
