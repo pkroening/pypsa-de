@@ -15,8 +15,7 @@ import pandas as pd
 import pypsa
 
 from scripts._regional import country_grouper
-
-ELECTRICITY_CARRIERS = ["AC", "low voltage"]
+from scripts.mga.labels import ELECTRICITY_CARRIERS
 
 
 def electricity_buses(n: pypsa.Network) -> pd.Index:

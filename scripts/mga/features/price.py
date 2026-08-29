@@ -15,13 +15,10 @@ import pandas as pd
 import pypsa
 
 from scripts._regional import country_grouper, get_cross_border_components
-from scripts.mga.labels import TOTAL
+from scripts.mga.labels import ELECTRICITY_CARRIERS, TOTAL
 from scripts.mga.nearoptimal import near_optimal_country, near_optimal_mu
 
 logger = logging.getLogger(__name__)
-
-
-ELECTRICITY: list[str] = ["AC", "low voltage"]
 
 
 def transmission_bus(n: pypsa.Network) -> pd.Series:
@@ -44,7 +41,7 @@ def transmission_bus(n: pypsa.Network) -> pd.Series:
     pd.Series
         Bus the energy of an electricity bus is drawn from, per electricity bus
     """
-    buses = n.buses.index[n.buses["carrier"].isin(ELECTRICITY)]
+    buses = n.buses.index[n.buses["carrier"].isin(ELECTRICITY_CARRIERS)]
     upstream = pd.Series(buses, index=buses)
 
     grid = n.links[n.links["carrier"] == "electricity distribution grid"]
@@ -82,8 +79,8 @@ def net_electricity_imports(n: pypsa.Network, country: str) -> pd.Series:
         static = n.components[component].static.loc[sign.index]
         carriers = n.buses["carrier"]
         crossing = sign.index[
-            carriers.reindex(static["bus0"]).isin(ELECTRICITY).to_numpy()
-            & carriers.reindex(static["bus1"]).isin(ELECTRICITY).to_numpy()
+            carriers.reindex(static["bus0"]).isin(ELECTRICITY_CARRIERS).to_numpy()
+            & carriers.reindex(static["bus1"]).isin(ELECTRICITY_CARRIERS).to_numpy()
         ]
         if crossing.empty:
             continue
@@ -140,7 +137,7 @@ def price_features(n: pypsa.Network) -> dict[str, pd.Series]:
     """
     consumers = {
         "components": ["Load"],
-        "bus_carrier": ELECTRICITY,
+        "bus_carrier": ELECTRICITY_CARRIERS,
         "groupby": country_grouper,
     }
 
