@@ -18,7 +18,8 @@ import pandas as pd
 import pypsa
 
 from scripts.mga.labels import STATIC
-from scripts.mga.weights import carrier_weights, in_country
+from scripts.mga.weights import carrier_weights
+from scripts.regional.components import in_country
 
 EQUALITY: str = "equality"
 

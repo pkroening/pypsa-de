@@ -12,6 +12,10 @@ that what a country buys and what it costs can be told apart from its neighbours
 import pandas as pd
 import pypsa
 
+# Transmission and distribution make up one electricity pool per region: the link
+# between them never crosses a border and rooftop generation is not left out
+ELECTRICITY_CARRIERS: list[str] = ["AC", "low voltage"]
+
 
 def get_buses_of_country(
     n: pypsa.Network,
@@ -104,3 +108,24 @@ def national_buses(n: pypsa.Network, bus: str, nodes: pd.Index) -> pd.Series:
         )
 
     return national.where(resolved, bus)
+
+
+def electricity_buses(n: pypsa.Network) -> pd.Index:
+    """
+    Get the buses making up the national electricity pools.
+
+    Transmission and distribution are taken as one pool per country: the link between
+    them never crosses a border, so which of the two an asset hangs on does not matter
+    for the trade between countries, and rooftop generation is not left out.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Solved network
+
+    Returns
+    -------
+    pd.Index
+        Names of the electricity buses
+    """
+    return n.buses.index[n.buses["carrier"].isin(ELECTRICITY_CARRIERS)]

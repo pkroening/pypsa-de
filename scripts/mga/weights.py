@@ -5,17 +5,15 @@
 Turning the carrier weights of the mga config into weights on components.
 
 The primitives every feature is built and measured with: which components a weight
-names, which of them belong to the country, which buses make up their electricity
-pool, which variable a weight on a port applies to and what a solved network
-holds for it.
+names, which variable a weight on a port applies to and what a solved network
+holds for them.
 """
 
 import pandas as pd
 import pypsa
 from pypsa.statistics import port_efficiency
 
-from scripts.mga.labels import ELECTRICITY_CARRIERS, STATIC
-from scripts.regional.components import country_grouper
+from scripts.mga.labels import STATIC
 
 
 def carrier_weights(static: pd.DataFrame, carriers: dict | None) -> pd.Series:
@@ -39,65 +37,6 @@ def carrier_weights(static: pd.DataFrame, carriers: dict | None) -> pd.Series:
         weights[static["carrier"] == carrier] = const
 
     return weights
-
-
-def in_country(
-    n: pypsa.Network,
-    component: str,
-    country: str | None,
-    groupers: dict[str, pd.Series] | None = None,
-) -> pd.Series:
-    """
-    Mask of the components that sit in the country.
-
-    Grouped the same way the costs are, see `country_grouper`. That grouping is the
-    expensive part of measuring a feature and is the same for every country, so a caller
-    walking over more than one hands in a dictionary to keep it in.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Network to be measured
-    component : str
-        Name of the component class
-    country : str | None
-        Country the study is about, or None for a study without one
-    groupers : dict[str, pd.Series] | None
-        Country per component of the classes grouped so far, extended in place
-
-    Returns
-    -------
-    pd.Series
-        Whether the component belongs to the country, all True if there is none
-    """
-    if not country:
-        return pd.Series(True, index=n.components[component].static.index)
-
-    if groupers is None:
-        groupers = {}
-
-    return groupers.setdefault(component, country_grouper(n, component)) == country
-
-
-def electricity_buses(n: pypsa.Network) -> pd.Index:
-    """
-    Get the buses making up the national electricity pools.
-
-    Transmission and distribution are taken as one pool per country: the link between
-    them never crosses a border, so which of the two an asset hangs on does not matter
-    for the trade between countries, and rooftop generation is not left out.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Solved network
-
-    Returns
-    -------
-    pd.Index
-        Names of the electricity buses
-    """
-    return n.buses.index[n.buses["carrier"].isin(ELECTRICITY_CARRIERS)]
 
 
 def port_weights(

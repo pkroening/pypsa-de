@@ -8,7 +8,7 @@ What enters the country, counted by the direction it crosses the border in.
 import pandas as pd
 import pypsa
 
-from scripts.mga.weights import in_country
+from scripts.regional.components import in_country
 
 
 def measures_imports(feature: str) -> bool:

@@ -14,7 +14,7 @@ import numpy as np
 import pandas as pd
 import pypsa
 
-from scripts.mga.weights import electricity_buses
+from scripts.regional.buses import electricity_buses
 from scripts.regional.components import country_grouper
 
 

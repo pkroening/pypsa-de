@@ -17,8 +17,8 @@ from linopy.expressions import LinearExpression
 
 from scripts.mga.features.imports import import_direction, measures_imports
 from scripts.mga.labels import DYNAMIC, INDEX, STATIC
-from scripts.mga.weights import carrier_weights, in_country, port_weights, solved_values
-from scripts.regional.components import get_cross_border_components
+from scripts.mga.weights import carrier_weights, port_weights, solved_values
+from scripts.regional.components import get_cross_border_components, in_country
 
 
 def objective_weights(

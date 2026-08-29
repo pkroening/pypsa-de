@@ -66,6 +66,44 @@ def country_grouper(
     return country.rename("country")
 
 
+def in_country(
+    n: pypsa.Network,
+    component: str,
+    country: str | None,
+    groupers: dict[str, pd.Series] | None = None,
+) -> pd.Series:
+    """
+    Mask of the components that sit in the country.
+
+    Grouped the same way the costs are, see `country_grouper`. That grouping is the
+    expensive part of measuring a feature and is the same for every country, so a caller
+    walking over more than one hands in a dictionary to keep it in.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Network to be measured
+    component : str
+        Name of the component class
+    country : str | None
+        Country the study is about, or None for a study without one
+    groupers : dict[str, pd.Series] | None
+        Country per component of the classes grouped so far, extended in place
+
+    Returns
+    -------
+    pd.Series
+        Whether the component belongs to the country, all True if there is none
+    """
+    if not country:
+        return pd.Series(True, index=n.components[component].static.index)
+
+    if groupers is None:
+        groupers = {}
+
+    return groupers.setdefault(component, country_grouper(n, component)) == country
+
+
 def location_grouper(
     n: pypsa.Network,
     c: str,
