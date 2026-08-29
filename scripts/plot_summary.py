@@ -187,6 +187,8 @@ def plot_balances():
     balances = {k: df for k, df in balances_df.groupby("bus_carrier")}
     balances["energy"] = balances_df.groupby(["component", "carrier"]).sum()
 
+    out = Path(snakemake.output.balances)
+
     for bus_carrier, df in balances.items():
         df = df.groupby("carrier").sum()
 
@@ -253,8 +255,12 @@ def plot_balances():
             frameon=False,
         )
 
-        out = Path(snakemake.output.balances)
-        fig.savefig(out.with_stem(f"{out.stem}_{bus_carrier.replace(' ', '_')}"), bbox_inches="tight")
+        path = (
+            out
+            if bus_carrier == "energy"
+            else out.with_stem(f"{out.stem}_{bus_carrier.replace(' ', '_')}")
+        )
+        fig.savefig(path, bbox_inches="tight")
         plt.close(fig)
 
 
