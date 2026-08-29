@@ -688,6 +688,7 @@ plotting:
     methanol: '#FF7B00'
     methanol transport: '#FF7B00'
     methanol interface: '#FF7B00'
+    methanol interface: '#FF7B00'
     shipping methanol: '#468c8b'
     industry methanol: '#468c8b'
     # co2
