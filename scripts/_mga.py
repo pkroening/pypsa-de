@@ -20,6 +20,7 @@ workflow and everything reading the results split it the same way.
 """
 
 import logging
+import re
 
 import numpy as np
 import pandas as pd
@@ -41,6 +42,11 @@ NEAR_COST_OPTIMALITY: str = "near_cost_optimality"
 FOREIGN_COST_OPTIMALITY: str = f"{NEAR_COST_OPTIMALITY}_foreign"
 MU_FLOOR: str = "mu_floor"
 COST_WEIGHT: str = "cost_weight"
+COST_OBJECTIVE: str = "cost_objective"
+
+# A range an objective holds its regions within, written in the decimal the slack
+# is written in so that one value spells one run, see `parse_range`
+RANGE = re.compile(r"_R(?P<range>[0-9]+(?:\.[0-9]+)?)$")
 
 
 def near_optimal_mu(n: pypsa.Network) -> float:
@@ -53,10 +59,17 @@ def near_optimal_mu(n: pypsa.Network) -> float:
     premium per unit that makes the alternative the cost optimum of a market. Finke,
     Weber and Bertsch (2026), https://doi.org/10.1016/j.ejor.2026.03.032.
 
-    What a run pays for cost is what stationarity puts on it, the multiplier of the cost
-    row of the country and the weight the regularisation already prices cost with, see
-    `regularise_with_cost`. Dividing by the multiplier alone overstates every price by
-    the share the weight carries, so both are read and added, see `COST_WEIGHT`.
+    What a run pays for cost is what stationarity puts on it: the multiplier of the cost
+    row of the country, the weight the regularisation already prices cost with, see
+    `regularise_with_cost`, and what the objective prices it with of its own accord, see
+    `COST_OBJECTIVE`. Dividing by the multiplier alone overstates every price by the
+    share the others carry, so all three are read and added.
+
+    An objective that is itself the cost of the country prices it at one, and the rate
+    stands on that whatever the budget does. Its row is slack by construction, a cost
+    being minimized under a bound above its own minimum, and carries the multiplier of
+    zero that goes with it; the bound is kept all the same, so that a level of evenness
+    the budget cannot pay for comes back as an infeasibility rather than as a premium.
 
     A cost optimal run carries no such row and its multipliers are prices already, which
     is what the neutral factor of one stands for.
@@ -89,7 +102,10 @@ def near_optimal_mu(n: pypsa.Network) -> float:
     home = rows.index[rows["type"] == NEAR_COST_OPTIMALITY]
     if home.empty:
         untyped = (
-            rows.index[rows.index.str.startswith(NEAR_COST_OPTIMALITY)]
+            rows.index[
+                rows.index.str.startswith(NEAR_COST_OPTIMALITY)
+                & (rows["type"] != FOREIGN_COST_OPTIMALITY)
+            ]
             if not rows.empty
             else rows.index
         )
@@ -110,7 +126,7 @@ def near_optimal_mu(n: pypsa.Network) -> float:
 
     unread = [
         column
-        for column in (MU_FLOOR, COST_WEIGHT)
+        for column in (MU_FLOOR, COST_WEIGHT, COST_OBJECTIVE)
         if column not in rows or pd.isna(rows.at[home[0], column])
     ]
     if unread:
@@ -124,8 +140,9 @@ def near_optimal_mu(n: pypsa.Network) -> float:
 
     # The row bounds the costs from above, where a multiplier is negative by convention
     mu = -rows.at[home[0], "mu"]
+    priced = float(rows.at[home[0], COST_OBJECTIVE])
     floor = float(rows.at[home[0], MU_FLOOR])
-    if not mu > floor:
+    if not priced and not mu > floor:
         logger.warning(
             f"The near optimal cost row {home[0]} carries the multiplier {mu:.3e}, "
             f"which does not stand out against the {floor:.3e} it has to: the budget "
@@ -134,7 +151,7 @@ def near_optimal_mu(n: pypsa.Network) -> float:
         )
         return float("nan")
 
-    return float(mu + rows.at[home[0], COST_WEIGHT])
+    return float(priced + mu + rows.at[home[0], COST_WEIGHT])
 
 
 def near_optimal_country(n: pypsa.Network) -> str | None:
@@ -255,7 +272,38 @@ def parse_feature(alternative_objective: str) -> str:
     str
         Name of the feature, e.g. "imports_PE"
     """
-    return alternative_objective.split(sep="-", maxsplit=1)[-1]
+    feature = alternative_objective.split(sep="-", maxsplit=1)[-1]
+
+    return RANGE.sub("", feature)
+
+
+def parse_range(alternative_objective: str) -> float | None:
+    """
+    Parse the range an alternate objective function holds its regions within.
+
+    A feature may be optimized for at several levels of evenness, so the level is named
+    in the objective rather than in a feature of its own: `min-equality_wind_R0.01`
+    holds the regions within a hundredth of a share and minimizes what that costs, see
+    `constrain_equality_range`. The feature keeps its name, see `parse_feature`, so that
+    every level is measured as the same quantity and reads back as one.
+
+    Written as a decimal, the way a slack is, so that a value has one spelling and one
+    run: `R0.001` rather than `R1e-3`, which would also spell `R1E-3` and `R1.0e-3`, and
+    would need the minus of an exponent in a name the sense is already separated by.
+
+    Parameters
+    ----------
+    alternative_objective : str
+        Name of the alternate objective function, e.g. "min-equality_wind_R0.01"
+
+    Returns
+    -------
+    float | None
+        Range named by the objective, none where it names none
+    """
+    found = RANGE.search(alternative_objective)
+
+    return None if found is None else float(found["range"])
 
 
 def measures_imports(feature: str) -> bool:

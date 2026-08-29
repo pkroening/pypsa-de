@@ -9,6 +9,7 @@ import pypsa
 from linopy import LinearExpression, QuadraticExpression, merge
 
 from scripts._mga import (
+    COST_OBJECTIVE,
     COST_WEIGHT,
     EQUALITY_INVESTMENT,
     FOREIGN_COST_OPTIMALITY,
@@ -20,6 +21,7 @@ from scripts._mga import (
     objective_weights,
     parse_feature,
     parse_optimization_sense,
+    parse_range,
     read_population,
 )
 from scripts._regional import (
@@ -261,6 +263,40 @@ def build_investment_shares(
     return shares, float(per_head.abs().mean())
 
 
+def merge_shares(
+    shares: dict[str, LinearExpression],
+    alternative_objective: str,
+) -> LinearExpression:
+    """
+    The share of every region as one expression over a dimension of its own.
+
+    What `build_dispersion_objective` spreads and `constrain_equality_range` holds
+    together, built once so that the two read the same regions in the same order.
+
+    Parameters
+    ----------
+    shares : dict[str, LinearExpression]
+        Quantity spread over the regions, per region
+    alternative_objective : str
+        Name of the alternate objective function
+
+    Returns
+    -------
+    LinearExpression
+        Share of a region, over the region dimension
+    """
+    regions = pd.Index(shares, name="region")
+    share = merge(list(shares.values()), dim="region").assign_coords(region=regions)
+
+    if len(regions) < 2 or not (share.vars != -1).any():
+        raise ValueError(
+            f"{alternative_objective} spreads a quantity over the regions "
+            f"{list(regions)}, none of which is free to carry more or less of it."
+        )
+
+    return share
+
+
 def build_dispersion_objective(
     m,
     shares: dict[str, LinearExpression],
@@ -289,21 +325,13 @@ def build_dispersion_objective(
     QuadraticExpression
         Alternate objective function
     """
-    regions = pd.Index(shares, name="region")
-    share = merge(list(shares.values()), dim="region").assign_coords(region=regions)
-
-    if len(regions) < 2 or not (share.vars != -1).any():
-        raise ValueError(
-            f"{alternative_objective} spreads a quantity over the regions "
-            f"{list(regions)}, none of which is free to carry more or less of it."
-        )
-
-    deviation = share - share.sum("region") / len(regions)
+    share = merge_shares(shares, alternative_objective)
+    deviation = share - share.sum("region") / len(shares)
 
     d = m.add_variables(coords=deviation.coords, name="equality_deviation")
     m.add_constraints(deviation - d == 0, name="equality_deviation_def")
 
-    return len(regions) * (d * d).sum()
+    return len(shares) * (d * d).sum()
 
 
 def dispersion_scale(shares: dict[str, LinearExpression], reference: float) -> float:
@@ -342,6 +370,112 @@ def dispersion_scale(shares: dict[str, LinearExpression], reference: float) -> f
         )
 
     return 2 * len(shares) * reference * max(coeffs)
+
+
+def build_equality_shares(
+    n: pypsa.Network,
+    weights_config: dict,
+    alternative_objective: str,
+    country: str | None,
+    population: pd.Series | None = None,
+) -> tuple[dict[str, LinearExpression], float]:
+    """
+    The quantity an equality feature spreads, per region.
+
+    What the two formulations of equality are built from alike, see
+    `build_equality_objective` for the one making it the objective and
+    `constrain_equality_range` for the one holding it within a range.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Network to be optimized
+    weights_config : dict
+        Carrier weights of the alternate objective function
+    alternative_objective : str
+        Name of the alternate objective function
+    country : str | None
+        Country the study is about, or None for a study without one
+    population : pd.Series | None
+        People per region, needed by the objectives spreading a quantity per head
+
+    Returns
+    -------
+    tuple[dict[str, LinearExpression], float]
+        Share per region and the magnitude a share is on, see `dispersion_scale`
+    """
+    if parse_feature(alternative_objective) == EQUALITY_INVESTMENT:
+        if population is None or population.empty:
+            raise ValueError(
+                f"{alternative_objective} spreads the investment of the horizon over "
+                "the people living in the regions, of which none are known."
+            )
+        return build_investment_shares(n, population)
+
+    return build_weighted_shares(n, weights_config, alternative_objective, country)
+
+
+def constrain_equality_range(
+    n: pypsa.Network,
+    weights_config: dict,
+    alternative_objective: str,
+    country: str | None,
+    span: float,
+    population: pd.Series | None = None,
+) -> None:
+    """
+    Hold the regions within a range of one another, in place of spreading them evenly.
+
+    The counterpart of `build_equality_objective`, which measures how far the regions
+    lie apart and minimizes it. A sum of squares is flat at its minimum, so the run
+    stops where nothing more is to be gained and the multiplier of its cost bound goes
+    to zero with it, see `near_optimal_mu`, leaving nothing the result can be priced
+    with. Bounding the spread and minimizing the cost instead puts the same frontier the
+    other way round: what comes back is what the evenness costs, in currency, and every
+    multiplier of the run is a price already.
+
+    The spread is the range the shares lie in rather than the sum of their squared
+    deviations, a quantity linopy carries in a constraint and one region pair of rows
+    rather than one per pair of regions. A `span` of a thousandth of a share is even for
+    anything a decision rests on and stands well clear of what a solver resolves.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Network to be optimized
+    weights_config : dict
+        Carrier weights of the alternate objective function
+    alternative_objective : str
+        Name of the alternate objective function
+    country : str | None
+        Country the study is about, or None for a study without one
+    span : float
+        Range the shares of the regions are held within, in the unit of a share
+    population : pd.Series | None
+        People per region, needed by the objectives spreading a quantity per head
+    """
+    if span < 0:
+        raise ValueError(
+            f"{alternative_objective} holds its regions within {span}, which no two of "
+            "them lie apart by less than."
+        )
+
+    shares, _ = build_equality_shares(
+        n, weights_config, alternative_objective, country, population
+    )
+    share = merge_shares(shares, alternative_objective)
+
+    m = n.model
+    upper = m.add_variables(name="equality_upper")
+    lower = m.add_variables(name="equality_lower")
+    m.add_constraints(share - upper <= 0, name="equality_upper_bound")
+    m.add_constraints(share - lower >= 0, name="equality_lower_bound")
+    m.add_constraints(upper - lower <= span, name="equality_range")
+
+    logger.info(
+        f"Holding the {len(shares)} regions of {alternative_objective} within a range "
+        f"of {span:.3e} and minimizing the cost under it."
+    )
 
 
 def build_equality_objective(
@@ -392,17 +526,9 @@ def build_equality_objective(
             "hand back the optimum of."
         )
 
-    if parse_feature(alternative_objective) == EQUALITY_INVESTMENT:
-        if population is None or population.empty:
-            raise ValueError(
-                f"{alternative_objective} spreads the investment of the horizon over "
-                "the people living in the regions, of which none are known."
-            )
-        shares, reference = build_investment_shares(n, population)
-    else:
-        shares, reference = build_weighted_shares(
-            n, weights_config, alternative_objective, country
-        )
+    shares, reference = build_equality_shares(
+        n, weights_config, alternative_objective, country, population
+    )
 
     return (
         build_dispersion_objective(n.model, shares, alternative_objective),
@@ -548,7 +674,8 @@ def set_mga_objective(
     population: pd.Series | None = None,
     regularisation: float | None = None,
     tolerance: float = 1e-6,
-) -> float:
+    objective_range: float | None = None,
+) -> tuple[float, float]:
     """
     Set the new objective function for modelling to generate alternatives.
 
@@ -585,11 +712,18 @@ def set_mga_objective(
     tolerance : float
         Reduced cost the solver still tells apart from zero, see
         `reduced_cost_tolerance`
+    objective_range : float | None
+        Range an equality feature is held within, named by the objective itself, see
+        `parse_range`: the cost of holding the regions together is minimized under it
+        instead of the spread being minimized under a cost bound, see
+        `constrain_equality_range`
 
     Returns
     -------
-    float
-        Weight the cost was regularised with, see `regularise_with_cost`
+    tuple[float, float]
+        Weight the cost was regularised with, see `regularise_with_cost`, and what the
+        objective prices the cost of the country with of its own accord, one where the
+        objective is that cost, see `COST_OBJECTIVE`
     """
     sense = parse_optimization_sense(alternative_objective)
     objective = parse_feature(alternative_objective)
@@ -598,16 +732,41 @@ def set_mga_objective(
         expr = build_cost_expression(n, objective)
     elif objective in ("co2_emissions", "co2_emissions_total"):
         expr = build_co2_expression(n)
+    elif measures_equality(objective) and objective_range is not None:
+        if sense < 0:
+            raise NotImplementedError(
+                "Maximizing the cost under a range on how evenly a quantity is spread "
+                "is not what the range is for: the run is named after the cost it "
+                "takes to hold the regions together, which is minimized."
+            )
+        constrain_equality_range(
+            n,
+            weights_config,
+            alternative_objective,
+            country,
+            objective_range,
+            population,
+        )
+        # The cost of the country is what is left to optimize, and it is no more
+        # degenerate than the cost optimum itself, so no whisper of it is added
+        home = [
+            split_expression_by_country(build_cost_expression(n, kind), country)[0]
+            if country
+            else build_cost_expression(n, kind)
+            for kind in ("capex", "opex")
+        ]
+        n.model.objective = sum(expr.sum() for expr in home).reset_const()
+        return 0.0, 1.0
     elif measures_equality(objective):
         n.model.objective, scale = build_equality_objective(
             n, weights_config, alternative_objective, country, sense, population
         )
-        return regularise_with_cost(n, regularisation, tolerance, scale)
+        return regularise_with_cost(n, regularisation, tolerance, scale), 0.0
     else:
         n.model.objective = build_weighted_objective(
             n, weights_config, alternative_objective, country, sense
         )
-        return regularise_with_cost(n, regularisation, tolerance)
+        return regularise_with_cost(n, regularisation, tolerance), 0.0
 
     if country and objective != "co2_emissions_total":
         expr, _ = split_expression_by_country(expr, country)
@@ -615,7 +774,7 @@ def set_mga_objective(
     # An objective takes no constant, and the capex of what is already built is one
     n.model.objective = expr.sum().reset_const() * sense
 
-    return 0.0
+    return 0.0, 0.0
 
 
 def calculate_slack_myopic(
@@ -852,6 +1011,7 @@ def annotate_cost_row(
     tolerance: float,
     constraint_factor: float | None,
     weight: float,
+    priced: float,
 ) -> None:
     """
     Record how the multiplier of the near optimal cost row is to be read.
@@ -861,6 +1021,12 @@ def annotate_cost_row(
     `near_optimal_mu` adds the two rather than dividing by the multiplier alone. The
     weight is written onto the row of the country for it, `COST_WEIGHT`, and with it
     what the multiplier has to stand out against before it is read at all, `MU_FLOOR`.
+
+    An objective that is the cost of the country itself prices it at one, which is
+    what `priced` carries, and its multiplier is then read whatever the floor says: the
+    rate rests on the objective rather than on the budget. The bound stays on the row
+    all the same, so that a run the budget cannot pay for is infeasible rather than
+    expensive.
 
     The floor is the larger of two amounts a multiplier says nothing below. The solver
     resolves a reduced cost down to `tolerance`, on the row as it is scaled, see
@@ -881,11 +1047,24 @@ def annotate_cost_row(
         Scaling factor of the cost rows, see `cost_row_factor`
     weight : float
         Weight the cost was regularised with, see `regularise_with_cost`
+    priced : float
+        What the objective prices the cost of the country with of its own accord, see
+        `COST_OBJECTIVE`
     """
     rows = n.global_constraints
     home = rows.index[rows["type"] == NEAR_COST_OPTIMALITY]
+    if home.empty:
+        return
+
     floor = max(tolerance * cost_row_factor(constraint_factor), weight)
-    rows.loc[home, [MU_FLOOR, COST_WEIGHT]] = floor, weight
+    rows.loc[home, [MU_FLOOR, COST_WEIGHT, COST_OBJECTIVE]] = floor, weight, priced
+    if priced:
+        logger.info(
+            f"The objective prices the cost of the country at {priced:.3e} itself, so "
+            "its multiplier is read as a price whatever the budget leaves on the row."
+        )
+        return
+
     logger.info(
         f"A multiplier of the cost row is read as a price above {floor:.3e}, the "
         f"larger of the {tolerance:.3e} the solver resolves and the {weight:.3e} the "
@@ -937,7 +1116,7 @@ def prepare_mga(
     tolerance = reduced_cost_tolerance(snakemake.params.solving)
 
     set_mga_constraints(n, snakemake)
-    weight = set_mga_objective(
+    weight, priced = set_mga_objective(
         n,
         snakemake.params.objective_weights,
         snakemake.wildcards.alternative_objectives,
@@ -945,5 +1124,6 @@ def prepare_mga(
         read_population(snakemake.input.clustered_pop_layout, country),
         snakemake.params.objective_regularisation,
         tolerance,
+        parse_range(snakemake.wildcards.alternative_objectives),
     )
-    annotate_cost_row(n, tolerance, snakemake.params.constraint_factor, weight)
+    annotate_cost_row(n, tolerance, snakemake.params.constraint_factor, weight, priced)

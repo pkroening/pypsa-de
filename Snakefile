@@ -72,9 +72,9 @@ wildcard_constraints:
     opts=r"[-+a-zA-Z0-9\.]*",
     sector_opts=r"[-+a-zA-Z0-9\.\s]*",
     planning_horizons=r"[0-9]{4}",
-    alternative_objectives=r"(min|max)-\w+",
+    alternative_objectives=r"(min|max)-[\w\.]+",
     slack=r"[0-9\.]+",
-    mga=r"(_(min|max)-\w+_[0-9\.]+)?",
+    mga=r"(_(min|max)-[\w\.]+_[0-9\.]+)?",
 
 
 include: "rules/common.smk"

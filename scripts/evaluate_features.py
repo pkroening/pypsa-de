@@ -790,6 +790,24 @@ def check_objective(
     if not country or ("weights" not in spec and not measures_equality(feature)):
         return
 
+    span = spec.get("range", None)
+    if span is not None:
+        # The run minimizes the cost of holding the regions together, so the objective
+        # is that cost and what is left to check is the range it bought
+        shares = measured_shares(
+            n, get_feature_weights(features_config, feature), country
+        )
+        measured = float(shares.max() - shares.min())
+        message = (
+            f"The regions of {feature} lie {measured:.3e} apart, held within "
+            f"{float(span):.3e} at a cost of {n.objective:.6e}"
+        )
+        if measured > float(span) * (1 + 1e-2):
+            logger.warning(f"{message}: the range does not hold.")
+        else:
+            logger.info(message)
+        return
+
     value = parse_optimization_sense(alternative_objective) * features[feature, country]
     deviation = abs(value - n.objective) / max(abs(n.objective), 1.0)
 
