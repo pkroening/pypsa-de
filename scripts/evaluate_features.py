@@ -39,6 +39,7 @@ from scripts._mga import (
     parse_feature,
     parse_mga_wildcard,
     parse_optimization_sense,
+    parse_range,
     read_population,
 )
 from scripts._regional import (
@@ -793,7 +794,7 @@ def check_objective(
     if not country or ("weights" not in spec and not measures_equality(feature)):
         return
 
-    span = spec.get("range", None)
+    span = parse_range(alternative_objective)
     if span is not None:
         # The run minimizes the cost of holding the regions together, so the objective
         # is that cost and what is left to check is the range it bought
@@ -803,9 +804,9 @@ def check_objective(
         measured = float(shares.max() - shares.min())
         message = (
             f"The regions of {feature} lie {measured:.3e} apart, held within "
-            f"{float(span):.3e} at a cost of {n.objective:.6e}"
+            f"{span:.3e} at a cost of {n.objective:.6e}"
         )
-        if measured > float(span) * (1 + 1e-2):
+        if measured > span * (1 + 1e-2):
             logger.warning(f"{message}: the range does not hold.")
         else:
             logger.info(message)
