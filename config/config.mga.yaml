@@ -85,18 +85,15 @@ scenario:
   - max-usage_H2_El
 
   # Regional equality (weights -> features)
+  # Dispersion (Sum differences^2 + cost_regularization)
   - min-equality_wind
   - min-equality_investment
-  # The same feature the other way round: `_R<range>` holds the regions within that
-  # range of one another and minimizes what it costs, see `constrain_equality_range`.
-  # The objective is then a cost, so the run prices itself, and the slack still bounds
-  # it, so a range it cannot pay for comes back infeasible. Written as a decimal, the
-  # way a slack is, so that one value spells one run.
-  # - min-equality_wind_R0.001
-  # - min-equality_wind_R0.01
-  # - min-equality_wind_R0.1
   # - min-equality_wind_all
   # - min-equality_solar
+  # Equaltity constraint + cost minimization (weights -> features)
+  - min-equality_wind_R0.001
+  - min-equality_wind_R0.01
+  - min-equality_wind_R0.1
 
   # Imports (weights -> features)
   # Primary energy (PE)
