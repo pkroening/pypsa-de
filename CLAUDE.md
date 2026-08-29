@@ -90,7 +90,6 @@ Before running small `config/test/*.yaml` cases, make sure to reduce the number 
 
 Keep comments minimal; prefer readable, self-explanatory code. 
 Match the surrounding PyPSA-Eur conventions.
-Avoid globals at the top of the script, if possible.
 Use ruff for formatting.
 
 Prefer the highest-level API that does the job: look for existing helpers in
