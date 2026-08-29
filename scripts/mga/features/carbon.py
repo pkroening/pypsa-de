@@ -15,28 +15,7 @@ import pandas as pd
 import pypsa
 
 from scripts._regional import country_grouper
-from scripts.mga.labels import ELECTRICITY_CARRIERS
-
-
-def electricity_buses(n: pypsa.Network) -> pd.Index:
-    """
-    Get the buses making up the national electricity pools.
-
-    Transmission and distribution are taken as one pool per country: the link between
-    them never crosses a border, so which of the two an asset hangs on does not matter
-    for the trade between countries, and rooftop generation is not left out.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Solved network
-
-    Returns
-    -------
-    pd.Index
-        Names of the electricity buses
-    """
-    return n.buses.index[n.buses["carrier"].isin(ELECTRICITY_CARRIERS)]
+from scripts.mga.weights import electricity_buses
 
 
 def port_injections(n: pypsa.Network, buses: pd.Index) -> pd.DataFrame:

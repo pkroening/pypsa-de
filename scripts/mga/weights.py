@@ -5,8 +5,9 @@
 Turning the carrier weights of the mga config into weights on components.
 
 The primitives every feature is built and measured with: which components a weight
-names, which of them belong to the country, which variable a weight on a port
-applies to and what a solved network holds for it.
+names, which of them belong to the country, which buses make up their electricity
+pool, which variable a weight on a port applies to and what a solved network
+holds for it.
 """
 
 import pandas as pd
@@ -14,7 +15,7 @@ import pypsa
 from pypsa.statistics import port_efficiency
 
 from scripts._regional import country_grouper
-from scripts.mga.labels import STATIC
+from scripts.mga.labels import ELECTRICITY_CARRIERS, STATIC
 
 
 def carrier_weights(static: pd.DataFrame, carriers: dict | None) -> pd.Series:
@@ -76,6 +77,27 @@ def in_country(
         groupers = {}
 
     return groupers.setdefault(component, country_grouper(n, component)) == country
+
+
+def electricity_buses(n: pypsa.Network) -> pd.Index:
+    """
+    Get the buses making up the national electricity pools.
+
+    Transmission and distribution are taken as one pool per country: the link between
+    them never crosses a border, so which of the two an asset hangs on does not matter
+    for the trade between countries, and rooftop generation is not left out.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Solved network
+
+    Returns
+    -------
+    pd.Index
+        Names of the electricity buses
+    """
+    return n.buses.index[n.buses["carrier"].isin(ELECTRICITY_CARRIERS)]
 
 
 def port_weights(

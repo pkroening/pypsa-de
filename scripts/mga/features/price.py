@@ -17,6 +17,7 @@ import pypsa
 from scripts._regional import country_grouper, get_cross_border_components
 from scripts.mga.labels import ELECTRICITY_CARRIERS, TOTAL
 from scripts.mga.nearoptimal import near_optimal_country, near_optimal_mu
+from scripts.mga.weights import electricity_buses
 
 logger = logging.getLogger(__name__)
 
@@ -41,7 +42,7 @@ def transmission_bus(n: pypsa.Network) -> pd.Series:
     pd.Series
         Bus the energy of an electricity bus is drawn from, per electricity bus
     """
-    buses = n.buses.index[n.buses["carrier"].isin(ELECTRICITY_CARRIERS)]
+    buses = electricity_buses(n)
     upstream = pd.Series(buses, index=buses)
 
     grid = n.links[n.links["carrier"] == "electricity distribution grid"]
