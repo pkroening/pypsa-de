@@ -85,15 +85,79 @@ scenario:
   - max-usage_H2_El
 
   # Regional equality (weights -> features)
-  # Dispersion (Sum differences^2 + cost_regularization)
-  - min-equality_wind
+  #   min-equality_{quantity}[_{denominator}][_R{range}]
+  #     quantity     wind | wind_all | solar | investment
+  #     denominator  omitted, per the potential the region hosts itself, a
+  #                  share in [0, 1]; capita, per head; industry, per the
+  #                  electricity industry draws. Investment is per head
+  #                  already and takes none.
+  #     _R{range}    holds the regions within {range} of one another and
+  #                  minimises what that costs; without it the spread itself
+  #                  is minimised under the cost bound.
+  #   The range is in the unit of the share, so its levels differ by
+  #   denominator: a fraction for the potential, megawatts at an average count
+  #   for the others. The ones below sit near a tenth of a percent, a percent
+  #   and a tenth of the spread of the cost optimum at 6 clusters, where DE has
+  #   two regions -- re-pick them at full resolution.
+  #   Every one is measured on every run as a dispersion, a range and a Gini
+  #   coefficient, whichever it is searched along.
+
+  # Investment per head
   - min-equality_investment
-  # - min-equality_wind_all
-  # - min-equality_solar
-  # Equaltity constraint + cost minimization (weights -> features)
+
+  # Onshore wind, per the potential it hosts itself
+  - min-equality_wind
   - min-equality_wind_R0.001
   - min-equality_wind_R0.01
   - min-equality_wind_R0.1
+
+  # Onshore wind, per head
+  # - min-equality_wind_capita
+  # - min-equality_wind_capita_R100
+  # - min-equality_wind_capita_R1000
+  # - min-equality_wind_capita_R10000
+
+  # Onshore wind, per the electricity industry draws
+  # - min-equality_wind_industry
+  # - min-equality_wind_industry_R100
+  # - min-equality_wind_industry_R1000
+  # - min-equality_wind_industry_R10000
+
+  # Onshore and offshore wind, per the potential it hosts itself
+  # - min-equality_wind_all
+  # - min-equality_wind_all_R0.001
+  # - min-equality_wind_all_R0.01
+  # - min-equality_wind_all_R0.1
+
+  # Onshore and offshore wind, per head
+  # - min-equality_wind_all_capita
+  # - min-equality_wind_all_capita_R100
+  # - min-equality_wind_all_capita_R1000
+  # - min-equality_wind_all_capita_R10000
+
+  # Onshore and offshore wind, per the electricity industry draws
+  # - min-equality_wind_all_industry
+  # - min-equality_wind_all_industry_R100
+  # - min-equality_wind_all_industry_R1000
+  # - min-equality_wind_all_industry_R10000
+
+  # Solar, per the potential it hosts itself
+  # - min-equality_solar
+  # - min-equality_solar_R0.001
+  # - min-equality_solar_R0.01
+  # - min-equality_solar_R0.1
+
+  # Solar, per head
+  # - min-equality_solar_capita
+  # - min-equality_solar_capita_R100
+  # - min-equality_solar_capita_R1000
+  # - min-equality_solar_capita_R10000
+
+  # Solar, per the electricity industry draws
+  # - min-equality_solar_industry
+  # - min-equality_solar_industry_R100
+  # - min-equality_solar_industry_R1000
+  # - min-equality_solar_industry_R10000
 
   # Imports (weights -> features)
   # Primary energy (PE)
