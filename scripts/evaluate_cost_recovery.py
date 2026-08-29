@@ -218,6 +218,13 @@ def evaluate_cost_recovery(
     """
     mu = near_optimal_mu(n)
 
+    # The rate belongs to the capital layer of the costs, see `near_optimal_mu`, which
+    # is what a revenue is earned on wherever a price is set by capacity rather than by
+    # fuel. An objective naming one layer alone, `min-capex` or `min-opex`, prices the
+    # other a factor away, and the premium below is read off the weights of that
+    # objective: what it states for those two is the distortion seen from this layer,
+    # not the surcharge a market would put on the assets. Left as it is until the
+    # premium is worked out per layer.
     capex = n.statistics.capex(components=ASSETS, groupby=GROUPBY)
     opex = n.statistics.opex(components=ASSETS, groupby=GROUPBY)
 

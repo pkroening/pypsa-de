@@ -734,8 +734,9 @@ def set_mga_objective(
     -------
     dict[str, float]
         What the cost row of the country is annotated with, see `annotate_cost_row`:
-        the weight the cost was regularised with, what the objective prices that cost
-        with of its own accord, and the rate the objective was normalised by
+        the weight the cost was regularised with, what the objective prices the
+        capital cost of the country with of its own accord, and the rate the objective
+        was normalised by
     """
     sense = parse_optimization_sense(alternative_objective)
     objective = parse_feature(alternative_objective)
@@ -800,7 +801,13 @@ def set_mga_objective(
     # An objective takes no constant, and the capex of what is already built is one
     n.model.objective = expr.sum().reset_const() * sense
 
-    return {COST_WEIGHT: 0.0, COST_OBJECTIVE: 0.0, OBJECTIVE_SCALE: 1.0}
+    # A capex objective is the capital cost of the country, so it prices it once over
+    # on top of the cost row; an opex or an emissions one leaves that cost to the row
+    return {
+        COST_WEIGHT: 0.0,
+        COST_OBJECTIVE: float(objective == "capex"),
+        OBJECTIVE_SCALE: 1.0,
+    }
 
 
 def calculate_slack_myopic(
@@ -1047,11 +1054,11 @@ def annotate_cost_row(
     weight is written onto the row of the country for it, `COST_WEIGHT`, and with it
     what the multiplier has to stand out against before it is read at all, `MU_FLOOR`.
 
-    An objective that is the cost of the country itself prices it at one, which is
-    what `priced` carries, and its multiplier is then read whatever the floor says: the
-    rate rests on the objective rather than on the budget. The bound stays on the row
-    all the same, so that a run the budget cannot pay for is infeasible rather than
-    expensive.
+    An objective holding the capital cost of the country prices it at one on top of the
+    row, which is what `COST_OBJECTIVE` carries, and its multiplier is then read
+    whatever the floor says: the rate rests on the objective rather than on the budget.
+    The bound stays on the row all the same, so that a run the budget cannot pay for is
+    infeasible rather than expensive.
 
     The floor is the larger of two amounts a multiplier says nothing below. The solver
     resolves a reduced cost down to `tolerance`, on the row as it is scaled, see

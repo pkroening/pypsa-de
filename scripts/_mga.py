@@ -60,11 +60,18 @@ def near_optimal_mu(n: pypsa.Network) -> float:
     premium per unit that makes the alternative the cost optimum of a market. Finke,
     Weber and Bertsch (2026), https://doi.org/10.1016/j.ejor.2026.03.032.
 
-    What a run pays for cost is what stationarity puts on it: the multiplier of the cost
-    row of the country, the weight the regularisation already prices cost with, see
-    `regularise_with_cost`, and what the objective prices it with of its own accord, see
-    `COST_OBJECTIVE`. Dividing by the multiplier alone overstates every price by the
-    share the others carry, so all three are read and added.
+    What a run pays for a unit of capital is what stationarity puts on it: the
+    multiplier of the cost row of the country, the weight the regularisation already
+    prices cost with, see `regularise_with_cost`, and what the objective prices it with
+    of its own accord, see `COST_OBJECTIVE`. Dividing by the multiplier alone overstates
+    every price by the share the others carry, so all three are read and added.
+
+    The capital layer is the one a price is read off: a system carrying no fuel prices
+    a megawatt hour by what the capacity serving it costs, not by what it burns. An
+    objective naming one layer of the cost and not the other, `min-capex` pricing
+    capital and `min-opex` operation, leaves the two a factor apart, and what is read
+    off the layer this rate does not belong to is out by it. Every other objective
+    weighs the two alike and carries no such split.
 
     An objective that is itself the cost of the country prices it at one, and the rate
     stands on that whatever the budget does. Its row is slack by construction, a cost
