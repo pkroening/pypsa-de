@@ -31,8 +31,9 @@ solving:
     "gurobi-default":
       # fix 'Numerical trouble encountered … Consider BarHomogeneous'
       BarHomogeneous: 1
-      # # fix infeasibilities due to tolerance
-      # # disabled due to increase computational time -> `headroom_demanded`
+      # # fix infeasibilities due to numerical solve tolerance
+      # # disabled due to increase computational time
+      # # instead `fix_capacities_with_headroom` is used
       # crossover: -1
       # increase speed by loosening tolerances, costs precision (duals -> el. price)
       BarConvTol: 1.0e-4
