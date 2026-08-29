@@ -233,28 +233,28 @@ rule all:
         lambda w: balance_map_paths("static", w),
         lambda w: balance_map_paths("interactive", w),
         # Heat maps:
-        # expand(
-        #     RESULTS
-        #     + "figures/heatmaps/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}",
-        #     run=config["run"]["name"],
-        #     **scenario_wildcards(),
-        # ),
+        expand(
+            RESULTS
+            + "figures/heatmaps/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}",
+            run=config["run"]["name"],
+            **scenario_wildcards(),
+        ),
         # Thesis additions
-        # expand(
-        #     RESULTS
-        #     + "csvs/individual/constraints/wildcards-{clusters}_{opts}_{sector_opts}{mga}.csv",
-        #     run=config["run"]["name"],
-        #     **scenario_wildcards("planning_horizons"),
-        # ),
-        # expand(
-        #     RESULTS
-        #     + "csvs/individual/cost_recovery/wildcards-{clusters}_{opts}_{sector_opts}{mga}.csv",
-        #     run=config["run"]["name"],
-        #     **scenario_wildcards("planning_horizons"),
-        # ),
-        # expand(RESULTS + "csvs/features.csv", run=config["run"]["name"]),
-        # expand(RESULTS + "pathways", run=config["run"]["name"]),
-        # expand(RESULTS + "features", run=config["run"]["name"]),
+        expand(
+            RESULTS
+            + "csvs/individual/constraints/wildcards-{clusters}_{opts}_{sector_opts}{mga}.csv",
+            run=config["run"]["name"],
+            **scenario_wildcards("planning_horizons"),
+        ),
+        expand(
+            RESULTS
+            + "csvs/individual/cost_recovery/wildcards-{clusters}_{opts}_{sector_opts}{mga}.csv",
+            run=config["run"]["name"],
+            **scenario_wildcards("planning_horizons"),
+        ),
+        expand(RESULTS + "csvs/features.csv", run=config["run"]["name"]),
+        expand(RESULTS + "pathways", run=config["run"]["name"]),
+        expand(RESULTS + "features", run=config["run"]["name"]),
 
 
 rule create_scenarios:
