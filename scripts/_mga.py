@@ -202,9 +202,12 @@ def objective_scale(n: pypsa.Network) -> float:
     naming a capacity. What is measured off the solved network is on the scale of the
     quantity itself, so dividing it by this is what compares the two.
 
-    A run that was not normalised carries one, and so does one solved before the scale
-    was written: a diagnostic reading it is off by the scale rather than wrong about the
-    optimum, so it is defaulted rather than refused.
+    A cost optimal run carries no cost row and no objective of its own to normalise,
+    which is what the neutral factor of one stands for. A run whose row carries no scale
+    was solved before it was written, and is refused the way `near_optimal_mu` refuses
+    one: the four annotations of the row are written in one go, so a missing scale says
+    the same as a missing floor, and a feature measured against an objective on another
+    scale states a deviation that is all scale.
 
     Parameters
     ----------
@@ -218,12 +221,18 @@ def objective_scale(n: pypsa.Network) -> float:
     """
     rows = n.global_constraints
     home = rows.index[rows["type"] == NEAR_COST_OPTIMALITY]
-    if home.empty or OBJECTIVE_SCALE not in rows:
+    if home.empty:
         return 1.0
 
-    scale = rows.at[home[0], OBJECTIVE_SCALE]
+    if OBJECTIVE_SCALE not in rows or pd.isna(rows.at[home[0], OBJECTIVE_SCALE]):
+        raise ValueError(
+            f"The row {home[0]} holds this run near the cost optimum without carrying "
+            f"the {OBJECTIVE_SCALE} its objective was normalised by: the network was "
+            "solved before the scale was written, and what is measured off it would be "
+            "read against an objective on another scale. Solve it again to check it."
+        )
 
-    return 1.0 if pd.isna(scale) else float(scale)
+    return float(rows.at[home[0], OBJECTIVE_SCALE])
 
 
 def mga_wildcards(scenario: dict) -> dict[tuple[str, str], str]:
