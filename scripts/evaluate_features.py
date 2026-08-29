@@ -27,6 +27,7 @@ from scripts._mga import (
     EQUALITY_INVESTMENT,
     EQUALITY_MEASURES,
     NO_COUNTRY,
+    POTENTIAL,
     STATIC,
     equality_marginal,
     equality_shares,
@@ -168,7 +169,7 @@ def measured_shares(
     weights_config: dict,
     country: str | None,
     groupers: dict[str, pd.Series] | None = None,
-    per: str = "",
+    per: str = POTENTIAL,
     population: pd.Series | None = None,
 ) -> pd.Series:
     """
@@ -292,8 +293,13 @@ def equality_contributions(
                 pd.concat({component: values * regions.map(rate)}, names=INDEX)
             )
     else:
-        weights = equality_shares(n, weights_config, country)
-        rate = equality_marginal(measured_shares(n, weights_config, country))
+        per = parse_denominator(feature)
+        weights = equality_shares(
+            n, weights_config, country, per=per, population=population
+        )
+        rate = equality_marginal(
+            measured_shares(n, weights_config, country, per=per, population=population)
+        )
         for (component, attr), assets in weights.groupby(level=["component", "attr"]):
             names = assets.index.get_level_values("name")
             values = solved_values(n, component, attr, STATIC).loc[names]
@@ -774,15 +780,18 @@ def evaluate_features(
                     features[name][TOTAL] = values.sum(min_count=1)
             continue
 
-        # An equality feature is read off its shares every way they are measured, so
-        # that a run searched along one of them is reported on all of them. The one the
-        # objective is built from keeps the bare name of the feature
-        equality = measures_equality(feature)
-        variants = [
-            (f"{feature}_{per}" if per else feature, measure)
-            for per in (EQUALITY_DENOMINATORS if equality else {""})
-            for measure in (EQUALITY_MEASURES if equality else {""})
-        ]
+        # An equality feature is read off its shares every way they are taken and
+        # every way they are measured, so that a run searched along one of them is
+        # reported on all of them, each under the name it would be searched under
+        variants = (
+            [
+                (f"{feature}_{per}", measure)
+                for per in EQUALITY_DENOMINATORS
+                for measure in EQUALITY_MEASURES
+            ]
+            if measures_equality(feature)
+            else [(feature, "")]
+        )
         for named, measure in variants:
             values = pd.Series(
                 {
@@ -821,6 +830,7 @@ def check_objective(
     country: str | None,
     alternative_objective: str,
     features: pd.Series,
+    population: pd.Series | None = None,
 ) -> None:
     """
     Log how far the measured feature is from the objective value it was optimized for.
@@ -852,6 +862,9 @@ def check_objective(
         Name of the alternate objective function the network was optimized for
     features : pd.Series
         Measured features, see `evaluate_features`
+    population : pd.Series | None
+        People per region, what a feature spreading a quantity per head is measured
+        against, see `EQUALITY_DENOMINATORS`
     """
     feature = parse_feature(alternative_objective)
     spec = (features_config or {}).get(feature, None) or {}
@@ -863,7 +876,11 @@ def check_objective(
         # The run minimizes the cost of holding the regions together, so the objective
         # is that cost and what is left to check is the range it bought
         shares = measured_shares(
-            n, get_feature_weights(features_config, feature), country
+            n,
+            get_feature_weights(features_config, feature),
+            country,
+            per=parse_denominator(feature),
+            population=population,
         )
         measured = float(shares.max() - shares.min())
         message = (
@@ -941,7 +958,12 @@ if __name__ == "__main__":
 
         if alternative_objective:
             check_objective(
-                n, features_config, country, alternative_objective, features[horizon]
+                n,
+                features_config,
+                country,
+                alternative_objective,
+                features[horizon],
+                population,
             )
 
         del n

@@ -85,9 +85,9 @@ scenario:
   - max-usage_H2_El
 
   # Regional equality (weights -> features)
-  #   min-equality_{quantity}[_{denominator}][_R{range}]
+  #   min-equality_{quantity}_{denominator}[_R{range}]
   #     quantity     wind | wind_all | solar | investment
-  #     denominator  omitted, per the potential the region hosts itself, a
+  #     denominator  potential, per the potential the region hosts itself, a
   #                  share in [0, 1]; absolute, over the regions as it stands;
   #                  capita, per head; industry, per the electricity industry
   #                  draws. Investment is per head already and takes none.
@@ -107,10 +107,10 @@ scenario:
   - min-equality_investment
 
   # Onshore wind, per the potential it hosts itself
-  - min-equality_wind
-  - min-equality_wind_R0.001
-  - min-equality_wind_R0.01
-  - min-equality_wind_R0.1
+  - min-equality_wind_potential
+  - min-equality_wind_potential_R0.001
+  - min-equality_wind_potential_R0.01
+  - min-equality_wind_potential_R0.1
 
   # Onshore wind, as it stands, over the regions
   # - min-equality_wind_absolute
@@ -131,10 +131,10 @@ scenario:
   # - min-equality_wind_industry_R10000
 
   # Onshore and offshore wind, per the potential it hosts itself
-  # - min-equality_wind_all
-  # - min-equality_wind_all_R0.001
-  # - min-equality_wind_all_R0.01
-  # - min-equality_wind_all_R0.1
+  # - min-equality_wind_all_potential
+  # - min-equality_wind_all_potential_R0.001
+  # - min-equality_wind_all_potential_R0.01
+  # - min-equality_wind_all_potential_R0.1
 
   # Onshore and offshore wind, as it stands, over the regions
   # - min-equality_wind_all_absolute
@@ -155,10 +155,10 @@ scenario:
   # - min-equality_wind_all_industry_R10000
 
   # Solar, per the potential it hosts itself
-  # - min-equality_solar
-  # - min-equality_solar_R0.001
-  # - min-equality_solar_R0.01
-  # - min-equality_solar_R0.1
+  # - min-equality_solar_potential
+  # - min-equality_solar_potential_R0.001
+  # - min-equality_solar_potential_R0.01
+  # - min-equality_solar_potential_R0.1
 
   # Solar, as it stands, over the regions
   # - min-equality_solar_absolute

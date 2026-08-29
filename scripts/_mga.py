@@ -38,6 +38,9 @@ DYNAMIC: str = "dynamic"
 
 EQUALITY: str = "equality"
 EQUALITY_INVESTMENT: str = "equality_investment"
+# What a share is taken per where its feature names none, see
+# `EQUALITY_DENOMINATORS`
+POTENTIAL: str = "potential"
 
 NEAR_COST_OPTIMALITY: str = "near_cost_optimality"
 FOREIGN_COST_OPTIMALITY: str = f"{NEAR_COST_OPTIMALITY}_foreign"
@@ -405,14 +408,13 @@ def parse_denominator(feature: str) -> str:
     Returns
     -------
     str
-        Name of the denominator, empty where the feature names none and is measured
-        against the potential of the region
+        Name of the denominator, `POTENTIAL` where the feature names none
     """
     for denominator in EQUALITY_DENOMINATORS:
-        if denominator and feature.endswith(f"_{denominator}"):
+        if feature.endswith(f"_{denominator}"):
             return denominator
 
-    return ""
+    return POTENTIAL
 
 
 def base_feature(feature: str) -> str:
@@ -434,9 +436,7 @@ def base_feature(feature: str) -> str:
     str
         Name the weights are defined under
     """
-    denominator = parse_denominator(feature)
-
-    return feature.removesuffix(f"_{denominator}") if denominator else feature
+    return feature.removesuffix(f"_{parse_denominator(feature)}")
 
 
 def get_feature_weights(features_config: dict, feature: str) -> dict:
@@ -768,7 +768,7 @@ def equality_shares(
     weights_config: dict,
     country: str | None,
     groupers: dict[str, pd.Series] | None = None,
-    per: str = "",
+    per: str = POTENTIAL,
     population: pd.Series | None = None,
 ) -> pd.DataFrame:
     """
@@ -1121,17 +1121,17 @@ def industry_of_region(
 EQUALITY_DENOMINATORS: dict[
     str, Callable[[pypsa.Network, pd.Series | None, pd.DataFrame], pd.Series]
 ] = {
-    "": potential_hosted,
+    POTENTIAL: potential_hosted,
     "absolute": one_per_region,
     "capita": people_of_region,
     "industry": industry_of_region,
 }
 """What a share is taken per, per name a feature carries it under.
 
-The unnamed one is the potential of the region itself, a share of which is a share
-already. A feature named after one of the others, `equality_wind` becoming
-`equality_wind_capita`, takes the weights of the one it is named after and spreads them
-over that instead, see `base_feature`."""
+A feature is defined once and named once per denominator: `equality_wind` carries the
+weights and `equality_wind_potential`, `equality_wind_capita` and the rest spread them
+over one of these, see `base_feature`. A feature naming none is measured against
+`POTENTIAL`, the potential of the region itself, a share of which is a share already."""
 
 
 EQUALITY_MEASURES: dict[str, Callable[[pd.Series], float]] = {
