@@ -28,7 +28,6 @@ from scripts._mga import (
     EQUALITY_MEASURES,
     NO_COUNTRY,
     STATIC,
-    equality_denominator,
     equality_marginal,
     equality_shares,
     get_feature_weights,
@@ -38,6 +37,7 @@ from scripts._mga import (
     near_optimal_mu,
     objective_scale,
     objective_weights,
+    parse_denominator,
     parse_feature,
     parse_mga_wildcard,
     parse_optimization_sense,
@@ -168,7 +168,8 @@ def measured_shares(
     weights_config: dict,
     country: str | None,
     groupers: dict[str, pd.Series] | None = None,
-    per: pd.Series | None = None,
+    per: str = "",
+    population: pd.Series | None = None,
 ) -> pd.Series:
     """
     Measure the share every region takes up of what it is measured against.
@@ -187,15 +188,17 @@ def measured_shares(
     groupers : dict[str, pd.Series] | None
         Country per component of the classes grouped so far, extended in place
 
-    per : pd.Series | None
-        What a region is measured against, per region, see `EQUALITY_DENOMINATORS`
+    per : str
+        Name of what a region is measured against, see `EQUALITY_DENOMINATORS`
+    population : pd.Series | None
+        People per region, what the denominator spreading a quantity per head counts
 
     Returns
     -------
     pd.Series
         Share taken up, per region
     """
-    shares = equality_shares(n, weights_config, country, groupers, per)
+    shares = equality_shares(n, weights_config, country, groupers, per, population)
     if shares.empty:
         return pd.Series(dtype=float)
 
@@ -354,7 +357,8 @@ def evaluate_weighted_feature(
                 weights_config,
                 country,
                 groupers,
-                equality_denominator(n, feature, population),
+                parse_denominator(feature),
+                population,
             )
         )
 

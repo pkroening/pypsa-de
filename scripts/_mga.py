@@ -439,45 +439,6 @@ def base_feature(feature: str) -> str:
     return feature.removesuffix(f"_{denominator}") if denominator else feature
 
 
-def equality_denominator(
-    n: pypsa.Network, feature: str, population: pd.Series | None = None
-) -> pd.Series | None:
-    """
-    What the regions of a feature are measured against, see `EQUALITY_DENOMINATORS`.
-
-    Read off the name the feature or the objective carries, see `parse_denominator`, so
-    that a variant is named rather than configured and the same name is resolved on
-    either side of the optimization.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Network, solved or not
-    feature : str
-        Name of the feature or of the objective function it is searched along
-    population : pd.Series | None
-        People per region, what the denominator spreading a quantity per head is
-
-    Returns
-    -------
-    pd.Series | None
-        What a region is measured against, per region, none where it is measured
-        against the potential it hosts itself
-    """
-    read = EQUALITY_DENOMINATORS[parse_denominator(parse_feature(feature))]
-    if read is None:
-        return None
-
-    against = read(n, population)
-    if against is None or against.empty:
-        raise ValueError(
-            f"{feature} spreads a quantity over what the regions are measured against, "
-            "of which none is known."
-        )
-
-    return against
-
-
 def get_feature_weights(features_config: dict, feature: str) -> dict:
     """
     Look up the carrier weights a feature is defined by.
@@ -807,7 +768,8 @@ def equality_shares(
     weights_config: dict,
     country: str | None,
     groupers: dict[str, pd.Series] | None = None,
-    per: pd.Series | None = None,
+    per: str = "",
+    population: pd.Series | None = None,
 ) -> pd.DataFrame:
     """
     Spread the carrier weights of the mga config over the regions a quantity is shared
@@ -841,11 +803,10 @@ def equality_shares(
         Country the study is about, or None for a study without one
     groupers : dict[str, pd.Series] | None
         Country per component of the classes grouped so far, extended in place
-    per : pd.Series | None
-        What a region is measured against, per region, see `EQUALITY_DENOMINATORS`,
-        taken relative to the average region, which leaves a share in the unit of the
-        quantity rather than of the denominator. None measures a region against the
-        potential it hosts itself, which is a share of its own already
+    per : str
+        Name of what a region is measured against, see `EQUALITY_DENOMINATORS`
+    population : pd.Series | None
+        People per region, what the denominator spreading a quantity per head counts
 
     Returns
     -------
@@ -909,17 +870,7 @@ def equality_shares(
         return pd.DataFrame(columns=columns)
 
     shares = pd.concat(entries, ignore_index=True)
-    if per is None:
-        against = shares.groupby("region")["potential"].sum()
-    else:
-        # Taken relative to the average region, so that what divides a share is the
-        # order of one however many people or megawatt hours it counts. What comes out
-        # is the quantity a region would hold at an average count of them, so the ratios
-        # between the regions are what every measure reads, and the objective is spared
-        # a scale of its own from the units the denominator happens to be in
-        against = per.reindex(shares["region"].unique()).fillna(0.0)
-        average = against[against > 0].mean()
-        against = against / average if average > 0 else against
+    against = EQUALITY_DENOMINATORS[per](n, population, shares)
 
     # A region measured against nothing carries no share and would only divide by zero
     shares = shares[shares["region"].map(against) > 0].copy()
@@ -971,7 +922,7 @@ def equality_dispersion(shares: pd.Series) -> float:
     return float(len(shares) * (equality_deviations(shares) ** 2).sum())
 
 
-def industrial_electricity(n: pypsa.Network, population: pd.Series) -> pd.Series:
+def industrial_electricity(n: pypsa.Network) -> pd.Series:
     """
     What industry draws from the grid in a year, per region.
 
@@ -984,8 +935,6 @@ def industrial_electricity(n: pypsa.Network, population: pd.Series) -> pd.Series
     ----------
     n : pypsa.Network
         Network, solved or not
-    population : pd.Series
-        Unused. Kept for the form `EQUALITY_DENOMINATORS` calls a denominator in
 
     Returns
     -------
@@ -1100,19 +1049,89 @@ def equality_marginal(shares: pd.Series) -> pd.Series:
     return 2 * len(shares) * equality_deviations(shares)
 
 
+def on_average_region(
+    counted: pd.Series | None, regions: pd.Index, what: str
+) -> pd.Series:
+    """
+    A count of something a region holds, taken relative to the average region.
+
+    What divides a share is then the order of one however many people or megawatt hours
+    it counts, which leaves the share in the unit of the quantity rather than of the
+    count. The ratios between the regions are untouched, so every measure reads the
+    same spread, and the objective is spared a scale of its own from the units.
+
+    Parameters
+    ----------
+    counted : pd.Series | None
+        What every region holds, per region
+    regions : pd.Index
+        Regions a share is spread over
+    what : str
+        Name of the count, for the error where none of it is known
+
+    Returns
+    -------
+    pd.Series
+        Count of the region over that of the average one, per region
+    """
+    against = (
+        pd.Series(dtype=float)
+        if counted is None
+        else counted.reindex(regions).fillna(0.0)
+    )
+    if not (against > 0).any():
+        raise ValueError(
+            f"The regions {list(regions)} are to be measured against the {what} they "
+            "hold, of which none is known."
+        )
+
+    return against / against[against > 0].mean()
+
+
+def potential_hosted(
+    n: pypsa.Network, population: pd.Series | None, shares: pd.DataFrame
+) -> pd.Series:
+    """The potential a region hosts of the carriers a feature weighs, per region."""
+    return shares.groupby("region")["potential"].sum()
+
+
+def one_per_region(
+    n: pypsa.Network, population: pd.Series | None, shares: pd.DataFrame
+) -> pd.Series:
+    """One, which leaves a quantity spread over the regions as it stands, per region."""
+    return pd.Series(1.0, index=pd.Index(shares["region"].unique(), name="region"))
+
+
+def people_of_region(
+    n: pypsa.Network, population: pd.Series | None, shares: pd.DataFrame
+) -> pd.Series:
+    """The people living in a region, over those of the average one, per region."""
+    return on_average_region(population, shares["region"].unique(), "people")
+
+
+def industry_of_region(
+    n: pypsa.Network, population: pd.Series | None, shares: pd.DataFrame
+) -> pd.Series:
+    """What industry draws in a region, over that of the average one, per region."""
+    return on_average_region(
+        industrial_electricity(n), shares["region"].unique(), "industrial demand"
+    )
+
+
 EQUALITY_DENOMINATORS: dict[
-    str, Callable[[pypsa.Network, pd.Series], pd.Series] | None
+    str, Callable[[pypsa.Network, pd.Series | None, pd.DataFrame], pd.Series]
 ] = {
-    "": None,
-    "capita": lambda n, population: population,
-    "industry": industrial_electricity,
+    "": potential_hosted,
+    "absolute": one_per_region,
+    "capita": people_of_region,
+    "industry": industry_of_region,
 }
 """What a share is taken per, per name a feature carries it under.
 
-The unnamed one is the potential of the region itself, what `equality_shares` measures
-a region against by default. A feature named after one of the others, `equality_wind`
-becoming `equality_wind_capita`, takes the weights of the one it is named after and
-spreads them over that instead, see `base_feature`."""
+The unnamed one is the potential of the region itself, a share of which is a share
+already. A feature named after one of the others, `equality_wind` becoming
+`equality_wind_capita`, takes the weights of the one it is named after and spreads them
+over that instead, see `base_feature`."""
 
 
 EQUALITY_MEASURES: dict[str, Callable[[pd.Series], float]] = {

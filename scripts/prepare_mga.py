@@ -16,11 +16,11 @@ from scripts._mga import (
     MU_FLOOR,
     NEAR_COST_OPTIMALITY,
     OBJECTIVE_SCALE,
-    equality_denominator,
     equality_shares,
     measures_equality,
     measures_imports,
     objective_weights,
+    parse_denominator,
     parse_feature,
     parse_optimization_sense,
     parse_range,
@@ -193,7 +193,8 @@ def build_weighted_shares(
         n,
         weights_config,
         country,
-        per=equality_denominator(n, alternative_objective, population),
+        per=parse_denominator(parse_feature(alternative_objective)),
+        population=population,
     )
     if weights.empty:
         raise ValueError(
