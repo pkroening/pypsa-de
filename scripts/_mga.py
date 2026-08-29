@@ -39,6 +39,7 @@ EQUALITY_INVESTMENT: str = "equality_investment"
 
 NEAR_COST_OPTIMALITY: str = "near_cost_optimality"
 FOREIGN_COST_OPTIMALITY: str = f"{NEAR_COST_OPTIMALITY}_foreign"
+MU_FLOOR: str = "mu_floor"
 
 
 def near_optimal_mu(n: pypsa.Network) -> float:
@@ -53,11 +54,17 @@ def near_optimal_mu(n: pypsa.Network) -> float:
     Weber and Bertsch (2026), https://doi.org/10.1016/j.ejor.2026.03.032.
 
     A cost optimal run carries no such row and its multipliers are prices already, which
-    is what the neutral factor of one stands for. A row that does not bind leaves the
-    alternative attainable without spending the budget, and nothing fixes the scale of
-    the multipliers, so there is no price to be read off that run. A network solved
-    before the rows carried their type is refused rather than mistaken for a cost
-    optimal one.
+    is what the neutral factor of one stands for.
+
+    A multiplier at zero is the answer wherever the budget buys no improvement any more,
+    the feature held by a floor of its own rather than by what a euro can move. The row
+    is then tight without carrying a price, an active constraint of multiplier zero, so
+    a run cannot be told by whether its costs reach the bound. What passes for zero is
+    written onto the row when the run is set up, see `MU_FLOOR`: below it a multiplier
+    is either under what the solver tells apart from zero or under the weight the
+    objective already prices cost with itself, and states nothing either way. A network
+    solved before the rows carried their type or their floor is refused rather than
+    mistaken for a cost optimal one.
 
     Parameters
     ----------
@@ -93,13 +100,23 @@ def near_optimal_mu(n: pypsa.Network) -> float:
             f"by {list(home)}."
         )
 
+    if MU_FLOOR not in rows or pd.isna(rows.at[home[0], MU_FLOOR]):
+        raise ValueError(
+            f"The row {home[0]} holds this run near the cost optimum without carrying "
+            f"the {MU_FLOOR} its multiplier has to stand out against: the network was "
+            "solved before the floor was written, and a multiplier of its own order "
+            "would be read as a price. Solve it again to read prices off it."
+        )
+
     # The row bounds the costs from above, where a multiplier is negative by convention
     mu = -rows.at[home[0], "mu"]
-    if not mu > 0:
+    floor = float(rows.at[home[0], MU_FLOOR])
+    if not mu > floor:
         logger.warning(
-            f"The near optimal cost row {home[0]} carries the multiplier {mu}: it does "
-            "not bind, or the shadow prices were not written back onto the network. "
-            "Nothing of this run is measured in currency."
+            f"The near optimal cost row {home[0]} carries the multiplier {mu:.3e}, "
+            f"which does not stand out against the {floor:.3e} it has to: the budget "
+            "is not what holds this run, whether or not its costs reach the bound, so "
+            "there is no rate to state anything of it in currency at."
         )
         return float("nan")
 

@@ -11,6 +11,7 @@ from linopy import LinearExpression, QuadraticExpression, merge
 from scripts._mga import (
     EQUALITY_INVESTMENT,
     FOREIGN_COST_OPTIMALITY,
+    MU_FLOOR,
     NEAR_COST_OPTIMALITY,
     equality_shares,
     measures_equality,
@@ -441,7 +442,7 @@ def reduced_cost_tolerance(solving: dict) -> float:
 
 def regularise_with_cost(
     n: pypsa.Network, delta: float | None, tolerance: float, scale: float | None = None
-) -> None:
+) -> float:
     """
     Break the degeneracy of an alternate objective with a whisper of cost.
 
@@ -492,9 +493,16 @@ def regularise_with_cost(
     scale : float | None
         Rate the objective changes at per unit of a decision variable, read off its own
         coefficients where it is linear
+
+    Returns
+    -------
+    float
+        Weight the cost went in with, zero where the objective is left alone. It is the
+        price the run puts on cost of its own accord and the multiplier of the near
+        optimal cost row has to stand out against, see `near_optimal_mu`.
     """
     if not delta:
-        return
+        return 0.0
 
     objective = n.model.objective.expression
     cost = (
@@ -528,6 +536,8 @@ def regularise_with_cost(
     )
     n.model.objective = objective + weight * cost.isel(_term=resolved)
 
+    return weight
+
 
 def set_mga_objective(
     n: pypsa.Network,
@@ -537,7 +547,7 @@ def set_mga_objective(
     population: pd.Series | None = None,
     regularisation: float | None = None,
     tolerance: float = 1e-6,
-) -> None:
+) -> float:
     """
     Set the new objective function for modelling to generate alternatives.
 
@@ -574,6 +584,11 @@ def set_mga_objective(
     tolerance : float
         Reduced cost the solver still tells apart from zero, see
         `reduced_cost_tolerance`
+
+    Returns
+    -------
+    float
+        Weight the cost was regularised with, see `regularise_with_cost`
     """
     sense = parse_optimization_sense(alternative_objective)
     objective = parse_feature(alternative_objective)
@@ -586,20 +601,20 @@ def set_mga_objective(
         n.model.objective, scale = build_equality_objective(
             n, weights_config, alternative_objective, country, sense, population
         )
-        regularise_with_cost(n, regularisation, tolerance, scale)
-        return
+        return regularise_with_cost(n, regularisation, tolerance, scale)
     else:
         n.model.objective = build_weighted_objective(
             n, weights_config, alternative_objective, country, sense
         )
-        regularise_with_cost(n, regularisation, tolerance)
-        return
+        return regularise_with_cost(n, regularisation, tolerance)
 
     if country and objective != "co2_emissions_total":
         expr, _ = split_expression_by_country(expr, country)
 
     # An objective takes no constant, and the capex of what is already built is one
     n.model.objective = expr.sum().reset_const() * sense
+
+    return 0.0
 
 
 def calculate_slack_myopic(
@@ -831,6 +846,53 @@ def set_mga_constraints(
         )
 
 
+def set_mu_floor(
+    n: pypsa.Network,
+    tolerance: float,
+    constraint_factor: float | None,
+    weight: float,
+) -> None:
+    """
+    Record what passes for a multiplier of zero on the near optimal cost row.
+
+    The rate a run states its results in currency at, see `near_optimal_mu`, is only
+    worth dividing by while it stands out from what the run puts on cost for reasons of
+    its own. Two of those are known once the problem is built, and the larger one is
+    written onto the row of the country.
+
+    The solver resolves a reduced cost down to `tolerance`, on the row as it is scaled,
+    see `cost_row_factor`, so `unscale_constraint_duals` carries that into a multiplier
+    of `tolerance` times the factor. Below it the sign of the multiplier is a coin toss,
+    a barrier having no basis to put an inactive row exactly at zero.
+
+    The regularisation prices cost at `weight` on its own, see `regularise_with_cost`,
+    so that a run keeps steering long after the budget stops binding. A multiplier under
+    it says the budget moves the design less than a term added to break a degeneracy,
+    and what it would convert are the prices of that term.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Network to be optimized, its cost rows already added
+    tolerance : float
+        Reduced cost the solver still tells apart from zero, see
+        `reduced_cost_tolerance`
+    constraint_factor : float | None
+        Scaling factor of the cost rows, see `cost_row_factor`
+    weight : float
+        Weight the cost was regularised with, see `regularise_with_cost`
+    """
+    rows = n.global_constraints
+    home = rows.index[rows["type"] == NEAR_COST_OPTIMALITY]
+    floor = max(tolerance * cost_row_factor(constraint_factor), weight)
+    rows.loc[home, MU_FLOOR] = floor
+    logger.info(
+        f"A multiplier of the cost row is read as a price above {floor:.3e}, the "
+        f"larger of the {tolerance:.3e} the solver resolves and the {weight:.3e} the "
+        "objective prices cost with itself."
+    )
+
+
 def unscale_constraint_duals(n: pypsa.Network, constraint_factor: float | None) -> None:
     """
     Undo the scaling of `set_mga_constraints` on the shadow prices.
@@ -872,14 +934,16 @@ def prepare_mga(
     snakemake
     """
     country = snakemake.params.country
+    tolerance = reduced_cost_tolerance(snakemake.params.solving)
 
     set_mga_constraints(n, snakemake)
-    set_mga_objective(
+    weight = set_mga_objective(
         n,
         snakemake.params.objective_weights,
         snakemake.wildcards.alternative_objectives,
         country,
         read_population(snakemake.input.clustered_pop_layout, country),
         snakemake.params.objective_regularisation,
-        reduced_cost_tolerance(snakemake.params.solving),
+        tolerance,
     )
+    set_mu_floor(n, tolerance, snakemake.params.constraint_factor, weight)
