@@ -34,6 +34,7 @@ from scripts._mga import (
     measures_imports,
     near_optimal_country,
     near_optimal_mu,
+    objective_scale,
     objective_weights,
     parse_feature,
     parse_mga_wildcard,
@@ -766,7 +767,9 @@ def check_objective(
     solution: what is reported is then the share of the objective the cost carries,
     which is how far the run was pulled off the extreme it is named after. An equality
     objective carries one too, sized by `dispersion_scale` rather than by the
-    coefficients of the quadratic, and parts from the measured dispersion the same way.
+    coefficients of the quadratic, and parts from the measured dispersion the same way;
+    it is also normalised by the rate it changes at, see `objective_scale`, which the
+    measured dispersion is put on before the two are compared.
     Only the features the objective is built from are checked this way, the ones
     measured from their weights and the equality ones: another built-in feature is read
     off `n.statistics`, which the objective is built to match rather than to reproduce,
@@ -808,7 +811,13 @@ def check_objective(
             logger.info(message)
         return
 
-    value = parse_optimization_sense(alternative_objective) * features[feature, country]
+    # An objective whose coefficients say nothing about its units is normalised before
+    # it is solved, see `objective_scale`, and the measured feature is not
+    value = (
+        parse_optimization_sense(alternative_objective)
+        * features[feature, country]
+        / objective_scale(n)
+    )
     deviation = abs(value - n.objective) / max(abs(n.objective), 1.0)
 
     regularisation = (n.meta.get("mga") or {}).get("objective_regularisation")

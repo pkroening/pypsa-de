@@ -15,6 +15,7 @@ from scripts._mga import (
     FOREIGN_COST_OPTIMALITY,
     MU_FLOOR,
     NEAR_COST_OPTIMALITY,
+    OBJECTIVE_SCALE,
     equality_shares,
     measures_equality,
     measures_imports,
@@ -516,8 +517,8 @@ def build_equality_objective(
     Returns
     -------
     tuple[QuadraticExpression, float]
-        Alternate objective function and the scale a cost is regularised against, see
-        `dispersion_scale`
+        Alternate objective function and the rate it changes at, `set_mga_objective`
+        normalising the one by the other, see `dispersion_scale`
     """
     if sense < 0:
         raise NotImplementedError(
@@ -596,6 +597,12 @@ def regularise_with_cost(
     asked to be well conditioned over. What stays spans the tolerance up to the largest
     coefficient of the objective, whatever the costs of the network happen to be.
 
+    The tolerance is an amount and not a share, so a term clears it on its own as well
+    as against the scale of the objective. An objective on a scale small enough that
+    `delta` times it lies under the tolerance leaves nothing at all, and is refused
+    rather than regularised with terms no solver resolves: what steers nothing must not
+    be reported as steering.
+
     The objectives measuring a cost or the emissions are left alone, carrying a
     coefficient on every component that bears one and being no more degenerate than the
     cost optimum itself. Weighting a cost by a share of itself would also leave
@@ -648,12 +655,17 @@ def regularise_with_cost(
     weight = delta * scale / cost_scale
     weighted = abs(weight * cost.coeffs.values)
     carried = weighted > 0
-    resolved = np.flatnonzero(carried & (weighted >= tolerance * scale))
+    # The solver tells a reduced cost from zero by an amount, not by a share of the
+    # objective, so a term has to clear the tolerance itself as well as its share of it
+    resolved = np.flatnonzero(carried & (weighted >= max(tolerance, tolerance * scale)))
     if not resolved.size:
         raise ValueError(
             f"Weighted by {weight:.3e}, no cost of the network reaches the reduced cost "
             f"of {tolerance:.3e} the solver tells apart from zero, so there is nothing "
-            "left to single out the cheapest design by."
+            "left to single out the cheapest design by. An objective changing at "
+            f"{scale:.3e} per unit of a decision leaves at most {delta * scale:.3e} on "
+            "a cost; normalise it, or leave it unregularised and read its design as one "
+            "of the many attaining the same value."
         )
 
     logger.info(
@@ -675,7 +687,7 @@ def set_mga_objective(
     regularisation: float | None = None,
     tolerance: float = 1e-6,
     objective_range: float | None = None,
-) -> tuple[float, float]:
+) -> dict[str, float]:
     """
     Set the new objective function for modelling to generate alternatives.
 
@@ -720,10 +732,10 @@ def set_mga_objective(
 
     Returns
     -------
-    tuple[float, float]
-        Weight the cost was regularised with, see `regularise_with_cost`, and what the
-        objective prices the cost of the country with of its own accord, one where the
-        objective is that cost, see `COST_OBJECTIVE`
+    dict[str, float]
+        What the cost row of the country is annotated with, see `annotate_cost_row`:
+        the weight the cost was regularised with, what the objective prices that cost
+        with of its own accord, and the rate the objective was normalised by
     """
     sense = parse_optimization_sense(alternative_objective)
     objective = parse_feature(alternative_objective)
@@ -756,17 +768,31 @@ def set_mga_objective(
             for kind in ("capex", "opex")
         ]
         n.model.objective = sum(expr.sum() for expr in home).reset_const()
-        return 0.0, 1.0
+        return {COST_WEIGHT: 0.0, COST_OBJECTIVE: 1.0, OBJECTIVE_SCALE: 1.0}
     elif measures_equality(objective):
-        n.model.objective, scale = build_equality_objective(
+        expression, scale = build_equality_objective(
             n, weights_config, alternative_objective, country, sense, population
         )
-        return regularise_with_cost(n, regularisation, tolerance, scale), 0.0
+        # Normalised by the rate it changes at, so that a share of it means the same
+        # here as on an objective naming a capacity and the whisper of cost stays above
+        # what the solver resolves. A positive constant moves no optimum, and the same
+        # one divides every region, so what a region carries relative to the others is
+        # untouched
+        n.model.objective = expression / scale
+        return {
+            COST_WEIGHT: regularise_with_cost(n, regularisation, tolerance, 1.0),
+            COST_OBJECTIVE: 0.0,
+            OBJECTIVE_SCALE: scale,
+        }
     else:
         n.model.objective = build_weighted_objective(
             n, weights_config, alternative_objective, country, sense
         )
-        return regularise_with_cost(n, regularisation, tolerance), 0.0
+        return {
+            COST_WEIGHT: regularise_with_cost(n, regularisation, tolerance),
+            COST_OBJECTIVE: 0.0,
+            OBJECTIVE_SCALE: 1.0,
+        }
 
     if country and objective != "co2_emissions_total":
         expr, _ = split_expression_by_country(expr, country)
@@ -774,7 +800,7 @@ def set_mga_objective(
     # An objective takes no constant, and the capex of what is already built is one
     n.model.objective = expr.sum().reset_const() * sense
 
-    return 0.0, 0.0
+    return {COST_WEIGHT: 0.0, COST_OBJECTIVE: 0.0, OBJECTIVE_SCALE: 1.0}
 
 
 def calculate_slack_myopic(
@@ -1010,8 +1036,7 @@ def annotate_cost_row(
     n: pypsa.Network,
     tolerance: float,
     constraint_factor: float | None,
-    weight: float,
-    priced: float,
+    annotations: dict[str, float],
 ) -> None:
     """
     Record how the multiplier of the near optimal cost row is to be read.
@@ -1045,22 +1070,22 @@ def annotate_cost_row(
         `reduced_cost_tolerance`
     constraint_factor : float | None
         Scaling factor of the cost rows, see `cost_row_factor`
-    weight : float
-        Weight the cost was regularised with, see `regularise_with_cost`
-    priced : float
-        What the objective prices the cost of the country with of its own accord, see
-        `COST_OBJECTIVE`
+    annotations : dict[str, float]
+        What the objective leaves behind for the evaluation, see `set_mga_objective`
     """
     rows = n.global_constraints
     home = rows.index[rows["type"] == NEAR_COST_OPTIMALITY]
     if home.empty:
         return
 
+    weight = annotations[COST_WEIGHT]
     floor = max(tolerance * cost_row_factor(constraint_factor), weight)
-    rows.loc[home, [MU_FLOOR, COST_WEIGHT, COST_OBJECTIVE]] = floor, weight, priced
-    if priced:
+    annotations = {MU_FLOOR: floor} | annotations
+    rows.loc[home, list(annotations)] = list(annotations.values())
+    if annotations[COST_OBJECTIVE]:
         logger.info(
-            f"The objective prices the cost of the country at {priced:.3e} itself, so "
+            "The objective prices the cost of the country at "
+            f"{annotations[COST_OBJECTIVE]:.3e} itself, so "
             "its multiplier is read as a price whatever the budget leaves on the row."
         )
         return
@@ -1116,7 +1141,7 @@ def prepare_mga(
     tolerance = reduced_cost_tolerance(snakemake.params.solving)
 
     set_mga_constraints(n, snakemake)
-    weight, priced = set_mga_objective(
+    annotations = set_mga_objective(
         n,
         snakemake.params.objective_weights,
         snakemake.wildcards.alternative_objectives,
@@ -1126,4 +1151,4 @@ def prepare_mga(
         tolerance,
         parse_range(snakemake.wildcards.alternative_objectives),
     )
-    annotate_cost_row(n, tolerance, snakemake.params.constraint_factor, weight, priced)
+    annotate_cost_row(n, tolerance, snakemake.params.constraint_factor, annotations)

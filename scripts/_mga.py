@@ -43,6 +43,7 @@ FOREIGN_COST_OPTIMALITY: str = f"{NEAR_COST_OPTIMALITY}_foreign"
 MU_FLOOR: str = "mu_floor"
 COST_WEIGHT: str = "cost_weight"
 COST_OBJECTIVE: str = "cost_objective"
+OBJECTIVE_SCALE: str = "objective_scale"
 
 # A range an objective holds its regions within, written in the decimal the slack
 # is written in so that one value spells one run, see `parse_range`
@@ -181,6 +182,40 @@ def near_optimal_country(n: pypsa.Network) -> str | None:
         return None
 
     return home[0].removeprefix(f"{NEAR_COST_OPTIMALITY}_")
+
+
+def objective_scale(n: pypsa.Network) -> float:
+    """
+    The rate the objective of a solved network was normalised by.
+
+    An objective whose coefficients say nothing about the units its quantity is measured
+    in is divided by the rate it changes at before it is solved, see
+    `build_equality_objective`, so that a share of it means the same as on an objective
+    naming a capacity. What is measured off the solved network is on the scale of the
+    quantity itself, so dividing it by this is what compares the two.
+
+    A run that was not normalised carries one, and so does one solved before the scale
+    was written: a diagnostic reading it is off by the scale rather than wrong about the
+    optimum, so it is defaulted rather than refused.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Solved network
+
+    Returns
+    -------
+    float
+        Rate the objective was divided by, one where it was left as it stands
+    """
+    rows = n.global_constraints
+    home = rows.index[rows["type"] == NEAR_COST_OPTIMALITY]
+    if home.empty or OBJECTIVE_SCALE not in rows:
+        return 1.0
+
+    scale = rows.at[home[0], OBJECTIVE_SCALE]
+
+    return 1.0 if pd.isna(scale) else float(scale)
 
 
 def mga_wildcards(scenario: dict) -> dict[tuple[str, str], str]:
