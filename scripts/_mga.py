@@ -21,6 +21,7 @@ workflow and everything reading the results split it the same way.
 
 import logging
 import re
+from collections.abc import Callable
 
 import numpy as np
 import pandas as pd
@@ -857,6 +858,82 @@ def equality_dispersion(shares: pd.Series) -> float:
     return float(len(shares) * (equality_deviations(shares) ** 2).sum())
 
 
+def equality_range(shares: pd.Series) -> float:
+    """
+    How far the most and the least developed region lie apart.
+
+    What `constrain_equality_range` holds down, read back off the solved network. Only
+    the two regions at the ends carry it, so it says what the widest gap is rather than
+    how the rest are spread, which is what `equality_dispersion` says instead.
+
+    Parameters
+    ----------
+    shares : pd.Series
+        Quantity spread over the regions, per region, see `equality_shares`
+
+    Returns
+    -------
+    float
+        Range the shares lie in, zero where they are all the same
+    """
+    if len(shares) < 2:
+        return 0.0
+
+    return float(shares.max() - shares.min())
+
+
+def equality_gini(shares: pd.Series) -> float:
+    """
+    How unequally a quantity is spread over the regions, on the Gini scale.
+
+    The mean absolute difference between every pair of regions over twice their mean:
+    zero where every region carries the same, approaching one where one region carries
+    everything. Dimensionless and bounded, unlike `equality_dispersion`, so the spread
+    of one quantity compares with that of another and of another horizon.
+
+    Measured after the fact rather than optimized for. A sum over pairs of absolute
+    differences is neither linear nor a square linopy carries in an objective, which is
+    what `build_dispersion_objective` spreads a quantity by instead.
+
+    Every region weighs the same, as it does in the other measures. A quantity already
+    stated per head, see `build_investment_shares`, is spread over regions accordingly
+    rather than over the people living in them.
+
+    Parameters
+    ----------
+    shares : pd.Series
+        Quantity spread over the regions, per region, see `equality_shares`
+
+    Returns
+    -------
+    float
+        Gini coefficient of the shares, zero where they are all the same and nan where
+        a share comes out negative, which it is not defined over
+    """
+    values = np.sort(shares.to_numpy(dtype=float))
+    if values.size < 2:
+        return 0.0
+
+    if (values < 0).any():
+        logger.warning(
+            f"The shares {list(np.round(values, 6))} hold a negative one, which no "
+            "share of a potential is, and which the Gini coefficient is not defined "
+            "over."
+        )
+        return float("nan")
+
+    total = values.sum()
+    if not total > 0:
+        return 0.0
+
+    rank = np.arange(1, values.size + 1)
+
+    return float(
+        2 * (rank * values).sum() / (values.size * total)
+        - (values.size + 1) / values.size
+    )
+
+
 def equality_marginal(shares: pd.Series) -> pd.Series:
     """
     What one more unit in a region costs the objective it is spread evenly by.
@@ -876,6 +953,18 @@ def equality_marginal(shares: pd.Series) -> pd.Series:
         Rate the dispersion changes at, per region
     """
     return 2 * len(shares) * equality_deviations(shares)
+
+
+EQUALITY_MEASURES: dict[str, Callable[[pd.Series], float]] = {
+    "": equality_dispersion,
+    "range": equality_range,
+    "gini": equality_gini,
+}
+"""How an equality feature is measured, per name the measure is reported under.
+
+Every one of them is read off the same shares, see `equality_shares`, so a run
+searched along one is reported on all of them. The unnamed one is what
+`build_dispersion_objective` optimizes for and keeps the bare name of the feature."""
 
 
 def read_population(path: str, country: str | None = None) -> pd.Series:

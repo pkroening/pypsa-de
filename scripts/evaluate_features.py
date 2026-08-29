@@ -24,9 +24,9 @@ from scripts._carbon_flow import traded_emissions
 from scripts._helpers import configure_logging, set_scenario_config
 from scripts._mga import (
     EQUALITY_INVESTMENT,
+    EQUALITY_MEASURES,
     NO_COUNTRY,
     STATIC,
-    equality_dispersion,
     equality_marginal,
     equality_shares,
     get_feature_weights,
@@ -306,6 +306,7 @@ def evaluate_weighted_feature(
     feature: str,
     country: str | None,
     groupers: dict[str, pd.Series] | None = None,
+    measure: str = "",
 ) -> float:
     """
     Measure a feature defined by carrier weights on the solved network.
@@ -326,6 +327,8 @@ def evaluate_weighted_feature(
         Country to measure, or None to measure the whole network
     groupers : dict[str, pd.Series] | None
         Country per component of the classes grouped so far, extended in place
+    measure : str
+        How an equality feature is read off its shares, see `EQUALITY_MEASURES`
 
     Returns
     -------
@@ -335,7 +338,7 @@ def evaluate_weighted_feature(
     weights_config = get_feature_weights(features_config, feature)
 
     if measures_equality(feature):
-        return equality_dispersion(
+        return EQUALITY_MEASURES[measure](
             measured_shares(n, weights_config, country, groupers)
         )
 
@@ -608,8 +611,9 @@ def investment_features(
     """
     Measure how unevenly the investment of a horizon falls on the people of a country.
 
-    The counterpart of the `equality_investment` objective, the dispersion of what the
-    regions of a country invest per head, see `equality_dispersion`. The total is taken
+    The counterpart of the `equality_investment` objective, how far the regions of a
+    country lie apart in what they invest per head, read every way an equality feature
+    is measured, see `EQUALITY_MEASURES`. The total is taken
     over the regions of the whole network, where the capacities of the countries whose
     dispatch alone is a decision sit at their cost optimum rather than anywhere the
     objective put them.
@@ -624,15 +628,20 @@ def investment_features(
     Returns
     -------
     dict[str, pd.Series]
-        Dispersion per country, per feature
+        Spread per country, per feature and measure
     """
     shares = measured_investment_shares(n, population)
     countries = n.buses["country"].reindex(shares.index)
 
-    dispersion = shares.groupby(countries).apply(equality_dispersion)
-    dispersion[TOTAL] = equality_dispersion(shares)
+    measured = {}
+    for measure, read in EQUALITY_MEASURES.items():
+        spread = shares.groupby(countries).apply(read)
+        spread[TOTAL] = read(shares)
+        measured[
+            f"{EQUALITY_INVESTMENT}_{measure}" if measure else EQUALITY_INVESTMENT
+        ] = spread
 
-    return {EQUALITY_INVESTMENT: dispersion}
+    return measured
 
 
 def built_in_features(
@@ -656,7 +665,12 @@ def built_in_features(
         Function measuring the feature, per feature
     """
     return {
-        EQUALITY_INVESTMENT: partial(investment_features, population=population),
+        **{
+            f"{EQUALITY_INVESTMENT}_{measure}" if measure else EQUALITY_INVESTMENT: (
+                partial(investment_features, population=population)
+            )
+            for measure in EQUALITY_MEASURES
+        },
         "capex": cost_features,
         "opex": cost_features,
         "cost": cost_features,
@@ -725,28 +739,42 @@ def evaluate_features(
     for feature in requested:
         if not weighted[feature]:
             # The group of a feature yields nothing where the network cannot carry it
-            values = measured.get(feature, pd.Series(dtype=float))
-            values = values.rename(index={"": NO_COUNTRY})
-            features[feature] = values.reindex(regions)
-            if TOTAL not in values.index:
-                # A quantity that is not added up over the countries, a price among
-                # them, brings the total of its own
-                features[feature][TOTAL] = values.sum(min_count=1)
+            names = (
+                [f"{feature}_{m}" if m else feature for m in EQUALITY_MEASURES]
+                if measures_equality(feature)
+                else [feature]
+            )
+            for name in names:
+                values = measured.get(name, pd.Series(dtype=float))
+                values = values.rename(index={"": NO_COUNTRY})
+                features[name] = values.reindex(regions)
+                if TOTAL not in values.index:
+                    # A quantity that is not added up over the countries, a price among
+                    # them, brings the total of its own
+                    features[name][TOTAL] = values.sum(min_count=1)
             continue
 
-        values = pd.Series(
-            {
-                country: evaluate_weighted_feature(
-                    n, features_config, feature, country, groupers
+        # An equality feature is read off its shares every way they are measured, so
+        # that a run searched along one of them is reported on all of them. The one the
+        # objective is built from keeps the bare name of the feature
+        measures = EQUALITY_MEASURES if measures_equality(feature) else {"": None}
+        for measure in measures:
+            values = pd.Series(
+                {
+                    country: evaluate_weighted_feature(
+                        n, features_config, feature, country, groupers, measure
+                    )
+                    for country in countries
+                }
+            ).reindex(regions)
+            if not measures_imports(feature):
+                # Measured without a country, which leaves every component weighted,
+                # rather than added up over the countries, which would drop what
+                # belongs to none
+                values[TOTAL] = evaluate_weighted_feature(
+                    n, features_config, feature, None, measure=measure
                 )
-                for country in countries
-            }
-        ).reindex(regions)
-        if not measures_imports(feature):
-            # Measured without a country, which leaves every component weighted, rather
-            # than added up over the countries, which would drop what belongs to none
-            values[TOTAL] = evaluate_weighted_feature(n, features_config, feature, None)
-        features[feature] = values
+            features[f"{feature}_{measure}" if measure else feature] = values
 
     return pd.concat(features, names=["feature", "region"])
 
