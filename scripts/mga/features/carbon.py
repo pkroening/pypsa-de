@@ -284,10 +284,13 @@ def co2_features(n: pypsa.Network) -> dict[str, pd.Series]:
         return {}
 
     emissions = n.statistics.energy_balance(
-        components=["Link"], bus_carrier="co2", groupby=country_grouper
+        components=["Link"],
+        bus_carrier="co2",
+        groupby=country_grouper,
+        aggregate_across_components=True,
     )
 
-    return {"co2_emissions": emissions.groupby(level="country").sum()}
+    return {"co2_emissions": emissions}
 
 
 def co2_electricity_features(n: pypsa.Network) -> dict[str, pd.Series]:

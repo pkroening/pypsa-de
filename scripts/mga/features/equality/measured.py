@@ -132,9 +132,8 @@ def measured_investment_shares(n: pypsa.Network, population: pd.Series) -> pd.Se
         Annuity of the capacity the horizon decided on, per head, per region
     """
     expanded = n.statistics.expanded_capex(
-        groupby=location_grouper, groupby_method="sum"
+        groupby=location_grouper, aggregate_across_components=True
     )
-    expanded = expanded.groupby(level="location").sum()
 
     return expanded.reindex(population.index).fillna(0.0) / population
 

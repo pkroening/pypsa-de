@@ -140,11 +140,12 @@ def price_features(n: pypsa.Network) -> dict[str, pd.Series]:
         "components": ["Load"],
         "bus_carrier": ELECTRICITY_CARRIERS,
         "groupby": country_grouper,
+        "aggregate_across_components": True,
     }
 
     # A load is paid for rather than paid, which is what the sign of its revenue says
-    paid = -n.statistics.revenue(**consumers).groupby(level="country").sum()
-    demand = n.statistics.withdrawal(**consumers).groupby(level="country").sum()
+    paid = -n.statistics.revenue(**consumers)
+    demand = n.statistics.withdrawal(**consumers)
 
     mu = near_optimal_mu(n)
     priced = near_optimal_country(n)

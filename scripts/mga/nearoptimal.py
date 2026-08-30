@@ -388,8 +388,12 @@ def set_mga_constraints(
 
     # Get cost-optimal network and values
     n_opt = pypsa.Network(network_opt)
-    capex = n_opt.statistics.capex(groupby=country_grouper, groupby_method="sum")
-    opex = n_opt.statistics.opex(groupby=country_grouper, groupby_method="sum")
+    capex = n_opt.statistics.capex(
+        groupby=country_grouper, aggregate_across_components=True
+    )
+    opex = n_opt.statistics.opex(
+        groupby=country_grouper, aggregate_across_components=True
+    )
 
     # Costs of the network to be optimized, grouped like the statistics above
     capex_expr = build_cost_expression(n, "capex")
@@ -419,11 +423,10 @@ def set_mga_constraints(
             )
         }
 
-        opex_foreign_opt = opex_foreign.groupby(level="country").sum()
         for foreign, expr in group_expression_by_country(opex_expr_foreign).items():
             if not foreign:
                 continue
-            bound = opex_foreign_opt.get(foreign, 0.0)
+            bound = opex_foreign.get(foreign, 0.0)
             if bound < 0:
                 raise ValueError(
                     f"Operational cost of {foreign} is negative: {bound}. The row would "

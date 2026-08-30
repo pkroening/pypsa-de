@@ -140,9 +140,8 @@ def build_investment_shares(
         n.optimize.expressions.capex(groupby=location_grouper), level="location"
     )
     installed = n.statistics.installed_capex(
-        groupby=location_grouper, groupby_method="sum"
+        groupby=location_grouper, aggregate_across_components=True
     )
-    installed = installed.groupby(level="location").sum()
 
     shares = {}
     for region, people in population.items():

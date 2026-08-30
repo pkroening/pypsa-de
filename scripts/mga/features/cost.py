@@ -59,9 +59,9 @@ def cost_features(n: pypsa.Network) -> dict[str, pd.Series]:
     dict[str, pd.Series]
         Expenditures per country, per feature
     """
-    capex = n.statistics.capex(groupby=country_grouper, groupby_method="sum")
-    opex = n.statistics.opex(groupby=country_grouper, groupby_method="sum")
-    capex = capex.groupby(level="country").sum()
-    opex = opex.groupby(level="country").sum()
+    capex = n.statistics.capex(
+        groupby=country_grouper, aggregate_across_components=True
+    )
+    opex = n.statistics.opex(groupby=country_grouper, aggregate_across_components=True)
 
     return {"capex": capex, "opex": opex, "cost": capex.add(opex, fill_value=0.0)}
