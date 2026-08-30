@@ -30,10 +30,41 @@ from scripts.mga.features.equality.naming import (
     measures_equality,
     parse_denominator,
 )
-from scripts.mga.features.imports import measures_imports
+from scripts.mga.features.imports import base_import_feature, measures_imports
 from scripts.mga.features.price import price_features
 from scripts.mga.features.weighted import weighted_contributions
 from scripts.mga.naming import parse_feature
+
+
+def defining_feature(features_config: dict, feature: str) -> str:
+    """
+    The name a variant of a feature is defined under.
+
+    One quantity is read several ways and named after the way it is read, so the
+    weights are defined once and borrowed by every variant: `equality_wind_capita`
+    and `imports_net_carrier_PE` carry the weights of `equality_wind` and of
+    `imports_PE`. A name defined in its own right keeps them, so a variant may always
+    override what it would otherwise borrow.
+
+    Parameters
+    ----------
+    features_config : dict
+        Features of the mga config
+    feature : str
+        Name of the feature, e.g. "imports_net_carrier_PE"
+
+    Returns
+    -------
+    str
+        Name the weights are defined under
+    """
+    if feature in (features_config or {}):
+        return feature
+
+    if measures_imports(feature):
+        return base_import_feature(feature)
+
+    return base_feature(feature)
 
 
 def get_feature_weights(features_config: dict, feature: str) -> dict:
@@ -45,7 +76,7 @@ def get_feature_weights(features_config: dict, feature: str) -> dict:
     features_config : dict
         Features of the mga config
     feature : str
-        Name of the feature, e.g. "imports_PE"
+        Name of the feature, e.g. "imports_net_carrier_PE"
 
     Returns
     -------
@@ -53,7 +84,7 @@ def get_feature_weights(features_config: dict, feature: str) -> dict:
         Weights per component, split into "static" and "dynamic" attributes
     """
     features = features_config or {}
-    name = feature if feature in features else base_feature(feature)
+    name = defining_feature(features, feature)
     if name not in features:
         raise ValueError(
             f"There is no feature {feature} in the mga config to take weights from."
@@ -78,7 +109,7 @@ def get_objective_weights(mga_config: dict, alternative_objective: str) -> dict:
     mga_config : dict
         Configuration for mga study
     alternative_objective : str
-        Name of the alternate objective function, e.g. "min-imports_PE"
+        Name of the alternate objective function, e.g. "min-imports_net_carrier_PE"
 
     Returns
     -------
@@ -93,8 +124,7 @@ def get_objective_weights(mga_config: dict, alternative_objective: str) -> dict:
         return weights
 
     features = mga_config.get("features", None) or {}
-    feature = parse_feature(alternative_objective)
-    feature = feature if feature in features else base_feature(feature)
+    feature = defining_feature(features, parse_feature(alternative_objective))
 
     return (features.get(feature, None) or {}).get("weights", None) or {}
 
@@ -155,7 +185,7 @@ def evaluate_weighted_feature(
     contributions = weighted_contributions(
         n,
         weights_config,
-        measures_imports(feature),
+        feature,
         country,
         groupers,
     )

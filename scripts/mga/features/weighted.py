@@ -15,7 +15,14 @@ import pypsa
 from linopy import merge
 from linopy.expressions import LinearExpression
 
-from scripts.mga.features.imports import import_direction, measures_imports
+from scripts.mga.features.imports import (
+    COMMODITY,
+    GROSS,
+    import_direction,
+    measures_imports,
+    netting_groups,
+    parse_netting,
+)
 from scripts.mga.labels import DYNAMIC, INDEX, STATIC
 from scripts.mga.weights import carrier_weights, port_weights, solved_values
 from scripts.regional.components import get_cross_border_components, in_country
@@ -126,6 +133,11 @@ def build_weighted_objective(
     The weights are spread over the decision variables by `objective_weights`, which
     `evaluate_features` reads the same way off the solved network.
 
+    An import objective counts what enters the country and nothing of what leaves it,
+    which a variable bounding the weighted flows from below stands for. What is
+    bounded together is named by the objective: every component on its own, the
+    components carrying one commodity, or all of them, see `netting_groups`.
+
     Parameters
     ----------
     n : pypsa.Network
@@ -147,7 +159,9 @@ def build_weighted_objective(
     m = n.model
 
     minimize_imports = measures_imports(alternative_objective)
+    netting = GROSS
     if minimize_imports:
+        netting = parse_netting(alternative_objective)
         if sense < 0:
             raise NotImplementedError(
                 "Maximizing imports is not supported: the positive part taken below "
@@ -165,7 +179,7 @@ def build_weighted_objective(
         imports=minimize_imports,
     )
 
-    terms = []
+    terms, grouped = [], {}
     for (_, component, attr), w in weights.items():
         variable = m[f"{component}-{attr}"]
         w = w.reindex(variable.indexes["name"], fill_value=0)
@@ -175,21 +189,39 @@ def build_weighted_objective(
         expr = variable.sel(name=w.index) * w
         if "snapshot" in variable.dims:
             expr = expr * n.snapshot_weightings.objective
-        terms.append(expr * sense)
+        expr = expr * sense
 
-    if not terms:
+        groups = netting_groups(n, component, netting)
+        if groups is None:
+            terms.append(expr)
+            continue
+
+        # A netting bounds the flows of a group where they meet rather than one by
+        # one, so they are added up over the country before the positive part below
+        members = groups[w.index]
+        for group, names in members.groupby(members):
+            grouped.setdefault(group, []).append(expr.sel(name=names.index).sum("name"))
+
+    if not terms and not grouped:
         raise ValueError(
             f"None of the weights of {alternative_objective} apply to a component "
             "of the network, inside the country."
         )
 
-    # Merged over the union of the components, linopy overriding the names of all but
-    # the first where the component classes happen to carry equally many of them
-    new_obj = merge(terms, join="outer")
+    if grouped:
+        # One expression per group, on a dimension of its own
+        commodities = pd.Index(sorted(grouped), name=COMMODITY)
+        new_obj = merge(
+            [merge(grouped[c], join="outer") for c in commodities], dim=COMMODITY
+        ).assign_coords({COMMODITY: commodities})
+    else:
+        # Merged over the union of the components, linopy overriding the names of all
+        # but the first where the component classes happen to carry equally many of them
+        new_obj = merge(terms, join="outer")
 
     if minimize_imports:
-        # Count only the positive part of every flow, so that exports on one
-        # connector cannot offset imports on another
+        # Count only the positive part of every flow, so that what leaves the country
+        # cannot pay for what enters it beyond the group the netting cancels within
         imports = m.add_variables(name="imports", coords=new_obj.coords, lower=0)
         m.add_constraints(new_obj - imports <= 0, name="imports_sign")
         new_obj = imports.sum()
@@ -200,16 +232,22 @@ def build_weighted_objective(
 def weighted_contributions(
     n: pypsa.Network,
     weights_config: dict,
-    imports: bool,
+    feature: str,
     country: str | None,
     groupers: dict[str, pd.Series] | None = None,
 ) -> pd.Series:
     """
     Measure what every component contributes to a quantity defined by carrier weights.
 
-    Import features count only the positive part of every flow, so that exports on one
-    connector cannot offset imports on another, and take it per component and snapshot,
-    the way `build_weighted_objective` bounds the flows.
+    Import features count only the positive part of every flow, taken per snapshot
+    over whatever the netting of the feature cancels within, the way
+    `build_weighted_objective` bounds the flows. A netting leaves a group of
+    components where a gross count leaves one, and what it drops is the snapshots the
+    group takes nothing in: what every component of a group carries in the remaining
+    ones is what it contributes, an export counting against its group as it does in
+    the objective. The two come to the same total, the group being what is netted, and
+    the components keep an account of their own, which `evaluate_cost_recovery` reads
+    the premium of an objective off.
 
     Parameters
     ----------
@@ -217,8 +255,9 @@ def weighted_contributions(
         Solved network
     weights_config : dict
         Weights per component, of a feature or of an objective function
-    imports : bool
-        Whether the weights count what crosses the border of the country
+    feature : str
+        Name of the feature or of the objective function measuring it, which says
+        whether the weights count what crosses the border and how it is netted
     country : str | None
         Country to measure, or None to measure the whole network
     groupers : dict[str, pd.Series] | None
@@ -229,6 +268,9 @@ def weighted_contributions(
     pd.Series
         Contribution per component class and component
     """
+    imports = measures_imports(feature)
+    netting = parse_netting(feature) if imports else GROSS
+
     weights = objective_weights(
         n, weights_config, country, imports=imports, groupers=groupers
     )
@@ -257,7 +299,21 @@ def weighted_contributions(
             # part is taken once the weights it carries are added up
             if flows.columns.has_duplicates:
                 flows = flows.T.groupby(level=INDEX).sum().T
-            flows = flows.clip(lower=0)
+            if netting == GROSS:
+                flows = flows.clip(lower=0)
+            else:
+                # A netted group takes nothing in the snapshots its flows cancel in,
+                # and what its components carry in the others is what they contribute,
+                # an export counting against the group the way the objective nets it
+                groups = pd.concat(
+                    {
+                        component: netting_groups(n, component, netting)
+                        for component in flows.columns.unique(level=INDEX[0])
+                    },
+                    names=INDEX,
+                ).reindex(flows.columns)
+                netted = flows.T.groupby(groups).transform("sum").T
+                flows = flows.where(netted > 0, 0.0)
         contributions.append(flows.sum())
 
     if not contributions:

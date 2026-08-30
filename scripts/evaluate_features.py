@@ -24,7 +24,11 @@ from scripts.mga.features.equality.naming import (
     parse_denominator,
 )
 from scripts.mga.features.equality.shares import EQUALITY_DENOMINATORS
-from scripts.mga.features.imports import measures_imports
+from scripts.mga.features.imports import (
+    IMPORT_NETTINGS,
+    measures_imports,
+    netted_feature,
+)
 from scripts.mga.labels import NO_COUNTRY, TOTAL
 from scripts.mga.naming import (
     parse_feature,
@@ -36,6 +40,7 @@ from scripts.mga.nearoptimal import objective_scale
 from scripts.mga.population import read_population
 from scripts.mga.registry import (
     built_in_features,
+    defining_feature,
     evaluate_weighted_feature,
     get_feature_weights,
 )
@@ -113,17 +118,21 @@ def evaluate_features(
             continue
 
         # An equality feature is read off its shares every way they are taken and
-        # every way they are measured, so that a run searched along one of them is
-        # reported on all of them, each under the name it would be searched under
-        variants = (
-            [
+        # every way they are measured, and an import feature every way what crosses
+        # the border is netted, so that a run searched along one of them is reported
+        # on all of them, each under the name it would be searched under
+        if measures_equality(feature):
+            variants = [
                 (f"{feature}_{per}", measure)
                 for per in EQUALITY_DENOMINATORS
                 for measure in EQUALITY_MEASURES
             ]
-            if measures_equality(feature)
-            else [(feature, "")]
-        )
+        elif measures_imports(feature):
+            variants = [
+                (netted_feature(feature, netting), "") for netting in IMPORT_NETTINGS
+            ]
+        else:
+            variants = [(feature, "")]
         for named, measure in variants:
             values = pd.Series(
                 {
@@ -199,7 +208,9 @@ def check_objective(
         against, see `EQUALITY_DENOMINATORS`
     """
     feature = parse_feature(alternative_objective)
-    spec = (features_config or {}).get(feature, None) or {}
+    spec = (features_config or {}).get(
+        defining_feature(features_config, feature), None
+    ) or {}
     if not country or ("weights" not in spec and not measures_equality(feature)):
         return
 
@@ -261,7 +272,7 @@ if __name__ == "__main__":
             clusters="6",
             opts="",
             sector_opts="",
-            mga="_min-imports_PE_0.05",
+            mga="_min-imports_net_carrier_PE_0.05",
             configfiles=[
                 "config/config.mga.yaml",
                 "config/test/config.mga.yaml",

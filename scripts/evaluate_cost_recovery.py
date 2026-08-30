@@ -31,7 +31,6 @@ import pypsa
 from scripts._helpers import configure_logging, set_scenario_config
 from scripts.mga.features.equality.measured import equality_contributions
 from scripts.mga.features.equality.naming import measures_equality
-from scripts.mga.features.imports import measures_imports
 from scripts.mga.features.weighted import weighted_contributions
 from scripts.mga.naming import (
     parse_feature,
@@ -175,7 +174,7 @@ def objective_premium(
             weighted_contributions(
                 n,
                 weights_config,
-                measures_imports(alternative_objective),
+                feature,
                 country,
             ),
         )
@@ -255,7 +254,7 @@ if __name__ == "__main__":
             clusters="6",
             opts="",
             sector_opts="",
-            mga="_min-imports_PE_0.05",
+            mga="_min-imports_net_carrier_PE_0.05",
             configfiles=[
                 "config/config.mga.yaml",
                 "config/test/config.mga.yaml",

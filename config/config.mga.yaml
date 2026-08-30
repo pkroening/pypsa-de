@@ -161,16 +161,29 @@ scenario:
   # - min-equality_solar_industry_R10000
 
   # Imports (weights -> features)
+  #   min-imports_{netting}_{quantity}
+  #     netting  gross, counting every inflow on its own; net_carrier, netting
+  #              the flows of one commodity against one another; net_total,
+  #              netting every commodity against every other. Netting is taken
+  #              within one snapshot and drops what the country only carries
+  #              through, see `scripts/mga/features/imports.py`. net_total is
+  #              meant for the electricity equivalents, whose weights carry
+  #              every commodity into a unit of its own.
+  #   Every quantity is measured under all three nettings on every run,
+  #   whichever one it is searched along.
+
   # Primary energy (PE)
-  - min-imports_PE
-  # - min-imports_PE_electricity
-  # - min-imports_PE_fossil
-  # - min-imports_PE_synfuel
+  - min-imports_net_carrier_PE
+  # - min-imports_gross_PE
+  # - min-imports_net_carrier_PE_electricity
+  # - min-imports_net_carrier_PE_fossil
+  # - min-imports_net_carrier_PE_synfuel
 
   # Electricity equivalents (ELEQ)
-  # - min-imports_ELEQ
-  # - min-imports_ELEQ_fossil
-  # - min-imports_ELEQ_synfuel
+  # - min-imports_net_carrier_ELEQ
+  # - min-imports_net_total_ELEQ
+  # - min-imports_net_carrier_ELEQ_fossil
+  # - min-imports_net_carrier_ELEQ_synfuel
 
   slack:
   - 0.025
@@ -314,6 +327,8 @@ mga:
               "solar-hsat": 1
 
     # Imports (everything entering the country)
+    #   The weights are defined once and read under every netting, which the name
+    #   of the objective spells out rather than the one below
     # - Primary energy (PE)
     imports_PE:
       weights:
