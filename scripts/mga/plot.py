@@ -199,6 +199,41 @@ def by_scenario(totals: pd.DataFrame, horizons: list[str]) -> dict[tuple, pd.Dat
     }
 
 
+def clouds_of(
+    scenarios: dict[tuple, pd.DataFrame], study: Study, run: tuple
+) -> dict[str, dict[str, pd.DataFrame]]:
+    """
+    The pathways of one run as a point cloud per planning horizon and slack.
+
+    Parameters
+    ----------
+    scenarios : dict[tuple, pd.DataFrame]
+        Feature by horizon frame per scenario, see `by_scenario`
+    study : Study
+        Axes the summary spans
+    run : tuple
+        Cluster and options the scenarios belong to
+
+    Returns
+    -------
+    dict[str, dict[str, pd.DataFrame]]
+        Value per scenario and feature, per horizon and slack
+    """
+    return {
+        horizon: {
+            slack: scenario_frame(
+                scenarios,
+                run,
+                slack,
+                study.objectives,
+                lambda pathway, h=horizon: pathway[h],
+            )
+            for slack in study.slacks
+        }
+        for horizon in study.horizons
+    }
+
+
 def objective_styles(objectives: list[str]) -> dict[str, dict]:
     """
     One colour per feature and one line style per optimization sense.

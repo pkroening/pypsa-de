@@ -651,6 +651,29 @@ rule plot_projections:
         scripts("plot_projections.py")
 
 
+rule plot_flexibility:
+    input:
+        features=RESULTS + "csvs/features.csv",
+    output:
+        flexibility=directory(RESULTS + "figures/flexibility"),
+    log:
+        logs("plot_flexibility.log"),
+    benchmark:
+        benchmarks("plot_flexibility")
+    localrule: True
+    threads: 1
+    resources:
+        mem_mb=get_memory(4000),
+    params:
+        country=config_provider("mga", "country"),
+        features=config_provider("mga", "features", default={}),
+        projections=config_provider("mga", "projections", default={}),
+    message:
+        "Measuring what committing to one feature leaves the near optimal space"
+    script:
+        scripts("plot_flexibility.py")
+
+
 rule plot_balance_timeseries:
     input:
         network=RESULTS

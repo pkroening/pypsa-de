@@ -48,6 +48,7 @@ New, thesis-only files:
   `scripts/plot_pathways.py`,
   `scripts/plot_features.py`,
   `scripts/plot_projections.py`,
+  `scripts/plot_flexibility.py`,
 - Cluster runs:
   `profiles/claix/`
 
@@ -71,7 +72,7 @@ Upstream files carrying thesis modifications:
   `rules/solve_myopic.smk` (`solve_sector_network_myopic_mga`),
   `rules/postprocess.smk` (`evaluate_features`, `evaluate_constraints`,
   `evaluate_cost_recovery`, `make_pathway_summary`, `plot_pathways`,
-  `plot_features`, `plot_projections`),
+  `plot_features`, `plot_projections`, `plot_flexibility`),
 - Network preparation and solving:
   `scripts/prepare_sector_network.py`,
   `scripts/add_existing_baseyear.py`,

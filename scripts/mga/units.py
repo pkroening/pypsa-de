@@ -11,10 +11,14 @@ study spans for that feature, which is what puts quantities of different units o
 axis at all.
 """
 
+import logging
+
 import numpy as np
 import pandas as pd
 
 from scripts.mga.registry import built_in_units, configured_units
+
+logger = logging.getLogger(__name__)
 
 SI_PREFIXES: dict[int, str] = {
     0: "",
@@ -129,6 +133,37 @@ def feature_labels(frame: pd.DataFrame, units: dict[str, str]) -> list[str]:
         labels.append(f"{feature} [{label}]" if label else feature)
 
     return labels
+
+
+def shared_unit(features: list[str], units: dict[str, str]) -> str | None:
+    """
+    The one unit a projection space is measured in.
+
+    A width of one feature is only worth putting next to the width of another where the
+    two are counted in the same thing, see `mean_widths`, so a space claiming otherwise
+    is measured in nothing and says so.
+
+    Parameters
+    ----------
+    features : list[str]
+        Features spanning the space, see `projection_spaces`
+    units : dict[str, str]
+        Unit per feature, see `feature_units`
+
+    Returns
+    -------
+    str | None
+        The unit they share, None where they do not name one or do not agree
+    """
+    stated = {units.get(feature) for feature in features}
+    if len(stated) > 1:
+        logger.warning(
+            f"The features {features} are measured in {sorted(map(str, stated))}, "
+            "so a width taken over them means nothing."
+        )
+        return None
+
+    return stated.pop()
 
 
 def normalized(frame: pd.DataFrame) -> pd.DataFrame:
