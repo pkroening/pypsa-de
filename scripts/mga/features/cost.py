@@ -16,6 +16,10 @@ from scripts.regional.components import country_grouper
 UNITS: dict[str, str] = {"capex": "EUR/a", "opex": "EUR/a", "cost": "EUR/a"}
 """The unit every feature of the family is measured in, see `cost_features`."""
 
+OBJECTIVES: tuple[str, ...] = ("capex", "opex")
+"""The objectives built from the cost expression of the network rather than from
+carrier weights, see `build_cost_expression` and `set_mga_objective`."""
+
 
 def build_cost_expression(
     n: pypsa.Network,

@@ -21,6 +21,7 @@ from scripts.mga.features import carbon, cost, price
 from scripts.mga.features.carbon import co2_electricity_features, co2_features
 from scripts.mga.features.cost import cost_features
 from scripts.mga.features.equality.measured import (
+    equality_contributions,
     investment_features,
     measured_shares,
 )
@@ -45,6 +46,14 @@ from scripts.mga.naming import parse_feature
 # A feature naming a part of another one, and the carriers it keeps of it
 SUBSET: str = "subset_of"
 CARRIERS: str = "carriers"
+
+COST_OBJECTIVES: tuple[str, ...] = cost.OBJECTIVES
+"""The objectives read off the cost of the network, as the cost family names them."""
+
+CO2_OBJECTIVES: tuple[str, ...] = carbon.OBJECTIVES
+"""The objectives read off the emissions of the network, as the carbon family names
+them. Everything else is built from the carrier weights of the mga config, see
+`get_objective_weights`."""
 
 
 def defining_feature(features_config: dict, feature: str) -> str:
@@ -433,3 +442,43 @@ def built_into_objective(features_config: dict, feature: str) -> bool:
     spec = (features_config or {}).get(defining_feature(features_config, feature)) or {}
 
     return carries_weights(spec) or measures_equality(feature)
+
+
+def weighted_feature_contributions(
+    n: pypsa.Network,
+    weights_config: dict,
+    feature: str,
+    country: str | None,
+    population: pd.Series | None = None,
+) -> pd.Series:
+    """
+    What every component contributes to a feature defined by carrier weights.
+
+    The per-component side of `evaluate_weighted_feature`, which adds the same
+    contributions up. An equality objective is quadratic and charges no fixed weight, so
+    what it puts on a component is read off its gradient instead, see
+    `equality_contributions`.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Solved network
+    weights_config : dict
+        Carrier weights the feature is defined by
+    feature : str
+        Name of the feature
+    country : str | None
+        Country to measure, or None to measure the whole network
+    population : pd.Series | None
+        People per region, what a feature spreading a quantity per head is measured
+        against, see `EQUALITY_DENOMINATORS`
+
+    Returns
+    -------
+    pd.Series
+        Contribution per component class and component
+    """
+    if measures_equality(feature):
+        return equality_contributions(n, weights_config, feature, country, population)
+
+    return weighted_contributions(n, weights_config, feature, country)

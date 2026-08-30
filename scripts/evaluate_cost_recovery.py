@@ -29,9 +29,6 @@ import pandas as pd
 import pypsa
 
 from scripts._helpers import configure_logging, set_scenario_config
-from scripts.mga.features.equality.measured import equality_contributions
-from scripts.mga.features.equality.naming import measures_equality
-from scripts.mga.features.weighted import weighted_contributions
 from scripts.mga.naming import (
     parse_feature,
     parse_mga_wildcard,
@@ -39,6 +36,11 @@ from scripts.mga.naming import (
 )
 from scripts.mga.nearoptimal import near_optimal_mu
 from scripts.mga.population import read_population
+from scripts.mga.registry import (
+    CO2_OBJECTIVES,
+    COST_OBJECTIVES,
+    weighted_feature_contributions,
+)
 from scripts.regional.components import country_grouper
 
 logger = logging.getLogger(__name__)
@@ -118,9 +120,8 @@ def objective_premium(
 
     Read off whatever the objective is built from, the way `set_mga_objective` builds
     it: the costs and the emissions of the country for the objectives named after them,
-    and the carrier weights of the mga config for the rest. An objective spreading a
-    quantity evenly is quadratic and charges no fixed weight, so what it puts on an
-    asset is read off its gradient instead, see `equality_contributions`.
+    see `COST_OBJECTIVES` and `CO2_OBJECTIVES`, and the carrier weights of the mga
+    config for the rest, see `weighted_feature_contributions`.
 
     Parameters
     ----------
@@ -154,28 +155,20 @@ def objective_premium(
             return contribution
         return contribution[contribution.index.get_level_values("country") == country]
 
-    if feature in ("capex", "opex"):
+    if feature in COST_OBJECTIVES:
         contribution = home(
             getattr(n.statistics, feature)(components=ASSETS, groupby=GROUPBY)
         )
-    elif feature in ("co2_emissions", "co2_emissions_total"):
+    elif feature in CO2_OBJECTIVES:
         emissions = n.statistics.energy_balance(
             components=["Link"], bus_carrier="co2", groupby=GROUPBY
         )
         contribution = emissions if feature.endswith("total") else home(emissions)
-    elif measures_equality(feature):
-        contribution = group_contributions(
-            n,
-            equality_contributions(n, weights_config, feature, country, population),
-        )
     else:
         contribution = group_contributions(
             n,
-            weighted_contributions(
-                n,
-                weights_config,
-                feature,
-                country,
+            weighted_feature_contributions(
+                n, weights_config, feature, country, population
             ),
         )
 

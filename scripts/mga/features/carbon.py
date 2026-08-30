@@ -30,6 +30,11 @@ UNITS: dict[str, str] = {
 """The unit every feature of the family is measured in, see `co2_features` and
 `co2_electricity_features`."""
 
+OBJECTIVES: tuple[str, ...] = ("co2_emissions", "co2_emissions_total")
+"""The objectives built from the emission expression of the network rather than
+from carrier weights, see `build_co2_expression` and `set_mga_objective`. The
+total one measures the whole network, the other the country alone."""
+
 
 def port_injections(n: pypsa.Network) -> pd.DataFrame:
     """

@@ -28,6 +28,7 @@ from scripts.mga.nearoptimal import (
     COST_WEIGHT,
     OBJECTIVE_SCALE,
 )
+from scripts.mga.registry import CO2_OBJECTIVES, COST_OBJECTIVES
 from scripts.regional.co2 import build_co2_expression
 from scripts.regional.split import split_expression_by_country
 
@@ -238,9 +239,9 @@ def set_mga_objective(
     sense = parse_optimization_sense(alternative_objective)
     objective = parse_feature(alternative_objective)
 
-    if objective in ("capex", "opex"):
+    if objective in COST_OBJECTIVES:
         expr = build_cost_expression(n, objective)
-    elif objective in ("co2_emissions", "co2_emissions_total"):
+    elif objective in CO2_OBJECTIVES:
         expr = build_co2_expression(n)
     elif measures_equality(objective) and objective_range is not None:
         if sense < 0:
