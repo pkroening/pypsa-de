@@ -11,7 +11,9 @@ import pytest
 
 from scripts.mga.hull import (
     dimension_pairs,
+    flexibility,
     hull_polygon,
+    mean_widths,
     projection,
     projection_spaces,
 )
@@ -115,3 +117,53 @@ def test_hull_polygon_of_fewer_than_three_pathways_is_all_of_them():
 def test_hull_polygon_needs_a_plane():
     with pytest.raises(ValueError, match="two features"):
         hull_polygon(pd.DataFrame({"a": [1.0], "b": [2.0], "c": [3.0]}))
+
+
+def cube() -> pd.DataFrame:
+    """The unit cube, whose slices are all the same square."""
+    corners = [(x, y, z) for x in (0.0, 1.0) for y in (0.0, 1.0) for z in (0.0, 1.0)]
+
+    return pd.DataFrame(corners, columns=["x", "y", "z"])
+
+
+def pyramid() -> pd.DataFrame:
+    """A unit square at x = 0 drawn to a point at x = 1, so its slices shrink."""
+    base = [(0.0, y, z) for y in (0.0, 1.0) for z in (0.0, 1.0)]
+
+    return pd.DataFrame([*base, (1.0, 0.5, 0.5)], columns=["x", "y", "z"])
+
+
+def test_mean_widths_of_a_cube_are_the_same_everywhere():
+    widths = mean_widths(cube(), "x", levels=5)
+
+    assert list(widths.index) == pytest.approx([0.0, 0.25, 0.5, 0.75, 1.0])
+    assert widths.to_numpy() == pytest.approx(1.0)
+
+
+def test_mean_widths_follow_the_shape_of_the_space():
+    widths = mean_widths(pyramid(), "x", levels=5)
+
+    # The square of side 1 - x, in both remaining features
+    assert widths.to_numpy() == pytest.approx([1.0, 0.75, 0.5, 0.25, 0.0], abs=1e-9)
+
+
+def test_mean_widths_are_read_in_the_unit_of_the_space():
+    widths = mean_widths(pyramid() * 1e9, "x", levels=5)
+
+    assert widths.to_numpy() == pytest.approx(
+        [1e9, 0.75e9, 0.5e9, 0.25e9, 0.0], rel=1e-6
+    )
+
+
+def test_flexibility_is_the_mean_width_against_the_widest():
+    left = flexibility(pyramid(), "x", levels=5)
+
+    assert left.to_numpy() == pytest.approx([1.0, 0.75, 0.5, 0.25, 0.0], abs=1e-9)
+
+
+def test_flexibility_of_a_study_spanning_no_body_is_empty():
+    flat = pd.DataFrame(
+        {"x": [0.0, 1.0, 2.0], "y": [0.0, 1.0, 2.0], "z": [0.0, 1.0, 2.0]}
+    )
+
+    assert flexibility(flat, "x").empty

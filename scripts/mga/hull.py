@@ -32,11 +32,13 @@ from itertools import combinations
 
 import numpy as np
 import pandas as pd
+from scipy.optimize import linprog
 from scipy.spatial import ConvexHull, QhullError
 
 logger = logging.getLogger(__name__)
 
 TRIANGLE: int = 3
+SLICE_LEVELS: int = 50
 
 
 def projection_spaces(
@@ -154,3 +156,162 @@ def principal_direction(scaled: pd.DataFrame) -> np.ndarray:
     _, _, right = np.linalg.svd(centered, full_matrices=False)
 
     return right[0]
+
+
+def hull_halfspaces(points: pd.DataFrame) -> tuple[np.ndarray, np.ndarray] | None:
+    """
+    The hull of a space as the inequalities `A x <= b` bounding it.
+
+    Parameters
+    ----------
+    points : pd.DataFrame
+        Value per scenario and feature, see `projection`
+
+    Returns
+    -------
+    tuple[np.ndarray, np.ndarray] | None
+        Left and right hand side of the inequalities, None where the pathways span no
+        body of the space they are read in
+    """
+    try:
+        hull = ConvexHull(points.to_numpy())
+    except QhullError:
+        logger.warning(
+            f"The study spans no body in {list(points.columns)}, so it is not sliced."
+        )
+        return None
+
+    return hull.equations[:, :-1], -hull.equations[:, -1]
+
+
+def slice_widths(
+    halfspaces: tuple[np.ndarray, np.ndarray],
+    columns: pd.Index,
+    dim: str,
+    at: float,
+) -> pd.Series:
+    """
+    How far the space still reaches in every other feature once one is fixed.
+
+    The width of a slice in a feature is what a linear program run both ways over the
+    inequalities of the hull reaches, see `hull_halfspaces`. A slice the space does not
+    reach is empty and carries no width, the convention of the reference, and neither
+    does one it only touches.
+
+    Parameters
+    ----------
+    halfspaces : tuple[np.ndarray, np.ndarray]
+        Inequalities bounding the space, see `hull_halfspaces`
+    columns : pd.Index
+        The features spanning it, in the order the inequalities are written in
+    dim : str
+        Feature held fixed
+    at : float
+        Value it is held at
+
+    Returns
+    -------
+    pd.Series
+        Width per remaining feature
+    """
+    left, right = halfspaces
+    fixed = np.eye(len(columns))[columns.get_loc(dim)]
+
+    widths = {}
+    for other in columns.drop(dim):
+        along = np.eye(len(columns))[columns.get_loc(other)]
+        ends = [
+            linprog(
+                sense * along,
+                A_ub=left,
+                b_ub=right,
+                A_eq=[fixed],
+                b_eq=[at],
+                bounds=(None, None),
+            )
+            for sense in (1.0, -1.0)
+        ]
+        low, high = ends
+        # A slice the space only touches is a point, and the tolerance the hull is
+        # described to can put the two ends of it the wrong way around
+        widths[other] = (
+            max(-high.fun - low.fun, 0.0) if low.success and high.success else 0.0
+        )
+
+    return pd.Series(widths)
+
+
+def mean_widths(
+    points: pd.DataFrame, dim: str, levels: int = SLICE_LEVELS
+) -> pd.Series:
+    """
+    The mean width of the explored space as one of its features is swept.
+
+    Equation (5) of the reference, read on the one region the study explores: one
+    feature is held at a value, and what is left of the space is measured by the mean
+    of its widths in the features that are not. A space holds one unit, see
+    `projection_spaces`, which is what those widths are averaged in.
+
+    The hull is put on one scale before it is cut, the same for every feature, so that
+    the shape it is measured on is the one the study found.
+
+    Parameters
+    ----------
+    points : pd.DataFrame
+        Value per scenario and feature, see `projection`
+    dim : str
+        Feature held fixed, swept from the lowest value the study reached to the highest
+    levels : int
+        Number of values it is held at
+
+    Returns
+    -------
+    pd.Series
+        Mean width per value the feature is held at, in the unit of the space, empty
+        where the study spans no body
+    """
+    scale = float(np.abs(points.to_numpy()).max()) or 1.0
+    halfspaces = hull_halfspaces(points / scale)
+    if halfspaces is None:
+        return pd.Series(dtype=float, name=dim)
+
+    cuts = np.linspace(points[dim].min(), points[dim].max(), levels)
+
+    return pd.Series(
+        {
+            cut: slice_widths(halfspaces, points.columns, dim, cut / scale).mean()
+            * scale
+            for cut in cuts
+        },
+        name=dim,
+    )
+
+
+def flexibility(
+    points: pd.DataFrame, dim: str, levels: int = SLICE_LEVELS
+) -> pd.Series:
+    """
+    How much of the design flexibility of a study is left at a value of one feature.
+
+    Equation (6) of the reference: the mean width of the space, see `mean_widths`,
+    against the widest it gets over the feature swept. One where the study is freest in
+    everything else, zero where fixing this feature leaves it nothing.
+
+    Parameters
+    ----------
+    points : pd.DataFrame
+        Value per scenario and feature, see `projection`
+    dim : str
+        Feature held fixed
+    levels : int
+        Number of values it is held at
+
+    Returns
+    -------
+    pd.Series
+        Share of the widest mean width, per value the feature is held at
+    """
+    widths = mean_widths(points, dim, levels)
+    widest = widths.max()
+
+    return widths / widest if widest > 0 else widths
