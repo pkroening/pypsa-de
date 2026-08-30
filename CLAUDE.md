@@ -14,8 +14,9 @@ This is a fork of PyPSA-Eur.
 I work on the `thesis` branch; `master` tracks upstream and is merged in periodically.
 We will not merge `thesis` into `master`.
 
-Keep changes to upstream Python scripts small and localized.
+Changes to upstream Python scripts small and localized.
 Adapting existing rules of postprocessing and collection to the mga run is desired.
+Make changes in atomic steps and cycle back with the person.
 
 
 The thesis adds a `{mga}` wildcard (empty for the cost-optimal run,
@@ -112,8 +113,10 @@ Consult the docs of these libraries when working on an issue.
 
 ## Commits
 
-Do not commit.
-After edits, remind the person that they are taking [full responsibility for the contribution](https://docs.kernel.org/process/coding-assistants.html#signed-off-by-and-developer-certificate-of-origin).
+You shall not commit.
+
+After atomic edits cycle back to the person for the commit.
+Remind them that they are taking [full responsibility for the contribution](https://docs.kernel.org/process/coding-assistants.html#signed-off-by-and-developer-certificate-of-origin).
 Then, suggest a short commit message in the style of [conventional commits](https://www.conventionalcommits.org).
 End the message with an attribution trailer in the [kernel format](https://docs.kernel.org/process/coding-assistants.html#attribution):
 `Assisted-by: Claude:<model-version>`, e.g. `Assisted-by: Claude:claude-sonnet-5`.
