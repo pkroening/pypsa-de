@@ -12,6 +12,7 @@ in `plot_pathways` and a feature in `plot_features`.
 
 from math import ceil
 from pathlib import Path
+from typing import NamedTuple
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -36,6 +37,92 @@ def clean_columns(columns: pd.MultiIndex) -> pd.MultiIndex:
         ],
         names=columns.names,
     )
+
+
+class Study(NamedTuple):
+    """
+    The axes one summary of the near optimal pathways spans, see `LEVELS`.
+
+    Every plot of the study lays the same comparisons out over them, so they are read
+    off the columns once and passed around rather than derived per plot.
+    """
+
+    runs: pd.Index
+    horizons: list[str]
+    objectives: list[str]
+    slacks: list[str]
+
+    @classmethod
+    def spanned_by(cls, columns: pd.MultiIndex) -> "Study":
+        """
+        Read the axes off the columns of a summary, see `make_global_summary`.
+
+        Parameters
+        ----------
+        columns : pd.MultiIndex
+            Columns of the summary, one per scenario and planning horizon
+
+        Returns
+        -------
+        Study
+            Runs, horizons, objectives and slacks the summary holds, the cost optimal
+            run left out of the latter two
+        """
+        levels = ["planning_horizon", "alternative_objectives", "slack"]
+
+        return cls(
+            runs=columns.droplevel(levels).unique(),
+            horizons=sorted(
+                columns.get_level_values("planning_horizon").unique(), key=int
+            ),
+            objectives=[
+                o
+                for o in columns.get_level_values("alternative_objectives").unique()
+                if o
+            ],
+            slacks=[s for s in columns.get_level_values("slack").unique() if s],
+        )
+
+    @property
+    def spans_alternatives(self) -> bool:
+        """Whether the summary holds anything to compare the cost optimum against."""
+        return bool(self.objectives and self.slacks)
+
+    @property
+    def x(self) -> list[int]:
+        """The planning horizons as the years they are plotted over."""
+        return [int(horizon) for horizon in self.horizons]
+
+    @property
+    def slack_range(self) -> float:
+        """The widest slack searched, what the others are shaded against."""
+        return max(float(slack) for slack in self.slacks)
+
+    def pathways(
+        self, scenarios: dict[tuple, pd.DataFrame], run: tuple
+    ) -> tuple[pd.DataFrame | None, dict[tuple[str, str], pd.DataFrame]]:
+        """
+        The cost optimal pathway of one run and the near optimal ones beside it.
+
+        Parameters
+        ----------
+        scenarios : dict[tuple, pd.DataFrame]
+            Row by horizon frame per scenario, see `by_scenario`
+        run : tuple
+            Cluster and options the scenarios belong to
+
+        Returns
+        -------
+        tuple[pd.DataFrame | None, dict[tuple[str, str], pd.DataFrame]]
+            Cost optimal pathway, absent where the run holds none, and the near optimal
+            ones keyed by the objective and slack they were searched under
+        """
+        return scenarios.get((*run, "", "")), {
+            (objective, slack): scenarios[(*run, objective, slack)]
+            for objective in self.objectives
+            for slack in self.slacks
+            if (*run, objective, slack) in scenarios
+        }
 
 
 def by_scenario(totals: pd.DataFrame, horizons: list[str]) -> dict[tuple, pd.DataFrame]:

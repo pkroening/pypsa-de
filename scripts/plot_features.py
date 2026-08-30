@@ -34,6 +34,7 @@ from scripts.mga.naming import parse_feature
 from scripts.mga.plot import (
     COST_OPTIMAL,
     DEFAULT_LEGEND,
+    Study,
     by_scenario,
     clean_columns,
     finalize,
@@ -44,6 +45,14 @@ from scripts.mga.plot import (
     slack_label,
     slack_style,
 )
+from scripts.mga.units import (
+    feature_labels,
+    feature_units,
+    magnitude,
+    normalized,
+    scale_label,
+    scales,
+)
 
 logger = logging.getLogger(__name__)
 plt.switch_backend("Agg")
@@ -51,27 +60,10 @@ plt.style.use("bmh")
 
 RANGE_CMAP = "viridis"
 RANGE_LABEL = "position in the near optimal range"
-SI_PREFIXES = {0: "", 3: "k", 6: "M", 9: "G", 12: "T", 15: "P"}
-SUPERSCRIPTS = str.maketrans("0123456789", "⁰¹²³⁴⁵⁶⁷⁸⁹")
-ZERO_SPAN = 1e-9
 
 AGGREGATIONS = {
     "mean": lambda pathway: pathway.mean(axis="columns"),
     "final": lambda pathway: pathway.iloc[:, -1],
-}
-
-BUILT_IN_UNITS = {
-    "cost": "EUR/a",
-    "capex": "EUR/a",
-    "opex": "EUR/a",
-    "co2_emissions": "t/a",
-    "co2_electricity_generated": "t/a",
-    "co2_electricity_imported": "t/a",
-    "co2_electricity_exported": "t/a",
-    "co2_electricity_consumed": "t/a",
-    "electricity_price": "EUR/MWh",
-    "electricity_price_transmission": "EUR/MWh",
-    "electricity_import_share": "-",
 }
 
 
@@ -95,94 +87,6 @@ def read_features(file_path: str, region: str) -> pd.DataFrame:
     features.columns = clean_columns(features.columns)
 
     return features.xs(region, level="region").dropna(how="all")
-
-
-def feature_units(features_config: dict) -> dict[str, str]:
-    """
-    The unit every feature is measured in, as far as it is known.
-
-    A built-in feature is measured by a function of its own and carries the unit that
-    function reports, see `evaluate_features`. A feature defined by carrier weights is
-    measured in whatever those weights make of the variables they apply to, which the
-    config either names with a `unit` of its own or leaves unlabelled.
-
-    Parameters
-    ----------
-    features_config : dict
-        Features of the mga config
-
-    Returns
-    -------
-    dict[str, str]
-        Unit per feature, absent where nothing names one
-    """
-    configured = {
-        feature: (spec or {}).get("unit")
-        for feature, spec in (features_config or {}).items()
-    }
-
-    return BUILT_IN_UNITS | {f: unit for f, unit in configured.items() if unit}
-
-
-def normalized(frame: pd.DataFrame) -> pd.DataFrame:
-    """
-    Place every scenario in the range the study spans, feature by feature.
-
-    Zero at the lowest value a feature takes over the scenarios and one at the highest,
-    which is what puts quantities of different units on one axis. A feature the study
-    cannot move carries no position within its range and comes out empty.
-
-    Parameters
-    ----------
-    frame : pd.DataFrame
-        Value per scenario and feature
-
-    Returns
-    -------
-    pd.DataFrame
-        Position within the range, per scenario and feature
-    """
-    low, high = frame.min(), frame.max()
-    span = (high - low).where(lambda s: s > ZERO_SPAN * frame.abs().max())
-
-    return frame.sub(low).div(span)
-
-
-def magnitude(values) -> int:
-    """The power of a thousand a quantity is written in, so its labels stay short."""
-    largest = np.abs(np.asarray(values, dtype=float))
-    largest = largest[np.isfinite(largest)]
-    if not largest.size or not largest.max() > 0:
-        return 0
-
-    return int(np.clip(np.floor(np.log10(largest.max())) // 3 * 3, 0, 15))
-
-
-def scale_label(exponent: int, unit: str | None) -> str:
-    """How much of which unit the values of a feature are written in."""
-    if unit:
-        return f"{SI_PREFIXES[exponent]}{unit}"
-    if exponent:
-        return "10" + str(exponent).translate(SUPERSCRIPTS)
-
-    return ""
-
-
-def scales(frame: pd.DataFrame) -> pd.Series:
-    """The factor every feature of a frame is written in, see `magnitude`."""
-    return pd.Series(
-        {feature: 10.0 ** magnitude(frame[feature]) for feature in frame.columns}
-    )
-
-
-def feature_labels(frame: pd.DataFrame, units: dict[str, str]) -> list[str]:
-    """Name every feature by the unit and the magnitude its values are written in."""
-    labels = []
-    for feature in frame.columns:
-        label = scale_label(magnitude(frame[feature]), units.get(feature))
-        labels.append(f"{feature} [{label}]" if label else feature)
-
-    return labels
 
 
 def scenario_frame(
@@ -405,37 +309,20 @@ def plot_features(
     features: pd.DataFrame, units: dict[str, str], region: str, save_path: Path
 ):
     """Plot every view of the features of one region, keyed by its subdirectory."""
-    columns = features.columns
-    runs = columns.droplevel(
-        ["planning_horizon", "alternative_objectives", "slack"]
-    ).unique()
-    horizons = sorted(columns.get_level_values("planning_horizon").unique(), key=int)
-    x = [int(h) for h in horizons]
-    objectives = [
-        o for o in columns.get_level_values("alternative_objectives").unique() if o
-    ]
-    slacks = [s for s in columns.get_level_values("slack").unique() if s]
-
-    if not objectives or not slacks:
+    study = Study.spanned_by(features.columns)
+    if not study.spans_alternatives:
         logger.warning("No near optimal pathways found, skipping the feature plots.")
         return
-    slack_range = max(float(s) for s in slacks)
 
-    scenarios = by_scenario(features, horizons)
+    scenarios = by_scenario(features, study.horizons)
 
-    obj_figure = panel_grid(len(slacks))
-    slack_figure = panel_grid(len(objectives))
+    obj_figure = panel_grid(len(study.slacks))
+    slack_figure = panel_grid(len(study.objectives))
     range_figure = panel_grid(1, figsize=(10, 5))
 
-    for run in runs:
+    for run in study.runs:
         run_str = "_".join(run)
-        default = scenarios.get((*run, "", ""))
-        mga = {
-            (objective, slack): scenarios[(*run, objective, slack)]
-            for objective in objectives
-            for slack in slacks
-            if (*run, objective, slack) in scenarios
-        }
+        default, mga = study.pathways(scenarios, run)
 
         y_default = None if default is None else default.to_numpy()
         y_mga = {key: frame.to_numpy() for key, frame in mga.items()}
@@ -457,12 +344,12 @@ def plot_features(
             plot_comparison(
                 obj_figure,
                 slack_figure,
-                x,
+                study.x,
                 y,
                 bands,
-                objectives,
-                slacks,
-                slack_range,
+                study.objectives,
+                study.slacks,
+                study.slack_range,
                 title,
                 ylabel,
                 save_path / "pathways",
@@ -470,11 +357,11 @@ def plot_features(
             )
             plot_range(
                 range_figure,
-                x,
+                study.x,
                 y,
                 bands,
-                slacks,
-                slack_range,
+                study.slacks,
+                study.slack_range,
                 title,
                 ylabel,
                 save_path / "pathways" / "range",
@@ -483,13 +370,16 @@ def plot_features(
 
         # A horizon of its own is read off the pathway the way an aggregate reduces it
         reductions = {
-            horizon: (lambda pathway, h=horizon: pathway[h]) for horizon in horizons
+            horizon: (lambda pathway, h=horizon: pathway[h])
+            for horizon in study.horizons
         }
-        for slack in slacks:
+        for slack in study.slacks:
             for label, aggregate in (AGGREGATIONS | reductions).items():
                 logger.info(f"Comparing all features of {region} at s={slack}, {label}")
 
-                frame = scenario_frame(scenarios, run, slack, objectives, aggregate)
+                frame = scenario_frame(
+                    scenarios, run, slack, study.objectives, aggregate
+                )
                 view = "horizons" if label in reductions else "aggregated"
                 title = f"{region} - {slack_label(slack)} - {label}"
                 filename = f"{run_str}-s{slack}_{label}_{region}.png"

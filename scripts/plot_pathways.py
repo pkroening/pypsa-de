@@ -12,6 +12,7 @@ import pandas as pd
 from scripts._helpers import configure_logging, set_scenario_config
 from scripts.make_global_summary import LEVELS
 from scripts.mga.plot import (
+    Study,
     by_scenario,
     clean_columns,
     finalize,
@@ -64,42 +65,25 @@ def _plot_pathways(
     stacked: bool = False,
 ):
     """Plot the near optimal pathways of every quantity, keyed by its subdirectory."""
-    columns = next(iter(quantities.values())).columns
-    runs = columns.droplevel(
-        ["planning_horizon", "alternative_objectives", "slack"]
-    ).unique()
-    horizons = list(columns.get_level_values("planning_horizon").unique())
-    x = [int(h) for h in horizons]
-    objectives = [
-        o for o in columns.get_level_values("alternative_objectives").unique() if o
-    ]
-    slacks = [s for s in columns.get_level_values("slack").unique() if s]
-
-    if not objectives or not slacks:
+    study = Study.spanned_by(next(iter(quantities.values())).columns)
+    if not study.spans_alternatives:
         logger.warning(f"No near optimal solutions found for {prop}, skipping plots.")
         return
-    slack_range = max(float(s) for s in slacks)
 
-    obj_figure = panel_grid(len(slacks))
-    slack_figure = panel_grid(len(objectives))
+    obj_figure = panel_grid(len(study.slacks))
+    slack_figure = panel_grid(len(study.objectives))
     stack_figure = panel_grid(1, figsize=(16, 9)) if stacked else None
 
     for label, totals in quantities.items():
-        scenarios = by_scenario(totals, horizons)
+        scenarios = by_scenario(totals, study.horizons)
         save_dir = save_path / label
         ylabel = " ".join(filter(None, (label, prop)))
         stack_labels = [" ".join(row) for row in totals.index]
         stack_colors = plt.cm.tab20(np.linspace(0, 1, len(totals)))
 
-        for run in runs:
+        for run in study.runs:
             run_str = "_".join(run)
-            default = scenarios.get((*run, "", ""))
-            mga = {
-                (objective, slack): scenarios[(*run, objective, slack)]
-                for objective in objectives
-                for slack in slacks
-                if (*run, objective, slack) in scenarios
-            }
+            default, mga = study.pathways(scenarios, run)
 
             y_default = None if default is None else default.to_numpy()
             y_mga = {key: frame.to_numpy() for key, frame in mga.items()}
@@ -108,12 +92,12 @@ def _plot_pathways(
                 plot_comparison(
                     obj_figure,
                     slack_figure,
-                    x,
+                    study.x,
                     None if y_default is None else y_default[i],
                     {key: y[i] for key, y in y_mga.items()},
-                    objectives,
-                    slacks,
-                    slack_range,
+                    study.objectives,
+                    study.slacks,
+                    study.slack_range,
                     country,
                     ylabel,
                     save_dir,
@@ -133,7 +117,7 @@ def _plot_pathways(
             for (scenario, slack_label), frame in stacks.items():
                 _plot_stacked(
                     stack_figure,
-                    x,
+                    study.x,
                     frame,
                     stack_labels,
                     stack_colors,

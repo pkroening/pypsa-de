@@ -10,38 +10,9 @@ import logging
 import pandas as pd
 
 from scripts._helpers import configure_logging, set_scenario_config
-from scripts.make_global_summary import LEVELS
+from scripts.make_global_summary import LEVELS, individual_files
 
 logger = logging.getLogger(__name__)
-
-
-def pathway_files(scenario: dict, mga_wildcards: dict, rdir: str) -> dict[tuple, str]:
-    """
-    Locate the measured features of every pathway, near optimal and cost optimal.
-
-    Parameters
-    ----------
-    scenario : dict
-        Configuration of the scenario wildcards
-    mga_wildcards : dict
-        The `{mga}` wildcard of every run, see `naming.mga_wildcards`
-    rdir : str
-        Results directory of the run
-
-    Returns
-    -------
-    dict[tuple, str]
-        File per pathway, keyed by the wildcards it was measured for
-    """
-    return {
-        (cluster, opt + sector_opt, *alternative): (
-            f"results/{rdir}csvs/individual/features/wildcards-{cluster}_{opt}_{sector_opt}{suffix}.csv"
-        )
-        for cluster in scenario["clusters"]
-        for opt in scenario["opts"]
-        for sector_opt in scenario["sector_opts"]
-        for alternative, suffix in mga_wildcards.items()
-    }
 
 
 if __name__ == "__main__":
@@ -59,8 +30,12 @@ if __name__ == "__main__":
     configure_logging(snakemake)
     set_scenario_config(snakemake)
 
-    files = pathway_files(
-        snakemake.params.scenario, snakemake.params.mga_wildcards, snakemake.params.RDIR
+    files = individual_files(
+        "features",
+        snakemake.params.scenario,
+        snakemake.params.mga_wildcards,
+        snakemake.params.RDIR,
+        per_horizon=False,
     )
 
     pathways = []
