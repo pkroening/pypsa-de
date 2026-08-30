@@ -22,6 +22,52 @@ from scripts.mga.weights import solved_values
 from scripts.regional.components import location_grouper
 
 
+def asset_shares(n: pypsa.Network, shares: pd.DataFrame) -> pd.DataFrame:
+    """
+    What every asset contributes to the share of its region, per asset.
+
+    The weights of `equality_shares` on the capacities a solve came out with. Summing
+    the value over the regions gives what a region carries, see `measured_shares`, and
+    holding it per asset is what `equality_contributions` charges the objective by, so
+    the rate and what it is applied to are read off one product.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Solved network
+    shares : pd.DataFrame
+        Region, weight and extendability per component, see `equality_shares`
+
+    Returns
+    -------
+    pd.DataFrame
+        Contribution and region per component and component name
+    """
+    columns = ["value", "region"]
+    if shares.empty:
+        return pd.DataFrame(
+            columns=columns, index=pd.MultiIndex.from_arrays([[], []], names=INDEX)
+        )
+
+    assets = []
+    for (component, attr), group in shares.groupby(level=["component", "attr"]):
+        names = group.index.get_level_values("name")
+        values = solved_values(n, component, attr, STATIC).loc[names]
+        assets.append(
+            pd.DataFrame(
+                {
+                    "value": group["weight"].to_numpy() * values.to_numpy(),
+                    "region": group["region"].to_numpy(),
+                },
+                index=pd.MultiIndex.from_arrays(
+                    [[component] * len(names), names], names=INDEX
+                ),
+            )
+        )
+
+    return pd.concat(assets)
+
+
 def measured_shares(
     n: pypsa.Network,
     weights_config: dict,
@@ -61,15 +107,7 @@ def measured_shares(
     if shares.empty:
         return pd.Series(dtype=float)
 
-    contributions = []
-    for (component, attr), assets in shares.groupby(level=["component", "attr"]):
-        names = assets.index.get_level_values("name")
-        values = solved_values(n, component, attr, STATIC).loc[names]
-        contributions.append(
-            pd.Series(assets["weight"].values * values.values, index=assets["region"])
-        )
-
-    return pd.concat(contributions).groupby(level=0).sum()
+    return asset_shares(n, shares).groupby("region")["value"].sum()
 
 
 def measured_investment_shares(n: pypsa.Network, population: pd.Series) -> pd.Series:
@@ -151,21 +189,16 @@ def equality_contributions(
                 pd.concat({component: values * regions.map(rate)}, names=INDEX)
             )
     else:
-        per = parse_denominator(feature)
-        weights = equality_shares(
-            n, weights_config, country, per=per, population=population
+        shares = equality_shares(
+            n,
+            weights_config,
+            country,
+            per=parse_denominator(feature),
+            population=population,
         )
-        rate = equality_marginal(
-            measured_shares(n, weights_config, country, per=per, population=population)
-        )
-        for (component, attr), assets in weights.groupby(level=["component", "attr"]):
-            names = assets.index.get_level_values("name")
-            values = solved_values(n, component, attr, STATIC).loc[names]
-            weighted = pd.Series(assets["weight"].values * values.values, index=names)
-            regions = pd.Series(assets["region"].values, index=names)
-            contributions.append(
-                pd.concat({component: weighted * regions.map(rate)}, names=INDEX)
-            )
+        assets = asset_shares(n, shares)
+        rate = equality_marginal(assets.groupby("region")["value"].sum())
+        contributions.append(assets["value"] * assets["region"].map(rate))
 
     if not contributions:
         return pd.Series(dtype=float)
