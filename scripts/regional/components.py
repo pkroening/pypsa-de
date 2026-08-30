@@ -15,6 +15,45 @@ import pypsa
 from scripts.regional.buses import get_buses_of_country
 
 
+def _grouper(n: pypsa.Network, c: str, attr: str) -> pd.Series:
+    """
+    Group components by an attribute of their first port that carries one.
+
+    Reading the ports in order lets a component anchored on a bus without the attribute
+    fall through to the next one, which is what a single port would leave ungrouped.
+
+    The two halves of a lossy bidirectional link are one asset sharing one capacity, so
+    the reversed copy is grouped with its forward link rather than with whatever its
+    swapped `bus0` points at.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Network to be optimized
+    c : str
+        Name of the component class
+    attr : str
+        Column of `n.buses` the group is read off
+
+    Returns
+    -------
+    pd.Series
+        Group per component, empty where no port carries the attribute
+    """
+    comp = n.components[c]
+    static = comp.static
+    group = pd.Series("", index=static.index)
+    for bus in sorted(f"bus{p}" for p in comp.ports):
+        group = group.where(group != "", static[bus].map(n.buses[attr]).fillna(""))
+
+    backwards = static.index[static.index.str.contains("-reversed")]
+    forwards = backwards.str.replace("-reversed", "")
+    paired = forwards.isin(static.index)
+    group[backwards[paired]] = group[forwards[paired]].to_numpy()
+
+    return group.rename(attr)
+
+
 def country_grouper(
     n: pypsa.Network,
     c: str,
@@ -22,17 +61,12 @@ def country_grouper(
     nice_names: bool = False,
 ) -> pd.Series:
     """
-    Group components by the country of their first port that has one.
+    Group components by the country of their first port that has one, see `_grouper`.
 
     Drop-in replacement for `pypsa.statistics.groupers.country`, usable as the
-    `groupby` argument of both `n.statistics` and `n.optimize.expressions`.
-    The pypsa grouper reads a single port, which leaves everything anchored on an
-    EU-wide commodity bus without a country: conventional generation is modelled
-    as a link from the EU fuel bus, so its costs would fall outside every country.
-
-    The two halves of a lossy bidirectional link are one asset sharing one capacity,
-    so the reversed copy is grouped with its forward link rather than with the
-    country its swapped `bus0` points at.
+    `groupby` argument of both `n.statistics` and `n.optimize.expressions`. The pypsa
+    grouper reads a single port, which leaves everything anchored on an EU-wide
+    commodity bus outside every country.
 
     Parameters
     ----------
@@ -50,20 +84,7 @@ def country_grouper(
     pd.Series
         Country per component
     """
-    comp = n.components[c]
-    static = comp.static
-    country = pd.Series("", index=static.index)
-    for bus in sorted(f"bus{p}" for p in comp.ports):
-        country = country.where(
-            country != "", static[bus].map(n.buses.country).fillna("")
-        )
-
-    backwards = static.index[static.index.str.contains("-reversed")]
-    forwards = backwards.str.replace("-reversed", "")
-    paired = forwards.isin(static.index)
-    country[backwards[paired]] = country[forwards[paired]].to_numpy()
-
-    return country.rename("country")
+    return _grouper(n, c, "country")
 
 
 def in_country(
@@ -114,9 +135,10 @@ def location_grouper(
     Group components by the location of their first port that has one.
 
     The regional counterpart of `country_grouper`, one level finer: the node an asset
-    sits at rather than the country it belongs to. The nationalised commodity pools,
-    see `national_buses`, are located at their country rather than at a node, so
-    whatever hangs off them is grouped under the country and is not part of any region.
+    sits at rather than the country it belongs to, see `_grouper`. The nationalised
+    commodity pools, see `national_buses`, are located at their country rather than at
+    a node, so whatever hangs off them is grouped under the country and is not part of
+    any region.
 
     Parameters
     ----------
@@ -134,20 +156,7 @@ def location_grouper(
     pd.Series
         Location per component
     """
-    comp = n.components[c]
-    static = comp.static
-    location = pd.Series("", index=static.index)
-    for bus in sorted(f"bus{p}" for p in comp.ports):
-        location = location.where(
-            location != "", static[bus].map(n.buses.location).fillna("")
-        )
-
-    backwards = static.index[static.index.str.contains("-reversed")]
-    forwards = backwards.str.replace("-reversed", "")
-    paired = forwards.isin(static.index)
-    location[backwards[paired]] = location[forwards[paired]].to_numpy()
-
-    return location.rename("location")
+    return _grouper(n, c, "location")
 
 
 def get_cross_border_components(
