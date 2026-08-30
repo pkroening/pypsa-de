@@ -349,46 +349,36 @@ mga:
             s:
               # ignored
 
+    #   A part of a quantity names the carriers it keeps and borrows what they
+    #   weigh, so that a weight is written down once, see `subset_weights`
     imports_PE_electricity:
-      weights:
-        dynamic:
-          Link:
-            p:
-              "DC": 1
-          Line:
-            s:
-              "AC": 1
+      subset_of: imports_PE
+      carriers:
+      - AC
+      - DC
 
     imports_PE_fossil:
-      weights:
-        dynamic:
-          Generator:
-            p:
-              "oil primary": 1
-              "coal": 1
-              "lignite": 1
-              "gas": 1
-          Link:
-            p:
-              "oil interface": 1
-              "gas pipeline": 1
+      subset_of: imports_PE
+      carriers: &fossil_carriers
+      - oil primary
+      - coal
+      - lignite
+      - gas
+      - oil interface
+      - gas pipeline
 
     imports_PE_synfuel:
-      weights:
-        dynamic:
-          Generator:
-            p:
-              "import H2": 1
-              "import NH3": 1
-          Link:
-            p:
-              "H2 pipeline": 1
-              "H2 pipeline retrofitted": 1
-              "NH3 interface": 1
-              "methanol interface": 1
-              "import oil": 1
-              "import methanol": 1
-              "import gas": 1
+      subset_of: imports_PE
+      carriers: &synfuel_carriers
+      - import H2
+      - import NH3
+      - H2 pipeline
+      - H2 pipeline retrofitted
+      - NH3 interface
+      - methanol interface
+      - import oil
+      - import methanol
+      - import gas
 
     # - Electricity equivalents (ELEQ)
     #     Weights are the efficiency of each fuel's link into an AC bus
@@ -399,7 +389,7 @@ mga:
           Generator:
             p:
               "uranium": 0.326
-              "oil primary": 0.332
+              "oil primary": 0.332  # weighted before refining, 0.350 * 0.949
               "coal": 0.356
               "lignite": 0.330
               "gas": 0.590
@@ -409,10 +399,10 @@ mga:
             p:
               "oil interface": 0.350
               "gas pipeline": 0.590
-              "H2 pipeline": 0.500
+              "H2 pipeline": 0.500  # fuel cell
               "H2 pipeline retrofitted": 0.500
-              "NH3 interface": 0.342
-              "methanol interface": 0.420
+              "NH3 interface": 0.342  # cracker first: 0.6849 * 0.500
+              "methanol interface": 0.420  # OCGT methanol
               "import oil": 0.350
               "import methanol": 0.420
               "import gas": 0.590
@@ -422,35 +412,12 @@ mga:
               "AC": 1
 
     imports_ELEQ_fossil:
-      weights:
-        dynamic:
-          Generator:
-            p:
-              "oil primary": 0.332  # weighted before refining, 0.350 * 0.949
-              "coal": 0.356
-              "lignite": 0.330
-              "gas": 0.590
-          Link:
-            p:
-              "oil interface": 0.350
-              "gas pipeline": 0.590
+      subset_of: imports_ELEQ
+      carriers: *fossil_carriers
 
     imports_ELEQ_synfuel:
-      weights:
-        dynamic:
-          Generator:
-            p:
-              "import H2": 0.500
-              "import NH3": 0.342
-          Link:
-            p:
-              "H2 pipeline": 0.500  # fuel cell
-              "H2 pipeline retrofitted": 0.500
-              "NH3 interface": 0.342  # cracker first: 0.6849 * 0.500
-              "methanol interface": 0.420  # OCGT methanol
-              "import oil": 0.350
-              "import methanol": 0.420
-              "import gas": 0.590
+      subset_of: imports_ELEQ
+      carriers: *synfuel_carriers
 
   # Scales the near-optimal cost rows away from gurobi's `large rhs` warning.
   constraint_factor: 2.0e-03

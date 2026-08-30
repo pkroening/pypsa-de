@@ -40,6 +40,7 @@ from scripts.mga.nearoptimal import objective_scale
 from scripts.mga.population import read_population
 from scripts.mga.registry import (
     built_in_features,
+    carries_weights,
     defining_feature,
     evaluate_weighted_feature,
     get_feature_weights,
@@ -81,9 +82,7 @@ def evaluate_features(
 
     requested = features_config or {}
     built_in = built_in_features(population)
-    weighted = {
-        feature: "weights" in (spec or {}) for feature, spec in requested.items()
-    }
+    weighted = {feature: carries_weights(spec) for feature, spec in requested.items()}
 
     unknown = [f for f in requested if not weighted[f] and f not in built_in]
     if unknown:
@@ -211,7 +210,7 @@ def check_objective(
     spec = (features_config or {}).get(
         defining_feature(features_config, feature), None
     ) or {}
-    if not country or ("weights" not in spec and not measures_equality(feature)):
+    if not country or (not carries_weights(spec) and not measures_equality(feature)):
         return
 
     span = parse_range(alternative_objective)

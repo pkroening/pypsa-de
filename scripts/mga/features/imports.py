@@ -40,6 +40,12 @@ wires carried. Three things that leaves:
    on is not read off a national balance; the `equality` features are the ones
    splitting a quantity over the regions.
 
+Netting every commodity against every other also unmoors a part of a quantity from
+the whole it is taken from: `imports_net_total_PE` lets the electricity leaving the
+country pay for the gas entering it, where `imports_net_total_PE_fossil` has no
+export of a fuel to pay with, so the part may come out larger than the whole. Under
+`gross` and `net_carrier` a part stays bounded by it.
+
 A netting only says something where the weights of one group agree: it cancels the
 flows of the group against one another, so weighting two of them differently would
 have an export cancel more or less than the import it stands against. The
