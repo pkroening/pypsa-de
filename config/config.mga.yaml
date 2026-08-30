@@ -265,7 +265,7 @@ mga:
       weights:
         static:
           Link:
-            p_nom:
+            p_nom: &h2_el_carriers
               "H2 Electrolysis": 1
 
     usage_pv:
@@ -295,6 +295,18 @@ mga:
             # counts it positive and `max` looks for more of it
             p1:
               "H2 Electrolysis": -1
+
+    # What the expansion of a technology costs, the same decisions the capacities
+    # above count, priced. Named here rather than by the family measuring them, and
+    # borrowing the carriers of the capacity they belong to.
+    invest_pv:
+      investment: *pv_carriers
+    invest_wind_on:
+      investment: *wind_on_carriers
+    invest_wind_off:
+      investment: *wind_off_carriers
+    invest_H2_El:
+      investment: *h2_el_carriers
 
     # Regional equality
     #   How far the regions lie apart in what they carry, the sum of the squared
@@ -427,6 +439,12 @@ mga:
   # within a space, so the features of one carry the same unit: what a width of a
   # dimension is worth is only comparable to the width of another in the same unit.
   projections:
+    investment:
+      - invest_pv
+      - invest_wind_on
+      - invest_wind_off
+      - invest_H2_El
+
     capacity:
       - capac_pv
       - capac_wind_on

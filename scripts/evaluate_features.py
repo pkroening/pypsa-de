@@ -71,7 +71,7 @@ def evaluate_features(
     regions = [*countries, NO_COUNTRY, TOTAL]
 
     requested = features_config or {}
-    built_in = built_in_features(population)
+    built_in = built_in_features(population, features_config)
     weighted = {feature: carries_weights(spec) for feature, spec in requested.items()}
 
     unknown = [f for f in requested if not weighted[f] and f not in built_in]

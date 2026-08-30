@@ -17,7 +17,7 @@ from functools import partial
 import pandas as pd
 import pypsa
 
-from scripts.mga.features import carbon, cost, price
+from scripts.mga.features import carbon, cost, investment, price
 from scripts.mga.features.carbon import co2_electricity_features, co2_features
 from scripts.mga.features.cost import cost_features
 from scripts.mga.features.equality.measured import (
@@ -38,6 +38,10 @@ from scripts.mga.features.imports import (
     base_import_feature,
     measures_imports,
     netted_feature,
+)
+from scripts.mga.features.investment import (
+    priced_technologies,
+    technology_investments,
 )
 from scripts.mga.features.price import price_features
 from scripts.mga.features.weighted import weighted_contributions
@@ -287,6 +291,7 @@ def evaluate_weighted_feature(
 
 def built_in_features(
     population: pd.Series,
+    features_config: dict | None = None,
 ) -> dict[str, Callable[[pypsa.Network], dict[str, pd.Series]]]:
     """
     The features measured by a function of their own rather than by carrier weights.
@@ -295,17 +300,27 @@ def built_in_features(
     carries weights. Features sharing a function are measured in one go, so that leaving
     one of them in the config is enough to pay for the whole group.
 
+    The investment of a technology is the one of them the config names itself, so that a
+    study may price as many of them as it compares, see `priced_technologies`. They
+    share the one function all the same.
+
     Parameters
     ----------
     population : pd.Series
         People per region, see `read_population`
+    features_config : dict | None
+        Features of the mga config, what the named ones are read off
 
     Returns
     -------
     dict[str, Callable[[pypsa.Network], dict[str, pd.Series]]]
         Function measuring the feature, per feature
     """
+    technologies = priced_technologies(features_config)
+    priced = partial(technology_investments, technologies=technologies)
+
     return {
+        **dict.fromkeys(technologies, priced),
         **{
             f"{EQUALITY_INVESTMENT}_{measure}" if measure else EQUALITY_INVESTMENT: (
                 partial(investment_features, population=population)
@@ -345,6 +360,27 @@ def built_in_units() -> dict[str, str]:
         Unit per feature
     """
     return cost.UNITS | carbon.UNITS | price.UNITS
+
+
+def configured_units(features_config: dict) -> dict[str, str]:
+    """
+    The unit of every feature the mga config names but a family measures.
+
+    An investment carries the currency of the family pricing it however the study names
+    it, see `technology_investments`, rather than the unit of the weights of a feature,
+    which only the config can state.
+
+    Parameters
+    ----------
+    features_config : dict
+        Features of the mga config
+
+    Returns
+    -------
+    dict[str, str]
+        Unit per feature
+    """
+    return dict.fromkeys(priced_technologies(features_config), investment.UNIT)
 
 
 def variant_name(feature: str, measure: str) -> str:

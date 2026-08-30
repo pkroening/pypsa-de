@@ -27,10 +27,11 @@ New, thesis-only files:
 
 - MGA library, `scripts/mga/`:
   one module per feature family under `scripts/mga/features/`
-  (`cost.py`, `carbon.py`, `price.py`, `imports.py`, `weighted.py` and the
-  `equality/` subpackage), the machinery around them beside it
+  (`cost.py`, `carbon.py`, `price.py`, `imports.py`, `investment.py`,
+  `weighted.py` and the `equality/` subpackage), the machinery around them beside it
   (`labels.py`, `naming.py`, `weights.py`, `registry.py`, `objective.py`,
-  `nearoptimal.py`, `foreign.py`, `population.py`, `plot.py`, `units.py`),
+  `nearoptimal.py`, `foreign.py`, `population.py`, `plot.py`, `units.py`,
+  `hull.py`),
 - MGA configuration and entry points:
   `config/config.mga.yaml`,
   `config/test/config.mga.yaml`,
