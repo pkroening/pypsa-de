@@ -52,11 +52,10 @@ jobs:
         # <scenario>/<plot_name>.png
         plots: >
           "
-          graphs/energy.pdf
-          graphs/costs.pdf
-          graphs/balances-energy.pdf
-          graphs/balances-urban_central_heat.pdf
-          graphs/balances-urban_decentral_heat.pdf
-          graphs/balances-rural_heat.pdf
+          figures/costs/summary.pdf
+          figures/balances/summary.pdf
+          figures/balances/summary_urban_central_heat.pdf
+          figures/balances/summary_urban_decentral_heat.pdf
+          figures/balances/summary_rural_heat.pdf
           "
         validator_key: ${{ secrets.VALIDATOR_KEY }}
