@@ -457,7 +457,6 @@ plotting:
     - "*DE*"
     - "EU*"
     - "co2 atmosphere"
-  
   tech_colors:
     oil interface: '#a3a3a3'
     NH3 interface: '#46caf0'
