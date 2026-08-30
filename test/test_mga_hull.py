@@ -133,32 +133,46 @@ def pyramid() -> pd.DataFrame:
     return pd.DataFrame([*base, (1.0, 0.5, 0.5)], columns=["x", "y", "z"])
 
 
+# Five cuts inset by a hundredth of the span, see `SLICE_INSET`
+CUTS: list[float] = [0.01, 0.255, 0.5, 0.745, 0.99]
+
+
 def test_mean_widths_of_a_cube_are_the_same_everywhere():
     widths = mean_widths(cube(), "x", levels=5)
 
-    assert list(widths.index) == pytest.approx([0.0, 0.25, 0.5, 0.75, 1.0])
+    assert list(widths.index) == pytest.approx(CUTS)
     assert widths.to_numpy() == pytest.approx(1.0)
+
+
+def test_mean_widths_stay_off_the_extremes():
+    widths = mean_widths(pyramid(), "x", levels=5)
+
+    # A cut laid on the boundary reads a facet or nothing, depending on conditioning
+    assert widths.index[0] > 0.0
+    assert widths.index[-1] < 1.0
 
 
 def test_mean_widths_follow_the_shape_of_the_space():
     widths = mean_widths(pyramid(), "x", levels=5)
 
     # The square of side 1 - x, in both remaining features
-    assert widths.to_numpy() == pytest.approx([1.0, 0.75, 0.5, 0.25, 0.0], abs=1e-9)
+    assert widths.to_numpy() == pytest.approx([1 - cut for cut in CUTS], abs=1e-9)
 
 
 def test_mean_widths_are_read_in_the_unit_of_the_space():
     widths = mean_widths(pyramid() * 1e9, "x", levels=5)
 
     assert widths.to_numpy() == pytest.approx(
-        [1e9, 0.75e9, 0.5e9, 0.25e9, 0.0], rel=1e-6
+        [(1 - cut) * 1e9 for cut in CUTS], rel=1e-6
     )
 
 
 def test_flexibility_is_the_mean_width_against_the_widest():
     left = flexibility(pyramid(), "x", levels=5)
 
-    assert left.to_numpy() == pytest.approx([1.0, 0.75, 0.5, 0.25, 0.0], abs=1e-9)
+    assert left.to_numpy() == pytest.approx(
+        [(1 - cut) / (1 - CUTS[0]) for cut in CUTS], abs=1e-9
+    )
 
 
 def test_flexibility_of_a_study_spanning_no_body_is_empty():

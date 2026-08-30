@@ -39,6 +39,7 @@ logger = logging.getLogger(__name__)
 
 TRIANGLE: int = 3
 SLICE_LEVELS: int = 50
+SLICE_INSET: float = 0.01
 
 
 def projection_spaces(
@@ -255,12 +256,21 @@ def mean_widths(
     The hull is put on one scale before it is cut, the same for every feature, so that
     the shape it is measured on is the one the study found.
 
+    The sweep stops short of the two ends, `SLICE_INSET` of the way in, the way the
+    reference does. A cut laid exactly on the extreme of a feature sits on the boundary
+    of the hull, where a facet either resolves or collapses depending on how the
+    inequalities condition: the same cut of a hull and of a hull built from more points
+    was seen to read a whole facet in one case and nothing in the other. What that
+    would cost is not one stray value but the whole curve, the widest mean width being
+    what `flexibility` divides by.
+
     Parameters
     ----------
     points : pd.DataFrame
         Value per scenario and feature, see `projection`
     dim : str
-        Feature held fixed, swept from the lowest value the study reached to the highest
+        Feature held fixed, swept between the lowest and the highest value the study
+        reached, stopping `SLICE_INSET` short of either
     levels : int
         Number of values it is held at
 
@@ -275,7 +285,8 @@ def mean_widths(
     if halfspaces is None:
         return pd.Series(dtype=float, name=dim)
 
-    cuts = np.linspace(points[dim].min(), points[dim].max(), levels)
+    low, high = points[dim].min(), points[dim].max()
+    cuts = low + np.linspace(SLICE_INSET, 1 - SLICE_INSET, levels) * (high - low)
 
     return pd.Series(
         {
