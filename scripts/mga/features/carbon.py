@@ -14,55 +14,59 @@ import numpy as np
 import pandas as pd
 import pypsa
 
-from scripts.regional.buses import electricity_buses
+from scripts.regional.buses import ELECTRICITY_CARRIERS, electricity_buses
 from scripts.regional.components import country_grouper
 
+# More decimals than a float carries, which leaves the statistics unrounded
+SNAPSHOT_DECIMALS: int = 15
 
-def port_injections(n: pypsa.Network, buses: pd.Index) -> pd.DataFrame:
+
+def port_injections(n: pypsa.Network) -> pd.DataFrame:
     """
-    Calculate the power injected into `buses`, per component port and snapshot.
+    The power injected into the electricity buses, per component port and snapshot.
 
-    One-port components inject their dispatch, a branch injects whatever it does not
-    withdraw, so that the two ports of a lossy connector differ by its losses. Negative
-    values are withdrawals.
+    `n.statistics.energy_balance` signs the ports for us: a one-port component injects
+    its dispatch and a branch injects whatever it does not withdraw, so the two ports
+    of a lossy connector differ by its losses. A connector between two electricity
+    buses appears once per port, which is what tells a cross-border one apart, see
+    `trade_matrix`. Negative values are withdrawals.
+
+    The statistics accessor rounds to `params.statistics.round`, five decimals by
+    default, which is applied per snapshot and would accumulate over the hours summed
+    here: a small flow came out a tenth beside itself. `SNAPSHOT_DECIMALS` leaves the
+    values as the solver wrote them. The other two options are pinned for the same
+    reason, so that what a caller set globally cannot change what is measured.
 
     Parameters
     ----------
     n : pypsa.Network
         Solved network
-    buses : pd.Index
-        Buses to report the injections into
 
     Returns
     -------
     pd.DataFrame
         Snapshots by a ("component", "name", "country") column index
     """
-    frames = []
-    for c in n.components[n.one_port_components | n.branch_components]:
-        static = c.static
-        if static.empty:
-            continue
-        for port in sorted(c.ports):
-            bus = f"bus{port}"
-            names = static.index[static[bus].isin(buses)]
-            if names.empty:
-                continue
-            if c.name in n.one_port_components:
-                p = c.dynamic["p"][names] * static.loc[names, "sign"]
-            else:
-                p = -c.dynamic[f"p{port}"][names]
-            p.columns = pd.MultiIndex.from_arrays(
-                [
-                    [c.name] * len(names),
-                    names,
-                    static.loc[names, bus].map(n.buses["country"]),
-                ],
-                names=["component", "name", "country"],
-            )
-            frames.append(p)
+    balance = n.statistics.energy_balance(
+        bus_carrier=ELECTRICITY_CARRIERS,
+        groupby=["name", "bus"],
+        groupby_time=False,
+        round=SNAPSHOT_DECIMALS,
+        drop_zero=False,
+        nice_names=False,
+    ).fillna(0.0)
 
-    return pd.concat(frames, axis="columns")
+    ports = balance.index
+    balance.index = pd.MultiIndex.from_arrays(
+        [
+            ports.get_level_values("component"),
+            ports.get_level_values("name"),
+            ports.get_level_values("bus").map(n.buses["country"]),
+        ],
+        names=["component", "name", "country"],
+    )
+
+    return balance.T
 
 
 def electricity_emissions(n: pypsa.Network) -> pd.DataFrame:
@@ -235,7 +239,7 @@ def traded_emissions(n: pypsa.Network) -> pd.DataFrame:
     pd.DataFrame
         Countries by "generated", "imported", "exported" and "consumed", in tCO2
     """
-    injections = port_injections(n, electricity_buses(n))
+    injections = port_injections(n)
     emissions = electricity_emissions(n)
     countries, generation, imports = trade_matrix(n, injections)
     intensity = consumption_intensity(generation, imports, emissions)
