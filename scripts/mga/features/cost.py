@@ -13,6 +13,9 @@ from linopy.expressions import LinearExpression
 
 from scripts.regional.components import country_grouper
 
+UNITS: dict[str, str] = {"capex": "EUR/a", "opex": "EUR/a", "cost": "EUR/a"}
+"""The unit every feature of the family is measured in, see `cost_features`."""
+
 
 def build_cost_expression(
     n: pypsa.Network,

@@ -14,33 +14,22 @@ axis at all.
 import numpy as np
 import pandas as pd
 
+from scripts.mga.registry import built_in_units
+
 SI_PREFIXES: dict[int, str] = {0: "", 3: "k", 6: "M", 9: "G", 12: "T", 15: "P"}
 SUPERSCRIPTS = str.maketrans("0123456789", "⁰¹²³⁴⁵⁶⁷⁸⁹")
 ZERO_SPAN: float = 1e-9
-
-BUILT_IN_UNITS: dict[str, str] = {
-    "cost": "EUR/a",
-    "capex": "EUR/a",
-    "opex": "EUR/a",
-    "co2_emissions": "t/a",
-    "co2_electricity_generated": "t/a",
-    "co2_electricity_imported": "t/a",
-    "co2_electricity_exported": "t/a",
-    "co2_electricity_consumed": "t/a",
-    "electricity_price": "EUR/MWh",
-    "electricity_price_transmission": "EUR/MWh",
-    "electricity_import_share": "-",
-}
 
 
 def feature_units(features_config: dict) -> dict[str, str]:
     """
     The unit every feature is measured in, as far as it is known.
 
-    A built-in feature is measured by a function of its own and carries the unit that
-    function reports, see `evaluate_features`. A feature defined by carrier weights is
-    measured in whatever those weights make of the variables they apply to, which the
-    config either names with a `unit` of its own or leaves unlabelled.
+    A built-in feature is measured by a function of its own and carries the unit the
+    family owning that function states, see `built_in_units`. A feature defined by
+    carrier weights is measured in whatever those weights make of the variables they
+    apply to, which the config either names with a `unit` of its own or leaves
+    unlabelled.
 
     Parameters
     ----------
@@ -57,7 +46,7 @@ def feature_units(features_config: dict) -> dict[str, str]:
         for feature, spec in (features_config or {}).items()
     }
 
-    return BUILT_IN_UNITS | {f: unit for f, unit in configured.items() if unit}
+    return built_in_units() | {f: unit for f, unit in configured.items() if unit}
 
 
 def magnitude(values) -> int:

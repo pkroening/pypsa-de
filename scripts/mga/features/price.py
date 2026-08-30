@@ -21,6 +21,13 @@ from scripts.regional.components import country_grouper, get_cross_border_compon
 
 logger = logging.getLogger(__name__)
 
+UNITS: dict[str, str] = {
+    "electricity_price": "EUR/MWh",
+    "electricity_price_transmission": "EUR/MWh",
+    "electricity_import_share": "-",
+}
+"""The unit every feature of the family is measured in, see `price_features`."""
+
 
 def transmission_bus(n: pypsa.Network) -> pd.Series:
     """

@@ -17,18 +17,6 @@ import pandas as pd
 import pypsa
 
 from scripts._helpers import configure_logging, set_scenario_config
-from scripts.mga.features.equality.measured import measured_shares
-from scripts.mga.features.equality.measures import EQUALITY_MEASURES
-from scripts.mga.features.equality.naming import (
-    measures_equality,
-    parse_denominator,
-)
-from scripts.mga.features.equality.shares import EQUALITY_DENOMINATORS
-from scripts.mga.features.imports import (
-    IMPORT_NETTINGS,
-    measures_imports,
-    netted_feature,
-)
 from scripts.mga.labels import NO_COUNTRY, TOTAL
 from scripts.mga.naming import (
     parse_feature,
@@ -40,10 +28,12 @@ from scripts.mga.nearoptimal import objective_scale
 from scripts.mga.population import read_population
 from scripts.mga.registry import (
     built_in_features,
+    built_into_objective,
+    carries_total,
     carries_weights,
-    defining_feature,
     evaluate_weighted_feature,
-    get_feature_weights,
+    feature_variants,
+    variant_name,
 )
 
 logger = logging.getLogger(__name__)
@@ -99,40 +89,22 @@ def evaluate_features(
     groupers = {}
     features = {}
     for feature in requested:
-        if not weighted[feature]:
-            # The group of a feature yields nothing where the network cannot carry it
-            names = (
-                [f"{feature}_{m}" if m else feature for m in EQUALITY_MEASURES]
-                if measures_equality(feature)
-                else [feature]
-            )
-            for name in names:
-                values = measured.get(name, pd.Series(dtype=float))
+        # Every way the family owning a feature reads it, so that a run searched along
+        # one of them is reported on all, each under the name it would be searched under
+        for named, measure in feature_variants(feature, weighted[feature]):
+            reported = variant_name(named, measure)
+
+            if not weighted[feature]:
+                # The group of a feature yields nothing where the network cannot carry it
+                values = measured.get(reported, pd.Series(dtype=float))
                 values = values.rename(index={"": NO_COUNTRY})
-                features[name] = values.reindex(regions)
+                features[reported] = values.reindex(regions)
                 if TOTAL not in values.index:
                     # A quantity that is not added up over the countries, a price among
                     # them, brings the total of its own
-                    features[name][TOTAL] = values.sum(min_count=1)
-            continue
+                    features[reported][TOTAL] = values.sum(min_count=1)
+                continue
 
-        # An equality feature is read off its shares every way they are taken and
-        # every way they are measured, and an import feature every way what crosses
-        # the border is netted, so that a run searched along one of them is reported
-        # on all of them, each under the name it would be searched under
-        if measures_equality(feature):
-            variants = [
-                (f"{feature}_{per}", measure)
-                for per in EQUALITY_DENOMINATORS
-                for measure in EQUALITY_MEASURES
-            ]
-        elif measures_imports(feature):
-            variants = [
-                (netted_feature(feature, netting), "") for netting in IMPORT_NETTINGS
-            ]
-        else:
-            variants = [(feature, "")]
-        for named, measure in variants:
             values = pd.Series(
                 {
                     country: evaluate_weighted_feature(
@@ -147,7 +119,7 @@ def evaluate_features(
                     for country in countries
                 }
             ).reindex(regions)
-            if not measures_imports(feature):
+            if carries_total(feature):
                 # Measured without a country, which leaves every component weighted,
                 # rather than added up over the countries, which would drop what
                 # belongs to none
@@ -159,7 +131,7 @@ def evaluate_features(
                     measure=measure,
                     population=population,
                 )
-            features[f"{named}_{measure}" if measure else named] = values
+            features[reported] = values
 
     return pd.concat(features, names=["feature", "region"])
 
@@ -207,24 +179,21 @@ def check_objective(
         against, see `EQUALITY_DENOMINATORS`
     """
     feature = parse_feature(alternative_objective)
-    spec = (features_config or {}).get(
-        defining_feature(features_config, feature), None
-    ) or {}
-    if not country or (not carries_weights(spec) and not measures_equality(feature)):
+    if not country or not built_into_objective(features_config, feature):
         return
 
     span = parse_range(alternative_objective)
     if span is not None:
         # The run minimizes the cost of holding the regions together, so the objective
         # is that cost and what is left to check is the range it bought
-        shares = measured_shares(
+        measured = evaluate_weighted_feature(
             n,
-            get_feature_weights(features_config, feature),
+            features_config,
+            feature,
             country,
-            per=parse_denominator(feature),
+            measure="range",
             population=population,
         )
-        measured = float(shares.max() - shares.min())
         message = (
             f"The regions of {feature} lie {measured:.3e} apart, held within "
             f"{span:.3e} at a cost of {n.objective:.6e}"

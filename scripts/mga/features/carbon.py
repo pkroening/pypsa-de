@@ -20,6 +20,16 @@ from scripts.regional.components import country_grouper
 # More decimals than a float carries, which leaves the statistics unrounded
 SNAPSHOT_DECIMALS: int = 15
 
+UNITS: dict[str, str] = {
+    "co2_emissions": "t/a",
+    "co2_electricity_generated": "t/a",
+    "co2_electricity_imported": "t/a",
+    "co2_electricity_exported": "t/a",
+    "co2_electricity_consumed": "t/a",
+}
+"""The unit every feature of the family is measured in, see `co2_features` and
+`co2_electricity_features`."""
+
 
 def port_injections(n: pypsa.Network) -> pd.DataFrame:
     """

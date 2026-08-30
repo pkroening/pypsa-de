@@ -77,3 +77,27 @@ def base_feature(feature: str) -> str:
         Name the weights are defined under
     """
     return feature.removesuffix(f"_{parse_denominator(feature)}")
+
+
+def equality_denominators(feature: str) -> list[str]:
+    """
+    What the shares of a feature are taken per, every way it is spread.
+
+    A quantity the mga config weights is spread over every denominator and named after
+    each, see `EQUALITY_DENOMINATORS`. The investment of a horizon is spread per head by
+    `build_investment_shares` already and takes none, so it keeps its bare name.
+
+    Parameters
+    ----------
+    feature : str
+        Name of the feature, e.g. "equality_wind"
+
+    Returns
+    -------
+    list[str]
+        Denominators the feature is spread over, empty where it takes none
+    """
+    if feature == EQUALITY_INVESTMENT:
+        return []
+
+    return list(EQUALITY_DENOMINATORS)

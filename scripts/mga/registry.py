@@ -17,6 +17,7 @@ from functools import partial
 import pandas as pd
 import pypsa
 
+from scripts.mga.features import carbon, cost, price
 from scripts.mga.features.carbon import co2_electricity_features, co2_features
 from scripts.mga.features.cost import cost_features
 from scripts.mga.features.equality.measured import (
@@ -27,10 +28,16 @@ from scripts.mga.features.equality.measures import EQUALITY_MEASURES
 from scripts.mga.features.equality.naming import (
     EQUALITY_INVESTMENT,
     base_feature,
+    equality_denominators,
     measures_equality,
     parse_denominator,
 )
-from scripts.mga.features.imports import base_import_feature, measures_imports
+from scripts.mga.features.imports import (
+    IMPORT_NETTINGS,
+    base_import_feature,
+    measures_imports,
+    netted_feature,
+)
 from scripts.mga.features.price import price_features
 from scripts.mga.features.weighted import weighted_contributions
 from scripts.mga.naming import parse_feature
@@ -308,3 +315,121 @@ def built_in_features(
         "electricity_price_transmission": price_features,
         "electricity_import_share": price_features,
     }
+
+
+def built_in_units() -> dict[str, str]:
+    """
+    The unit every built-in feature is measured in, as its family states it.
+
+    A family owns the unit of what it measures the way it owns the measurement, so that
+    the two cannot drift apart: a family changing what it reports changes the unit
+    beside it. A feature measured from carrier weights is worth whatever those weights
+    make of the variables they apply to and is named by the mga config instead, see
+    `feature_units`.
+
+    An equality feature is left out: what it reports is a spread, whose unit differs by
+    the measure it is read with, see `EQUALITY_MEASURES`, rather than by the family.
+
+    Returns
+    -------
+    dict[str, str]
+        Unit per feature
+    """
+    return cost.UNITS | carbon.UNITS | price.UNITS
+
+
+def variant_name(feature: str, measure: str) -> str:
+    """The name one variant of a feature is reported under, see `feature_variants`."""
+    return f"{feature}_{measure}" if measure else feature
+
+
+def feature_variants(feature: str, weighted: bool = True) -> list[tuple[str, str]]:
+    """
+    Every way a feature is measured, so a run searched along one is reported on all.
+
+    A family reading one quantity several ways names every reading, and names it the way
+    an objective searching along it would be: an equality feature is taken per every
+    denominator its family spreads it over and read with every measure, an import
+    feature under every netting of what crosses the border. Everything else is measured
+    once, under its own name.
+
+    A denominator and a netting re-read the carrier weights a feature is defined by, so
+    only a feature carrying them is spread that way. The measures do not and apply to
+    `EQUALITY_INVESTMENT` as well, which carries none. Saying so is what keeps a
+    built-in feature out of the netted names: `measures_imports` asks whether a name
+    mentions an import at all, which `co2_electricity_imported` and
+    `electricity_import_share` do without belonging to the family.
+
+    Parameters
+    ----------
+    feature : str
+        Name of the feature, as the mga config asks for it
+    weighted : bool
+        Whether the feature is defined by carrier weights, see `carries_weights`
+
+    Returns
+    -------
+    list[tuple[str, str]]
+        The name a variant is measured under and the measure it is read with, the latter
+        empty wherever a family reads its quantity one way. `variant_name` puts the two
+        together into the name the variant is reported under.
+    """
+    if measures_equality(feature):
+        return [
+            (f"{feature}_{per}" if per else feature, measure)
+            for per in (equality_denominators(feature) if weighted else []) or [""]
+            for measure in EQUALITY_MEASURES
+        ]
+
+    if weighted and measures_imports(feature):
+        return [(netted_feature(feature, netting), "") for netting in IMPORT_NETTINGS]
+
+    return [(feature, "")]
+
+
+def carries_total(feature: str) -> bool:
+    """
+    Whether what a feature measures per country adds up to one value for the network.
+
+    Imports are the one quantity that does not: what a country buys from a neighbour is
+    not something the network as a whole imports, and adding the countries up would
+    count every flow inside the model twice. Asked of a feature defined by carrier
+    weights, the only kind the family owns, see `feature_variants`.
+
+    Parameters
+    ----------
+    feature : str
+        Name of the feature, defined by carrier weights
+
+    Returns
+    -------
+    bool
+        Whether the countries add up to a total
+    """
+    return not measures_imports(feature)
+
+
+def built_into_objective(features_config: dict, feature: str) -> bool:
+    """
+    Whether an objective searching along a feature is built from that feature itself.
+
+    A feature measured from carrier weights and an equality one are put into the
+    objective as the very quantity they measure, so the two sides can be read against
+    one another, see `check_objective`. Another built-in feature is read off
+    `n.statistics`, which the objective is built to match rather than to reproduce.
+
+    Parameters
+    ----------
+    features_config : dict
+        Features of the mga config
+    feature : str
+        Name of the feature the objective searches along
+
+    Returns
+    -------
+    bool
+        Whether the objective and the measurement are the same expression
+    """
+    spec = (features_config or {}).get(defining_feature(features_config, feature)) or {}
+
+    return carries_weights(spec) or measures_equality(feature)
