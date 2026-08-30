@@ -756,7 +756,7 @@ rule plot_cop_profiles:
     resources:
         mem_mb=get_memory(10000),
     script:
-        scripts("plot_cop_profiles/plot_cop_profiles.py")
+        scripts("plot_cop_profiles.py")
 
 
 rule plot_interactive_bus_balance:
