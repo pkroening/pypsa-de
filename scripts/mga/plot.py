@@ -205,6 +205,18 @@ def clouds_of(
     """
     The pathways of one run as a point cloud per planning horizon and slack.
 
+    A slack holds the pathways searched at it and every pathway searched at a tighter
+    one. The near optimal rows of a horizon are written against the cost optimal network
+    of that horizon, see `set_mga_constraints`, which no slack and no objective moves,
+    and the slack of a horizon grows with the nominal one, see `calculate_slack_myopic`.
+    A pathway of a tighter search therefore satisfies every row of a wider one, its own
+    history along with it, so it belongs to the wider space and says something about its
+    shape. It says a lot: the search runs along one feature at a time, which leaves the
+    hull of a slack with flat facets a tighter run is found outside of.
+
+    A pathway is named after the objective that found it and, where that was a tighter
+    search than the one it is pooled into, after the slack it was found at.
+
     Parameters
     ----------
     scenarios : dict[tuple, pd.DataFrame]
@@ -221,17 +233,59 @@ def clouds_of(
     """
     return {
         horizon: {
-            slack: scenario_frame(
-                scenarios,
-                run,
-                slack,
-                study.objectives,
-                lambda pathway, h=horizon: pathway[h],
-            )
+            slack: pooled_cloud(scenarios, study, run, horizon, slack)
             for slack in study.slacks
         }
         for horizon in study.horizons
     }
+
+
+def pooled_cloud(
+    scenarios: dict[tuple, pd.DataFrame],
+    study: Study,
+    run: tuple,
+    horizon: str,
+    slack: str,
+) -> pd.DataFrame:
+    """
+    Every pathway of one horizon that a slack holds, see `clouds_of`.
+
+    Parameters
+    ----------
+    scenarios : dict[tuple, pd.DataFrame]
+        Feature by horizon frame per scenario, see `by_scenario`
+    study : Study
+        Axes the summary spans
+    run : tuple
+        Cluster and options the scenarios belong to
+    horizon : str
+        Planning horizon the pathways are read at
+    slack : str
+        Widest slack the pathways were searched at
+
+    Returns
+    -------
+    pd.DataFrame
+        Value per scenario and feature, the cost optimal pathway leading and carried
+        once however many searches hold it
+    """
+
+    def reduce(pathway: pd.DataFrame) -> pd.Series:
+        return pathway[horizon]
+
+    clouds = [scenario_frame(scenarios, run, slack, study.objectives, reduce)]
+
+    for tighter in study.slacks:
+        if float(tighter) >= float(slack):
+            continue
+
+        cloud = scenario_frame(scenarios, run, tighter, study.objectives, reduce).drop(
+            index=COST_OPTIMAL, errors="ignore"
+        )
+        cloud.index = [f"{name} {slack_label(tighter)}" for name in cloud.index]
+        clouds.append(cloud)
+
+    return pd.concat(clouds)
 
 
 def objective_styles(objectives: list[str]) -> dict[str, dict]:

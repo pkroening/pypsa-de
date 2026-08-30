@@ -5,10 +5,10 @@
 Draw the near optimal space the study explored, two features at a time.
 
 One figure per plane a projection space is spanned by, see `projection_spaces`, holding
-one panel per planning horizon. Inside a panel the slacks are nested: every pathway
-searched at a slack is a point, the convex hull of them is what the study reached at
-that slack, and a wider slack reaches around a narrower one. The pathway of the cost
-optimum sits somewhere inside.
+one panel per planning horizon. Inside a panel the slacks are nested: every pathway a
+slack holds is a point, see `clouds_of`, the convex hull of them is what the study
+reached at that slack, and a wider slack reaches around a narrower one because it holds
+everything the narrower one does. The pathway of the cost optimum sits somewhere inside.
 
 The outline of the widest slack carries the name of the objective that pulled it there,
 so a corner can be read back to the run that found it. What is drawn is an inner
