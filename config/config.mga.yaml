@@ -236,6 +236,7 @@ mga:
     #   The capacity of a technology and its dispatch name the same carriers, so
     #   they are written down once
     capac_pv:
+      unit: MW
       weights:
         static:
           Generator:
@@ -244,12 +245,14 @@ mga:
               "solar-hsat": 1
               "solar rooftop": 1
     capac_wind_on:
+      unit: MW
       weights:
         static:
           Generator:
             p_nom: &wind_on_carriers
               "onwind": 1
     capac_wind_off:
+      unit: MW
       weights:
         static:
           Generator:
@@ -258,6 +261,7 @@ mga:
               "offwind-dc": 1
               "offwind-float": 1
     capac_H2_El:
+      unit: MW
       weights:
         static:
           Link:
@@ -265,21 +269,25 @@ mga:
               "H2 Electrolysis": 1
 
     usage_pv:
+      unit: MWh
       weights:
         dynamic:
           Generator:
             p: *pv_carriers
     usage_wind_on:
+      unit: MWh
       weights:
         dynamic:
           Generator:
             p: *wind_on_carriers
     usage_wind_off:
+      unit: MWh
       weights:
         dynamic:
           Generator:
             p: *wind_off_carriers
     usage_H2_El:
+      unit: MWh
       weights:
         dynamic:
           Link:
@@ -413,6 +421,23 @@ mga:
     imports_ELEQ_synfuel:
       subset_of: imports_ELEQ
       carriers: *synfuel_carriers
+
+  # Spaces the explored near optimal pathways are looked at in, one list of features
+  # each, see `projection_spaces`. A projection and a flexibility indicator are read
+  # within a space, so the features of one carry the same unit: what a width of a
+  # dimension is worth is only comparable to the width of another in the same unit.
+  projections:
+    capacity:
+      - capac_pv
+      - capac_wind_on
+      - capac_wind_off
+      - capac_H2_El
+
+    usage:
+      - usage_pv
+      - usage_wind_on
+      - usage_wind_off
+      - usage_H2_El
 
   # Scales the near-optimal cost rows away from gurobi's `large rhs` warning.
   constraint_factor: 2.0e-03

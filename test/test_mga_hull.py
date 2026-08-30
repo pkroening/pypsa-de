@@ -9,16 +9,40 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from scripts.mga.hull import hull_polygon, projection, searched_features
+from scripts.mga.hull import (
+    dimension_pairs,
+    hull_polygon,
+    projection,
+    projection_spaces,
+)
 
 
 def cloud(points: dict[str, tuple[float, float]]) -> pd.DataFrame:
     return pd.DataFrame(points, index=["x", "y"]).T
 
 
-def test_searched_features_names_every_objective_once():
-    objectives = ["min-capac_pv", "max-capac_pv", "min-equality_wind_capita_R1000"]
-    assert searched_features(objectives) == ["capac_pv", "equality_wind_capita"]
+def test_projection_spaces_keeps_what_the_study_measured():
+    config = {"capacity": ["capac_pv", "capac_wind_on", "capac_ccgt"]}
+    measured = pd.Index(["capac_pv", "capac_wind_on", "cost"])
+
+    assert projection_spaces(config, measured) == {
+        "capacity": ["capac_pv", "capac_wind_on"]
+    }
+
+
+def test_projection_spaces_drops_a_space_without_a_plane():
+    config = {"capacity": ["capac_pv", "capac_ccgt"], "usage": []}
+
+    assert projection_spaces(config, pd.Index(["capac_pv"])) == {}
+
+
+def test_projection_spaces_of_nothing_is_nothing():
+    assert projection_spaces({}, pd.Index(["capac_pv"])) == {}
+    assert projection_spaces(None, pd.Index(["capac_pv"])) == {}
+
+
+def test_dimension_pairs_names_every_plane_once():
+    assert dimension_pairs(["a", "b", "c"]) == [("a", "b"), ("a", "c"), ("b", "c")]
 
 
 def test_projection_drops_what_a_pathway_is_missing():
@@ -44,7 +68,9 @@ def test_hull_polygon_keeps_the_corners_and_drops_the_interior():
     outline = hull_polygon(points)
 
     assert set(outline.index) == {"sw", "se", "ne", "nw"}
-    pd.testing.assert_frame_equal(outline.sort_index(), points.drop("middle").sort_index())
+    pd.testing.assert_frame_equal(
+        outline.sort_index(), points.drop("middle").sort_index()
+    )
 
 
 def test_hull_polygon_survives_incomparable_units():
