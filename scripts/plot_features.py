@@ -4,7 +4,7 @@
 """
 Plot the features every near optimal pathway was measured for.
 
-Three views of the same summary, see `make_feature_summary`:
+Three views of the same summary, see `make_pathway_summary`:
 
 * the pathway of every feature on its own, compared over the objectives and over the
   slacks the way `plot_pathways` compares a technology, plus the envelope the
@@ -74,7 +74,7 @@ def read_features(file_path: str, region: str) -> pd.DataFrame:
     Parameters
     ----------
     file_path : str
-        Summary of all pathways, see `make_feature_summary`
+        Summary of all pathways, see `make_pathway_summary`
     region : str
         Country the features are read for
 

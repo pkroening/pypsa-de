@@ -41,7 +41,7 @@ New, thesis-only files:
   `scripts/evaluate_features.py`,
   `scripts/evaluate_constraints.py`,
   `scripts/evaluate_cost_recovery.py`,
-  `scripts/make_feature_summary.py`,
+  `scripts/make_pathway_summary.py`,
 - Pathway plots:
   `scripts/plot_pathways.py`,
   `scripts/plot_features.py`,
@@ -67,7 +67,7 @@ Upstream files carrying thesis modifications:
   `rules/build_sector.smk` (`prepare_sector_network_regional`),
   `rules/solve_myopic.smk` (`solve_sector_network_myopic_mga`),
   `rules/postprocess.smk` (`evaluate_features`, `evaluate_constraints`,
-  `evaluate_cost_recovery`, `make_feature_summary`, `plot_pathways`,
+  `evaluate_cost_recovery`, `make_pathway_summary`, `plot_pathways`,
   `plot_features`),
 - Network preparation and solving:
   `scripts/prepare_sector_network.py`,

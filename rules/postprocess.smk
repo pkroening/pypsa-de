@@ -504,20 +504,22 @@ rule evaluate_cost_recovery:
         scripts("evaluate_cost_recovery.py")
 
 
-rule make_feature_summary:
+rule make_pathway_summary:
     input:
-        features=expand(
+        pathways=expand(
             RESULTS
-            + "csvs/individual/features/wildcards-{clusters}_{opts}_{sector_opts}{mga}.csv",
+            + "csvs/individual/{kind}/wildcards-{clusters}_{opts}_{sector_opts}{mga}.csv",
             **scenario_wildcards("planning_horizons"),
             allow_missing=True,
         ),
     output:
-        features=RESULTS + "csvs/features.csv",
+        summary=RESULTS + "csvs/{kind}.csv",
+    wildcard_constraints:
+        kind="features|constraints|cost_recovery",
     log:
-        logs("make_feature_summary.log"),
+        logs("make_pathway_summary/{kind}.log"),
     benchmark:
-        benchmarks("make_feature_summary")
+        benchmarks("make_pathway_summary/{kind}")
     localrule: True
     threads: 1
     resources:
@@ -527,9 +529,9 @@ rule make_feature_summary:
         mga_wildcards=mga_run_wildcards,
         RDIR=RDIR,
     message:
-        "Collecting the measured features of all near optimal pathways"
+        "Collecting the measured {wildcards.kind} of all near optimal pathways"
     script:
-        scripts("make_feature_summary.py")
+        scripts("make_pathway_summary.py")
 
 
 rule make_cumulative_costs:

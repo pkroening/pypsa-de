@@ -240,18 +240,8 @@ rule all:
             **scenario_wildcards(),
         ),
         # Thesis additions
-        expand(
-            RESULTS
-            + "csvs/individual/constraints/wildcards-{clusters}_{opts}_{sector_opts}{mga}.csv",
-            run=config["run"]["name"],
-            **scenario_wildcards("planning_horizons"),
-        ),
-        expand(
-            RESULTS
-            + "csvs/individual/cost_recovery/wildcards-{clusters}_{opts}_{sector_opts}{mga}.csv",
-            run=config["run"]["name"],
-            **scenario_wildcards("planning_horizons"),
-        ),
+        expand(RESULTS + "csvs/constraints.csv", run=config["run"]["name"]),
+        expand(RESULTS + "csvs/cost_recovery.csv", run=config["run"]["name"]),
         expand(RESULTS + "figures/costs/pathways", run=config["run"]["name"]),
         expand(RESULTS + "figures/capacities/pathways", run=config["run"]["name"]),
         expand(RESULTS + "figures/features", run=config["run"]["name"]),
