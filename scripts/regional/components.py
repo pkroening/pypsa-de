@@ -87,6 +87,40 @@ def country_grouper(
     return _grouper(n, c, "country")
 
 
+def location_grouper(
+    n: pypsa.Network,
+    c: str,
+    port: str = "",
+    nice_names: bool = False,
+) -> pd.Series:
+    """
+    Group components by the location of their first port that has one.
+
+    The regional counterpart of `country_grouper`, one level finer: the node an asset
+    sits at rather than the country it belongs to, see `_grouper`. The nationalised
+    commodity pools, see `national_buses`, are located at their country rather than at
+    a node, so whatever hangs off them is grouped under the country and is not part of
+    any region.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Network to be optimized
+    c : str
+        Name of the component class
+    port : str
+        Unused. Kept for the signature the pypsa statistics accessors call with
+    nice_names : bool
+        Unused. Kept for the signature the pypsa statistics accessors call with
+
+    Returns
+    -------
+    pd.Series
+        Location per component
+    """
+    return _grouper(n, c, "location")
+
+
 def in_country(
     n: pypsa.Network,
     component: str,
@@ -123,40 +157,6 @@ def in_country(
         groupers = {}
 
     return groupers.setdefault(component, country_grouper(n, component)) == country
-
-
-def location_grouper(
-    n: pypsa.Network,
-    c: str,
-    port: str = "",
-    nice_names: bool = False,
-) -> pd.Series:
-    """
-    Group components by the location of their first port that has one.
-
-    The regional counterpart of `country_grouper`, one level finer: the node an asset
-    sits at rather than the country it belongs to, see `_grouper`. The nationalised
-    commodity pools, see `national_buses`, are located at their country rather than at
-    a node, so whatever hangs off them is grouped under the country and is not part of
-    any region.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Network to be optimized
-    c : str
-        Name of the component class
-    port : str
-        Unused. Kept for the signature the pypsa statistics accessors call with
-    nice_names : bool
-        Unused. Kept for the signature the pypsa statistics accessors call with
-
-    Returns
-    -------
-    pd.Series
-        Location per component
-    """
-    return _grouper(n, c, "location")
 
 
 def get_cross_border_components(
