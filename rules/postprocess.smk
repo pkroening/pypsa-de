@@ -586,7 +586,8 @@ rule plot_pathways:
         nodal_costs=RESULTS + "csvs/nodal_costs.csv",
         nodal_capacities=RESULTS + "csvs/nodal_capacities.csv",
     output:
-        pathways=directory(RESULTS + "figures/pathways"),
+        capacities=directory(RESULTS + "figures/capacities/pathways"),
+        costs=directory(RESULTS + "figures/costs/pathways"),
     log:
         logs("plot_pathways.log"),
     benchmark:

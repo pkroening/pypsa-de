@@ -253,7 +253,8 @@ rule all:
             **scenario_wildcards("planning_horizons"),
         ),
         expand(RESULTS + "csvs/features.csv", run=config["run"]["name"]),
-        expand(RESULTS + "figures/pathways", run=config["run"]["name"]),
+        expand(RESULTS + "figures/costs/pathways", run=config["run"]["name"]),
+        expand(RESULTS + "figures/capacities/pathways", run=config["run"]["name"]),
         expand(RESULTS + "figures/features", run=config["run"]["name"]),
 
 

@@ -86,7 +86,7 @@ def _plot_pathways(
 
     for label, totals in quantities.items():
         scenarios = by_scenario(totals, horizons)
-        save_dir = save_path / prop / label
+        save_dir = save_path / label
         ylabel = " ".join(filter(None, (label, prop)))
         stack_labels = [" ".join(row) for row in totals.index]
         stack_colors = plt.cm.tab20(np.linspace(0, 1, len(totals)))
@@ -197,18 +197,16 @@ if __name__ == "__main__":
 
     n_header = len(LEVELS)
 
-    save_path = Path(snakemake.output.pathways)
-
     plot_capacities(
         file_path=snakemake.input.nodal_capacities,
         n_header=n_header,
         country=country,
-        save_path=save_path,
+        save_path=Path(snakemake.output.capacities),
     )
 
     plot_costs(
         file_path=snakemake.input.nodal_costs,
         n_header=n_header,
         country=country,
-        save_path=save_path,
+        save_path=Path(snakemake.output.costs),
     )
