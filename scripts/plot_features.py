@@ -29,19 +29,19 @@ import pandas as pd
 from matplotlib.patches import Rectangle
 
 from scripts._helpers import configure_logging, set_scenario_config
-from scripts.make_global_summary import LEVELS
 from scripts.mga.naming import parse_feature
 from scripts.mga.plot import (
     COST_OPTIMAL,
     DEFAULT_LEGEND,
     Study,
     by_scenario,
-    clean_columns,
     finalize,
     objective_styles,
     panel_grid,
     plot_comparison,
+    read_features,
     reset,
+    scenario_frame,
     slack_label,
     slack_style,
 )
@@ -65,72 +65,6 @@ AGGREGATIONS = {
     "mean": lambda pathway: pathway.mean(axis="columns"),
     "final": lambda pathway: pathway.iloc[:, -1],
 }
-
-
-def read_features(file_path: str, region: str) -> pd.DataFrame:
-    """
-    Read the features measured for one region back off the summary.
-
-    Parameters
-    ----------
-    file_path : str
-        Summary of all pathways, see `make_pathway_summary`
-    region : str
-        Country the features are read for
-
-    Returns
-    -------
-    pd.DataFrame
-        Value per feature and scenario, the features the region does not carry dropped
-    """
-    features = pd.read_csv(file_path, index_col=[0, 1], header=list(range(len(LEVELS))))
-    features.columns = clean_columns(features.columns)
-
-    return features.xs(region, level="region").dropna(how="all")
-
-
-def scenario_frame(
-    scenarios: dict[tuple, pd.DataFrame],
-    run: tuple,
-    slack: str,
-    objectives: list[str],
-    aggregate,
-) -> pd.DataFrame:
-    """
-    Reduce the pathway of every scenario searched at one slack to a row of features.
-
-    The cost optimal pathway leads, so that the range a feature is placed in holds it
-    as well and the plots can set it apart from the alternatives.
-
-    Parameters
-    ----------
-    scenarios : dict[tuple, pd.DataFrame]
-        Feature by horizon frame per scenario, see `by_scenario`
-    run : tuple
-        Cluster and options the scenarios belong to
-    slack : str
-        Slack the alternatives are searched at
-    objectives : list[str]
-        Names of the alternate objective functions
-    aggregate : Callable[[pd.DataFrame], pd.Series]
-        Reduction of a feature by horizon frame to one value per feature
-
-    Returns
-    -------
-    pd.DataFrame
-        Value per scenario and feature
-    """
-    pathways = {COST_OPTIMAL: scenarios.get((*run, "", ""))} | {
-        objective: scenarios.get((*run, objective, slack)) for objective in objectives
-    }
-
-    return pd.DataFrame(
-        {
-            scenario: aggregate(pathway)
-            for scenario, pathway in pathways.items()
-            if pathway is not None
-        }
-    ).T
 
 
 def plot_heatmap(

@@ -245,6 +245,7 @@ rule all:
         expand(RESULTS + "figures/costs/pathways", run=config["run"]["name"]),
         expand(RESULTS + "figures/capacities/pathways", run=config["run"]["name"]),
         expand(RESULTS + "figures/features", run=config["run"]["name"]),
+        expand(RESULTS + "figures/projections", run=config["run"]["name"]),
 
 
 rule create_scenarios:

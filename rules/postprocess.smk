@@ -628,6 +628,29 @@ rule plot_features:
         scripts("plot_features.py")
 
 
+rule plot_projections:
+    input:
+        features=RESULTS + "csvs/features.csv",
+    output:
+        projections=directory(RESULTS + "figures/projections"),
+    log:
+        logs("plot_projections.log"),
+    benchmark:
+        benchmarks("plot_projections")
+    localrule: True
+    threads: 1
+    resources:
+        mem_mb=get_memory(4000),
+    params:
+        country=config_provider("mga", "country"),
+        features=config_provider("mga", "features", default={}),
+        projections=config_provider("mga", "projections", default={}),
+    message:
+        "Projecting the near optimal space the study explored"
+    script:
+        scripts("plot_projections.py")
+
+
 rule plot_balance_timeseries:
     input:
         network=RESULTS

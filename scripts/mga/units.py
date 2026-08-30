@@ -16,7 +16,24 @@ import pandas as pd
 
 from scripts.mga.registry import built_in_units, configured_units
 
-SI_PREFIXES: dict[int, str] = {0: "", 3: "k", 6: "M", 9: "G", 12: "T", 15: "P"}
+SI_PREFIXES: dict[int, str] = {
+    0: "",
+    3: "k",
+    6: "M",
+    9: "G",
+    12: "T",
+    15: "P",
+    18: "E",
+}
+
+# A unit stating a magnitude of its own, so that the two are folded together rather
+# than written twice: megawatts of a study running in the millions are terawatts
+SCALED_UNITS: dict[str, tuple[int, str]] = {
+    f"{prefix}{base}": (exponent, base)
+    for base in ("W", "Wh", "t")
+    for exponent, prefix in SI_PREFIXES.items()
+    if prefix
+}
 SUPERSCRIPTS = str.maketrans("0123456789", "⁰¹²³⁴⁵⁶⁷⁸⁹")
 ZERO_SPAN: float = 1e-9
 
@@ -65,13 +82,36 @@ def magnitude(values) -> int:
 
 
 def scale_label(exponent: int, unit: str | None) -> str:
-    """How much of which unit the values of a feature are written in."""
-    if unit:
-        return f"{SI_PREFIXES[exponent]}{unit}"
-    if exponent:
-        return "10" + str(exponent).translate(SUPERSCRIPTS)
+    """
+    How much of which unit the values of a feature are written in.
 
-    return ""
+    A unit carrying a magnitude already is folded together with the one the values are
+    written in, so that megawatts counted in the millions read as terawatts rather than
+    as megamegawatts. One that would run off the end of `SI_PREFIXES` keeps its own and
+    states the rest as a power.
+
+    Parameters
+    ----------
+    exponent : int
+        Power of ten the values are written in, see `magnitude`
+    unit : str | None
+        Unit the feature is measured in, or None where nothing names one
+
+    Returns
+    -------
+    str
+        What one unit of the axis is worth, empty where neither is known
+    """
+    if unit in SCALED_UNITS:
+        stated, base = SCALED_UNITS[unit]
+        if stated + exponent in SI_PREFIXES:
+            return f"{SI_PREFIXES[stated + exponent]}{base}"
+    elif unit:
+        return f"{SI_PREFIXES[exponent]}{unit}"
+
+    power = "10" + str(exponent).translate(SUPERSCRIPTS) if exponent else ""
+
+    return f"{power} {unit}".strip() if unit else power
 
 
 def scales(frame: pd.DataFrame) -> pd.Series:
