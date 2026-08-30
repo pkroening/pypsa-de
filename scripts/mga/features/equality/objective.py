@@ -17,7 +17,7 @@ import pandas as pd
 import pypsa
 from linopy import LinearExpression, QuadraticExpression, merge
 
-from scripts.mga.features.equality.measures import (
+from scripts.mga.features.equality.naming import (
     EQUALITY_INVESTMENT,
     parse_denominator,
 )

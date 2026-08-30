@@ -16,7 +16,7 @@ import pandas as pd
 import pypsa
 
 from scripts.mga.features.cost import build_cost_expression
-from scripts.mga.features.equality.measures import measures_equality
+from scripts.mga.features.equality.naming import measures_equality
 from scripts.mga.features.equality.objective import (
     build_equality_objective,
     constrain_equality_range,

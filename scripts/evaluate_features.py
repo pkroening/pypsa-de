@@ -18,8 +18,8 @@ import pypsa
 
 from scripts._helpers import configure_logging, set_scenario_config
 from scripts.mga.features.equality.measured import measured_shares
-from scripts.mga.features.equality.measures import (
-    EQUALITY_MEASURES,
+from scripts.mga.features.equality.measures import EQUALITY_MEASURES
+from scripts.mga.features.equality.naming import (
     measures_equality,
     parse_denominator,
 )

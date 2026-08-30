@@ -21,9 +21,6 @@ from scripts.mga.labels import STATIC
 from scripts.mga.weights import carrier_weights
 from scripts.regional.components import in_country
 
-EQUALITY: str = "equality"
-
-
 # What a share is taken per where its feature names none, see
 # `EQUALITY_DENOMINATORS`
 POTENTIAL: str = "potential"

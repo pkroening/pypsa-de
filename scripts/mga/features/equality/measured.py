@@ -9,9 +9,11 @@ import pandas as pd
 import pypsa
 
 from scripts.mga.features.equality.measures import (
-    EQUALITY_INVESTMENT,
     EQUALITY_MEASURES,
     equality_marginal,
+)
+from scripts.mga.features.equality.naming import (
+    EQUALITY_INVESTMENT,
     parse_denominator,
 )
 from scripts.mga.features.equality.shares import POTENTIAL, equality_shares

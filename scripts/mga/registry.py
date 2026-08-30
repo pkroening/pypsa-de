@@ -23,9 +23,9 @@ from scripts.mga.features.equality.measured import (
     investment_features,
     measured_shares,
 )
-from scripts.mga.features.equality.measures import (
+from scripts.mga.features.equality.measures import EQUALITY_MEASURES
+from scripts.mga.features.equality.naming import (
     EQUALITY_INVESTMENT,
-    EQUALITY_MEASURES,
     base_feature,
     measures_equality,
     parse_denominator,

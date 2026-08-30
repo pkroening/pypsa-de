@@ -14,77 +14,7 @@ from collections.abc import Callable
 import numpy as np
 import pandas as pd
 
-from scripts.mga.features.equality.shares import (
-    EQUALITY,
-    EQUALITY_DENOMINATORS,
-    POTENTIAL,
-)
-
 logger = logging.getLogger(__name__)
-
-
-EQUALITY_INVESTMENT: str = "equality_investment"
-
-
-def measures_equality(feature: str) -> bool:
-    """
-    Whether a feature counts how evenly a quantity is spread rather than how much of it
-    there is.
-
-    Parameters
-    ----------
-    feature : str
-        Name of the feature or of the objective function measuring it
-
-    Returns
-    -------
-    bool
-        Whether the feature is about the spread over the regions
-    """
-    return EQUALITY in feature
-
-
-def parse_denominator(feature: str) -> str:
-    """
-    Read what a feature takes its shares per off its name, see `EQUALITY_DENOMINATORS`.
-
-    Parameters
-    ----------
-    feature : str
-        Name of the feature, e.g. "equality_wind_capita"
-
-    Returns
-    -------
-    str
-        Name of the denominator, `POTENTIAL` where the feature names none
-    """
-    for denominator in EQUALITY_DENOMINATORS:
-        if feature.endswith(f"_{denominator}"):
-            return denominator
-
-    return POTENTIAL
-
-
-def base_feature(feature: str) -> str:
-    """
-    The feature a variant takes its carrier weights from.
-
-    A feature named after a denominator is the same quantity spread over something else,
-    so it is defined once and named twice: `equality_wind_capita` carries the weights of
-    `equality_wind`. A name that is defined in its own right keeps them, so a feature may
-    always override what it would otherwise borrow.
-
-    Parameters
-    ----------
-    feature : str
-        Name of the feature, e.g. "equality_wind_capita"
-
-    Returns
-    -------
-    str
-        Name the weights are defined under
-    """
-    return feature.removesuffix(f"_{parse_denominator(feature)}")
 
 
 def equality_deviations(shares: pd.Series) -> pd.Series:

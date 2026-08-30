@@ -30,7 +30,7 @@ import pypsa
 
 from scripts._helpers import configure_logging, set_scenario_config
 from scripts.mga.features.equality.measured import equality_contributions
-from scripts.mga.features.equality.measures import measures_equality
+from scripts.mga.features.equality.naming import measures_equality
 from scripts.mga.features.imports import measures_imports
 from scripts.mga.features.weighted import weighted_contributions
 from scripts.mga.naming import (
