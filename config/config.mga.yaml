@@ -233,11 +233,13 @@ mga:
     electricity_import_share:
 
     # Technology focus
+    #   The capacity of a technology and its dispatch name the same carriers, so
+    #   they are written down once
     capac_pv:
       weights:
         static:
           Generator:
-            p_nom:
+            p_nom: &pv_carriers
               "solar": 1
               "solar-hsat": 1
               "solar rooftop": 1
@@ -245,13 +247,13 @@ mga:
       weights:
         static:
           Generator:
-            p_nom:
+            p_nom: &wind_on_carriers
               "onwind": 1
     capac_wind_off:
       weights:
         static:
           Generator:
-            p_nom:
+            p_nom: &wind_off_carriers
               "offwind-ac": 1
               "offwind-dc": 1
               "offwind-float": 1
@@ -266,24 +268,17 @@ mga:
       weights:
         dynamic:
           Generator:
-            p:
-              "solar": 1
-              "solar-hsat": 1
-              "solar rooftop": 1
+            p: *pv_carriers
     usage_wind_on:
       weights:
         dynamic:
           Generator:
-            p:
-              "onwind": 1
+            p: *wind_on_carriers
     usage_wind_off:
       weights:
         dynamic:
           Generator:
-            p:
-              "offwind-ac": 1
-              "offwind-dc": 1
-              "offwind-float": 1
+            p: *wind_off_carriers
     usage_H2_El:
       weights:
         dynamic:
