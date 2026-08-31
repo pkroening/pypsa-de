@@ -72,7 +72,7 @@ scenario:
 
   # CO2 emissions (netto)
   - min-co2_emissions   # National (Scope 1)
-  # - min-co2_emissions_total   # EU (whole network)
+  - min-co2_emissions_total   # EU (whole network)
 
   # Capacities (weights -> features)
   - min-capac_pv
@@ -83,6 +83,10 @@ scenario:
   - max-capac_wind_on
   - max-capac_wind_off
   - max-capac_H2_El
+  # TODO: add
+  # biogas
+  # fischer tropsch
+  # dac
 
   # Usage (weights -> features)
   - min-usage_pv
@@ -93,6 +97,7 @@ scenario:
   - max-usage_wind_on
   - max-usage_wind_off
   - max-usage_H2_El
+  # TODO: add
 
   # Regional equality (weights -> features)
   #   min-equality_{quantity}_{denominator}[_R{range}]
