@@ -74,12 +74,22 @@ scenario:
   - min-co2_emissions   # National (Scope 1)
   # - min-co2_emissions_total   # EU (whole network)
 
-  # Technology focus (weights -> features)
+  # Capacities (weights -> features)
   - min-capac_pv
   - min-capac_wind_on
   - min-capac_wind_off
   - min-capac_H2_El
-  - max-usage_pv
+  - max-capac_pv
+  - max-capac_wind_on
+  - max-capac_wind_off
+  - max-capac_H2_El
+
+  # Usage (weights -> features)
+  - min-usage_pv
+  - min-usage_wind_on
+  - min-usage_wind_off
+  - min-usage_H2_El
+  - min-usage_pv
   - max-usage_wind_on
   - max-usage_wind_off
   - max-usage_H2_El
