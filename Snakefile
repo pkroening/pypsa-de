@@ -230,7 +230,7 @@ rule all:
             run=config["run"]["name"],
             **scenario_wildcards(),
         ),
-        lambda w: balance_map_paths("static", w),
+        # lambda w: balance_map_paths("static", w),
         lambda w: balance_map_paths("interactive", w),
         # Heat maps:
         expand(
