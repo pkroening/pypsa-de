@@ -211,12 +211,12 @@ rule all:
             **config["scenario"],
             run=config["run"]["name"],
         ),
-        expand(
-            RESULTS
-            + "figures/heat_sources/cop_profiles/wildcards-{clusters}_{planning_horizons}.html",
-            run=config["run"]["name"],
-            **config["scenario"],
-        ),
+        # expand(
+        #     RESULTS
+        #     + "figures/heat_sources/cop_profiles/wildcards-{clusters}_{planning_horizons}.html",
+        #     run=config["run"]["name"],
+        #     **config["scenario"],
+        # ),
         # Balances:
         expand(
             RESULTS
