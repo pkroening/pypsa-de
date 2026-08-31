@@ -30,8 +30,8 @@ New, thesis-only files:
   (`cost.py`, `carbon.py`, `price.py`, `imports.py`, `investment.py`,
   `weighted.py` and the `equality/` subpackage), the machinery around them beside it
   (`labels.py`, `naming.py`, `weights.py`, `registry.py`, `objective.py`,
-  `nearoptimal.py`, `foreign.py`, `population.py`, `plot.py`, `units.py`,
-  `hull.py`),
+  `nearoptimal.py`, `foreign.py`, `population.py`, `study.py`, `plot.py`,
+  `units.py`, `hull.py`),
 - MGA configuration and entry points:
   `config/config.mga.yaml`,
   `config/test/config.mga.yaml`,

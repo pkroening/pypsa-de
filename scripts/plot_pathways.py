@@ -12,13 +12,15 @@ import pandas as pd
 from scripts._helpers import configure_logging, set_scenario_config
 from scripts.make_global_summary import LEVELS
 from scripts.mga.plot import (
-    Study,
-    by_scenario,
-    clean_columns,
     finalize,
     panel_grid,
     plot_comparison,
     reset,
+)
+from scripts.mga.study import (
+    Study,
+    by_scenario,
+    clean_columns,
 )
 
 logger = logging.getLogger(__name__)

@@ -2,13 +2,13 @@
 #
 # SPDX-License-Identifier: MIT
 """
-Tests for scripts/mga/plot.py, the axes a study spans and the clouds it is read as.
+Tests for scripts/mga/study.py, the axes a study spans and the clouds it is read as.
 """
 
 import pandas as pd
 
 from scripts.make_global_summary import LEVELS
-from scripts.mga.plot import COST_OPTIMAL, Study, by_scenario, clouds_of
+from scripts.mga.study import COST_OPTIMAL, Study, by_scenario, clouds_of
 
 HORIZONS: list[str] = ["2030", "2040"]
 SLACKS: list[str] = ["0.05", "0.1"]

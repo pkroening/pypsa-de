@@ -31,19 +31,21 @@ from matplotlib.patches import Rectangle
 from scripts._helpers import configure_logging, set_scenario_config
 from scripts.mga.naming import parse_feature
 from scripts.mga.plot import (
-    COST_OPTIMAL,
     DEFAULT_LEGEND,
-    Study,
-    by_scenario,
     finalize,
     objective_styles,
     panel_grid,
     plot_comparison,
-    read_features,
     reset,
+    slack_style,
+)
+from scripts.mga.study import (
+    COST_OPTIMAL,
+    Study,
+    by_scenario,
+    read_features,
     scenario_frame,
     slack_label,
-    slack_style,
 )
 from scripts.mga.units import (
     feature_labels,

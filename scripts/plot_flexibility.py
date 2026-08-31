@@ -28,13 +28,15 @@ import pandas as pd
 from scripts._helpers import configure_logging, set_scenario_config
 from scripts.mga.hull import SLICE_LEVELS, flexibility, projection, projection_spaces
 from scripts.mga.plot import (
-    COST_OPTIMAL,
     DEFAULT_LEGEND,
+    reset,
+)
+from scripts.mga.study import (
+    COST_OPTIMAL,
     Study,
     by_scenario,
     clouds_of,
     read_features,
-    reset,
     slack_label,
 )
 from scripts.mga.units import feature_units, magnitude, scale_label, shared_unit

@@ -30,15 +30,17 @@ from scripts.mga.hull import (
     projection_spaces,
 )
 from scripts.mga.plot import (
-    COST_OPTIMAL,
     DEFAULT_LEGEND,
+    reset,
+    slack_style,
+)
+from scripts.mga.study import (
+    COST_OPTIMAL,
     Study,
     by_scenario,
     clouds_of,
     read_features,
-    reset,
     slack_label,
-    slack_style,
 )
 from scripts.mga.units import feature_units, magnitude, scale_label
 
