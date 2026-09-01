@@ -271,4 +271,4 @@ if __name__ == "__main__":
 
     map.layers.insert(0, regions_layer)
 
-    map.to_html(snakemake.output[0], offline=True)
+    map.to_html(snakemake.output[0], offline=False)

@@ -466,7 +466,7 @@ def plot_energy_balance_timeseries(
     if resample is None:
         resample = f"native-{time if time is not None else 'default'}"
     fn = f"ts-balance-{ylabel.replace(' ', '_')}-{resample}.html"
-    fig.write_html(f"{directory}/{fn}")
+    fig.write_html(f"{directory}/{fn}", include_plotlyjs="directory")
 
 
 def process_carrier(
