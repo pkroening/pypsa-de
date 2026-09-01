@@ -121,59 +121,22 @@ scenario:
   # Investment per head
   - min-equality_investment
 
-  # Onshore wind, per the potential it hosts itself
+  # Onshore wind
   # - min-equality_wind_potential
-  # - min-equality_wind_potential_R0.001
   - min-equality_wind_potential_R0.01
-  # - min-equality_wind_potential_R0.1
-
-  # Onshore wind, as it stands, over the regions
-  # - min-equality_wind_absolute
-  # - min-equality_wind_absolute_R100
-  # - min-equality_wind_absolute_R1000
-  # - min-equality_wind_absolute_R10000
-
-  # Onshore wind, per head
   # - min-equality_wind_capita
-  # - min-equality_wind_capita_R100
   - min-equality_wind_capita_R1000
-  # - min-equality_wind_capita_R10000
-
-  # Onshore wind, per the electricity industry draws
   # - min-equality_wind_industry
-  # - min-equality_wind_industry_R100
   - min-equality_wind_industry_R1000
-  # - min-equality_wind_industry_R10000
-
-  # Onshore and offshore wind, per the potential it hosts itself
-  # - min-equality_wind_all_potential
-  # - min-equality_wind_all_potential_R0.001
-  # - min-equality_wind_all_potential_R0.01
-  # - min-equality_wind_all_potential_R0.1
-
-  # Solar, per the potential it hosts itself
   # - min-equality_solar_potential
-  # - min-equality_solar_potential_R0.001
   # - min-equality_solar_potential_R0.01
-  # - min-equality_solar_potential_R0.1
 
-  # Solar, as it stands, over the regions
-  # - min-equality_solar_absolute
-  # - min-equality_solar_absolute_R100
-  # - min-equality_solar_absolute_R1000
-  # - min-equality_solar_absolute_R10000
-
-  # Solar, per head
+  # Solar
+  # - potential?
   # - min-equality_solar_capita
-  # - min-equality_solar_capita_R100
   # - min-equality_solar_capita_R1000
-  # - min-equality_solar_capita_R10000
-
-  # Solar, per the electricity industry draws
   # - min-equality_solar_industry
-  # - min-equality_solar_industry_R100
   # - min-equality_solar_industry_R1000
-  # - min-equality_solar_industry_R10000
 
   # Imports (weights -> features)
   #   min-imports_{netting}_{quantity}
@@ -188,10 +151,10 @@ scenario:
   #   whichever one it is searched along.
 
   # Primary energy (PE)
+  - min-imports_gross_PE
   - min-imports_net_carrier_PE
-  # - min-imports_gross_PE
-  # - min-imports_net_carrier_PE_electricity
   # - min-imports_net_carrier_PE_fossil
+  # - min-imports_net_carrier_PE_electricity
   # - min-imports_net_carrier_PE_synfuel
 
   # Electricity equivalents (ELEQ)
