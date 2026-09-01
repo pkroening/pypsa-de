@@ -177,7 +177,7 @@ def scenario_frame(
     pd.DataFrame
         Value per scenario and feature
     """
-    pathways = {COST_OPTIMAL: scenarios.get((*run, "", ""))} | {
+    pathways = {COST_OPTIMAL: cost_optimal_pathway(scenarios, run, slack)} | {
         objective: scenarios.get((*run, objective, slack)) for objective in objectives
     }
 
@@ -188,6 +188,42 @@ def scenario_frame(
             if pathway is not None
         }
     ).T
+
+
+def cost_optimal_pathway(
+    scenarios: dict[tuple, pd.DataFrame], run: tuple, slack: str
+) -> pd.DataFrame | None:
+    """
+    The cost optimal pathway of one run, read against the slack it is compared at.
+
+    Most of what is measured of the cost optimum is a property of the one network that
+    was solved, which no slack moves. What is measured of the study around it is not,
+    see `with_flexibility`, and is written once per slack; a row the slack asked for
+    carries is read from there and the rest off the one column the network wrote.
+
+    Parameters
+    ----------
+    scenarios : dict[tuple, pd.DataFrame]
+        Row by horizon frame per scenario, see `by_scenario`
+    run : tuple
+        Cluster and options the scenarios belong to
+    slack : str
+        Slack the alternatives are compared at
+
+    Returns
+    -------
+    pd.DataFrame | None
+        Row by horizon frame, absent where the run holds no cost optimal pathway
+    """
+    pathway = scenarios.get((*run, "", ""))
+    per_slack = scenarios.get((*run, "", slack))
+    if pathway is None or per_slack is None:
+        return pathway
+
+    pathway = pathway.copy()
+    pathway.update(per_slack)
+
+    return pathway
 
 
 def by_scenario(totals: pd.DataFrame, horizons: list[str]) -> dict[tuple, pd.DataFrame]:

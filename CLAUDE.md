@@ -31,7 +31,7 @@ New, thesis-only files:
   `weighted.py` and the `equality/` subpackage), the machinery around them beside it
   (`labels.py`, `naming.py`, `weights.py`, `registry.py`, `objective.py`,
   `nearoptimal.py`, `foreign.py`, `population.py`, `study.py`, `plot.py`,
-  `units.py`, `hull.py`),
+  `units.py`, `hull.py`, `flexibility.py`),
 - MGA configuration and entry points:
   `config/config.mga.yaml`,
   `config/test/config.mga.yaml`,

@@ -527,6 +527,8 @@ rule make_pathway_summary:
     params:
         scenario=config_provider("scenario"),
         mga_wildcards=mga_run_wildcards,
+        country=config_provider("mga", "country"),
+        projections=config_provider("mga", "projections", default={}),
         RDIR=RDIR,
     message:
         "Collecting the measured {wildcards.kind} of all near optimal pathways"

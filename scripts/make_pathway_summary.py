@@ -14,6 +14,9 @@ other two with them in the index, beside several measured quantities. Those are 
 around here, so that every summary of the study carries `LEVELS` in its columns and can
 be read by the same machinery: the quantity becomes the first level of the index, the
 way `nodal_costs` carries the two layers of a cost.
+
+Putting the runs side by side is what first makes the study a study, so what is measured
+of the study rather than of one pathway is written here as well, see `with_flexibility`.
 """
 
 import logging
@@ -22,6 +25,7 @@ import pandas as pd
 
 from scripts._helpers import configure_logging, set_scenario_config
 from scripts.make_global_summary import LEVELS, individual_files
+from scripts.mga.flexibility import with_flexibility
 from scripts.mga.labels import named_rows
 
 logger = logging.getLogger(__name__)
@@ -34,6 +38,7 @@ INDEX_COLS: dict[str, int] = {
 
 HORIZON: str = "planning_horizon"
 MEASURE: str = "measure"
+FEATURES: str = "features"
 
 
 def read_pathway(file_path: str, index_cols: int) -> pd.DataFrame:
@@ -106,4 +111,10 @@ if __name__ == "__main__":
         )
         pathways.append(pathway)
 
-    pd.concat(pathways, axis="columns").to_csv(snakemake.output.summary)
+    summary = pd.concat(pathways, axis="columns")
+    if kind == FEATURES:
+        summary = with_flexibility(
+            summary, snakemake.params.projections, snakemake.params.country
+        )
+
+    summary.to_csv(snakemake.output.summary)
