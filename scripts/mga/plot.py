@@ -136,7 +136,12 @@ def plot_comparison(
     save_dir: Path,
     filename,
 ):
-    """One figure comparing objectives per slack, one comparing slacks per objective."""
+    """
+    One figure comparing objectives per slack, one comparing slacks per objective.
+
+    The cost optimal pathway is drawn per slack, see `Study.pathways`, and `y_mga` per
+    objective and slack.
+    """
     fig_obj, axes_obj = reset(obj_figure)
     fig_slack, axes_slack = reset(slack_figure)
     styles = objective_styles(objectives)
@@ -156,16 +161,11 @@ def plot_comparison(
         ax.fill_between(x, 0, y, alpha=0.4, **style)
         ax.plot(x, y, marker="x", label=slack_label(slack), **style)
 
-    if y_default is not None:
-        for ax in (*axes_obj, *axes_slack):
-            ax.plot(
-                x,
-                y_default,
-                marker="x",
-                color="black",
-                label=COST_OPTIMAL,
-                zorder=2.01,
-            )
+    # A slack of its own for every panel comparing the objectives, and all of them
+    # where the slacks are compared; what no slack moves is drawn over itself there
+    for slack, y in y_default.items():
+        for ax in (axes_obj[slacks.index(slack)], *axes_slack):
+            ax.plot(x, y, marker="x", color="black", label=COST_OPTIMAL, zorder=2.01)
 
     finalize(fig_obj, axes_obj, title, ylabel, save_dir / "comp_obj", filename)
     finalize(fig_slack, axes_slack, title, ylabel, save_dir / "comp_slack", filename)

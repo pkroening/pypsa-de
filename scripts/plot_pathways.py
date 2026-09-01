@@ -85,9 +85,9 @@ def _plot_pathways(
 
         for run in study.runs:
             run_str = "_".join(run)
-            default, mga = study.pathways(scenarios, run)
+            optimal, mga = study.pathways(scenarios, run)
 
-            y_default = None if default is None else default.to_numpy()
+            y_default = {slack: frame.to_numpy() for slack, frame in optimal.items()}
             y_mga = {key: frame.to_numpy() for key, frame in mga.items()}
 
             for i, row in enumerate(totals.index):
@@ -95,7 +95,7 @@ def _plot_pathways(
                     obj_figure,
                     slack_figure,
                     study.x,
-                    None if y_default is None else y_default[i],
+                    {slack: y[i] for slack, y in y_default.items()},
                     {key: y[i] for key, y in y_mga.items()},
                     study.objectives,
                     study.slacks,
@@ -109,7 +109,8 @@ def _plot_pathways(
             if not stacked:
                 continue
 
-            stacks = {} if default is None else {("cost-optimal", "s0"): default}
+            optimum = study.optimum(scenarios, run)
+            stacks = {} if optimum is None else {("cost-optimal", "s0"): optimum}
             stacks.update(
                 {
                     (objective, f"s{slack}"): frame

@@ -97,11 +97,22 @@ class Study(NamedTuple):
         """The widest slack searched, what the others are shaded against."""
         return max(float(slack) for slack in self.slacks)
 
+    def optimum(
+        self, scenarios: dict[tuple, pd.DataFrame], run: tuple
+    ) -> pd.DataFrame | None:
+        """The cost optimal network of one run, what no slack of the study moves."""
+        return scenarios.get((*run, "", ""))
+
     def pathways(
         self, scenarios: dict[tuple, pd.DataFrame], run: tuple
-    ) -> tuple[pd.DataFrame | None, dict[tuple[str, str], pd.DataFrame]]:
+    ) -> tuple[dict[str, pd.DataFrame], dict[tuple[str, str], pd.DataFrame]]:
         """
         The cost optimal pathway of one run and the near optimal ones beside it.
+
+        The cost optimal pathway comes back once per slack. Most of what is measured of
+        it is a property of the one network that was solved and reads the same at every
+        slack; what is measured of the study around it does not, see
+        `cost_optimal_pathway`.
 
         Parameters
         ----------
@@ -112,11 +123,17 @@ class Study(NamedTuple):
 
         Returns
         -------
-        tuple[pd.DataFrame | None, dict[tuple[str, str], pd.DataFrame]]
-            Cost optimal pathway, absent where the run holds none, and the near optimal
-            ones keyed by the objective and slack they were searched under
+        tuple[dict[str, pd.DataFrame], dict[tuple[str, str], pd.DataFrame]]
+            Cost optimal pathway per slack, empty where the run holds none, and the
+            near optimal ones keyed by the objective and slack they were searched under
         """
-        return scenarios.get((*run, "", "")), {
+        optimal = {
+            slack: pathway
+            for slack in self.slacks
+            if (pathway := cost_optimal_pathway(scenarios, run, slack)) is not None
+        }
+
+        return optimal, {
             (objective, slack): scenarios[(*run, objective, slack)]
             for objective in self.objectives
             for slack in self.slacks

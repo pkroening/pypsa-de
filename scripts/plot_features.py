@@ -235,8 +235,9 @@ def plot_range(
             **slack_style(slack, slack_range),
         )
 
-    if y_default is not None:
-        ax.plot(x, y_default, marker="x", color="black", label=COST_OPTIMAL, zorder=3)
+    # What no slack of the study moves is drawn over itself, see `plot_comparison`
+    for y in y_default.values():
+        ax.plot(x, y, marker="x", color="black", label=COST_OPTIMAL, zorder=3)
 
     finalize(fig, axes, title, ylabel, save_dir, filename)
 
@@ -258,9 +259,9 @@ def plot_features(
 
     for run in study.runs:
         run_str = "_".join(run)
-        default, mga = study.pathways(scenarios, run)
+        optimal, mga = study.pathways(scenarios, run)
 
-        y_default = None if default is None else default.to_numpy()
+        y_default = {slack: frame.to_numpy() for slack, frame in optimal.items()}
         y_mga = {key: frame.to_numpy() for key, frame in mga.items()}
 
         for i, feature in enumerate(features.index):
@@ -271,7 +272,7 @@ def plot_features(
             unit = scale_label(exponent, units.get(feature))
             scale = 10.0**exponent
 
-            y = None if y_default is None else y_default[i] / scale
+            y = {slack: values[i] / scale for slack, values in y_default.items()}
             bands = {key: values[i] / scale for key, values in y_mga.items()}
             title = f"{feature} - {region}"
             ylabel = f"{feature} [{unit}]" if unit else feature
