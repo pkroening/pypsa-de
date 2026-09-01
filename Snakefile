@@ -224,14 +224,15 @@ rule all:
             run=config["run"]["name"],
             **scenario_wildcards(),
         ),
-        expand(
-            RESULTS
-            + "figures/balances/buses/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}",
-            run=config["run"]["name"],
-            **scenario_wildcards(),
-        ),
+        # Every interactive HTML inlines its own multi-MB JS bundle:
+        # expand(
+        #     RESULTS
+        #     + "figures/balances/buses/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}",
+        #     run=config["run"]["name"],
+        #     **scenario_wildcards(),
+        # ),
         # lambda w: balance_map_paths("static", w),
-        lambda w: balance_map_paths("interactive", w),
+        # lambda w: balance_map_paths("interactive", w),
         # Heat maps:
         expand(
             RESULTS
