@@ -176,6 +176,10 @@ mga:
   country: DE
   # Let degree of freedom for dispatch in foreign countries
   slack_foreign: 0.025
+  # Collect only the pathways that solved, the infeasible ones written to
+  # `csvs/unsolved.csv`. Off for a first run, which holds nothing yet.
+  skip_unsolved: false
+
   # Keep national objective from shifting emissions abroad:
   #   none     - network-wide limit only (shifting open)
   #   regional - one budget per country (share of its own 1990 emissions)

@@ -7,6 +7,7 @@ capacity factors, curtailment, energy balances, prices and other metrics.
 """
 
 import logging
+from pathlib import Path
 
 import pandas as pd
 
@@ -32,6 +33,8 @@ INDEX_COLS = {
 }
 
 LEVELS = ["cluster", "opt", "alternative_objectives", "slack", "planning_horizon"]
+
+UNSOLVED = "unsolved"
 
 
 def individual_files(
@@ -85,6 +88,36 @@ def individual_files(
     }
 
 
+def collected(files: dict[tuple, str], held) -> dict[tuple, str]:
+    """
+    The runs of the study the collector was handed a result of, see `study_files`.
+
+    A run that did not solve is left out of the DAG rather than waited on, so what the
+    collector reads is what its own inputs name; the runs are laid out over the whole
+    study, see `individual_files`, and cut down to those.
+
+    Parameters
+    ----------
+    files : dict[tuple, str]
+        File per run of the study, see `individual_files`
+    held : Iterable[str]
+        Files the collecting rule was given, absolute or relative to the workflow
+
+    Returns
+    -------
+    dict[tuple, str]
+        File per run, keyed by the wildcards it was written for
+    """
+    held = {Path(file).resolve() for file in held}
+    collected = {
+        label: file for label, file in files.items() if Path(file).resolve() in held
+    }
+    for label in sorted(files.keys() - collected.keys()):
+        logger.warning(f"No result of run {label}, which did not solve.")
+
+    return collected
+
+
 if __name__ == "__main__":
     if "snakemake" not in globals():
         from scripts._helpers import mock_snakemake
@@ -94,7 +127,9 @@ if __name__ == "__main__":
     configure_logging(snakemake)
     set_scenario_config(snakemake)
 
-    for kind in snakemake.output.keys():
+    unsolved = set()
+
+    for kind in INDEX_COLS:
         logger.info(f"Creating global summary for {kind}")
 
         summaries_dict = individual_files(
@@ -103,6 +138,9 @@ if __name__ == "__main__":
             snakemake.params.mga_wildcards,
             snakemake.params.RDIR,
         )
+        held = collected(summaries_dict, snakemake.input[kind])
+        unsolved |= summaries_dict.keys() - held.keys()
+        summaries_dict = held
 
         columns = pd.MultiIndex.from_tuples(
             summaries_dict.keys(),
@@ -121,3 +159,7 @@ if __name__ == "__main__":
         summaries.sort_index().to_csv(snakemake.output[kind])
 
         del summaries
+
+    pd.DataFrame(sorted(unsolved), columns=LEVELS).to_csv(
+        snakemake.output[UNSOLVED], index=False
+    )

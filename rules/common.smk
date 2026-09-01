@@ -107,6 +107,84 @@ def mga_run_wildcards(w):
     return mga_wildcards(config_provider("scenario", default={})(w))
 
 
+NETWORK = (
+    RESULTS
+    + "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.nc"
+)
+
+
+def solved_network(**wildcards) -> bool:
+    """Whether one network of the study was solved, see `solve_sector_network_myopic`."""
+    return Path(NETWORK.format(**wildcards)).exists()
+
+
+def study_files(pattern: str, w, per_horizon: bool = True) -> list[str]:
+    """
+    Every file of the study a collector reads, the ones that did not solve left out.
+
+    A pathway of the study can turn infeasible, a horizon of it reaching no net zero
+    within its cost bound, and a snakemake job runs only once every input it names
+    exists. Asked to, see `mga: skip_unsolved`, the collectors of the study leave what
+    did not solve out of the DAG rather than waiting on it; what they collected is
+    written down beside the summary, see `make_global_summary`, so that a study can be
+    read for what it holds and the pathways can be named in the config once it is final.
+
+    A rule writing one file per planning horizon keeps the horizons that solved and a
+    rule writing a whole pathway at once, see `evaluate_features`, only a pathway that
+    solved throughout.
+
+    The switch is off by default: a first run of the workflow holds nothing yet, and
+    what a study is made of should not depend on when its DAG was built.
+
+    Parameters
+    ----------
+    pattern : str
+        Path of the file, in the wildcards of the study
+    w : snakemake.io.Wildcards
+        Wildcards of the collecting rule
+    per_horizon : bool
+        Whether the rule writes one file per planning horizon
+
+    Returns
+    -------
+    list[str]
+        Path per run of the study
+    """
+    scenario = config_provider("scenario", default={})(w)
+    skip = config_provider("mga", "skip_unsolved", default=False)(w)
+    horizons = scenario["planning_horizons"]
+    run = {"run": w.run} if "run" in w.keys() else {}
+
+    files = []
+    for cluster in scenario["clusters"]:
+        for opt in scenario["opts"]:
+            for sector_opt in scenario["sector_opts"]:
+                for mga in mga_wildcards(scenario).values():
+                    wildcards = dict(
+                        clusters=cluster,
+                        opts=opt,
+                        sector_opts=sector_opt,
+                        mga=mga,
+                        **run,
+                    )
+                    solved = [
+                        horizon
+                        for horizon in horizons
+                        if not skip
+                        or solved_network(planning_horizons=horizon, **wildcards)
+                    ]
+
+                    if per_horizon:
+                        files += [
+                            pattern.format(planning_horizons=horizon, **wildcards)
+                            for horizon in solved
+                        ]
+                    elif len(solved) == len(horizons):
+                        files.append(pattern.format(**wildcards))
+
+    return files
+
+
 def mga_objective_weights(w):
     """
     Getter for the carrier weights of the objective one run searches along.
