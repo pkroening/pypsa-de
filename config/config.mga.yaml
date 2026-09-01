@@ -93,7 +93,7 @@ scenario:
   - min-usage_wind_on
   - min-usage_wind_off
   - min-usage_H2_El
-  - min-usage_pv
+  - max-usage_pv
   - max-usage_wind_on
   - max-usage_wind_off
   - max-usage_H2_El
