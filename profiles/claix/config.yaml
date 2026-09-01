@@ -6,6 +6,8 @@
 
 logger: pypsa
 
+rerun-triggers:
+- mtime
 prioritize:
 - solve_sector_network_myopic
 - solve_sector_network_myopic_mga
