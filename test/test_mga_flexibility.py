@@ -71,7 +71,21 @@ def test_measured_pathways_leaves_out_what_a_tighter_search_found():
 def test_the_indicator_is_named_after_the_feature_it_holds():
     measured = cloud_flexibility(cloud(), SPACES, OBJECTIVES, levels=20)
 
-    assert list(measured.columns) == [PREFIX + "a", PREFIX + "b"]
+    assert list(measured.columns) == [
+        PREFIX + "square",
+        PREFIX + "a",
+        PREFIX + "b",
+    ]
+
+
+def test_a_space_is_the_mean_of_the_features_it_spans():
+    measured = cloud_flexibility(cloud(), SPACES, OBJECTIVES, levels=20)
+
+    pd.testing.assert_series_equal(
+        measured[PREFIX + "square"],
+        measured[[PREFIX + "a", PREFIX + "b"]].mean(axis="columns"),
+        check_names=False,
+    )
 
 
 def test_the_middle_of_a_square_is_freer_than_its_corners():
@@ -97,12 +111,18 @@ def test_a_feature_of_two_spaces_is_measured_in_one():
     spaces = {"square": ["a", "b"], "again": ["a", "b"]}
     measured = cloud_flexibility(cloud(), spaces, OBJECTIVES, levels=10)
 
-    assert list(measured.columns) == [PREFIX + "a", PREFIX + "b"]
+    assert list(measured.columns) == [
+        PREFIX + "square",
+        PREFIX + "a",
+        PREFIX + "b",
+    ]
 
 
 def test_every_pathway_is_written_under_its_own_slack():
     grown = with_flexibility(summary(), {"square": ["a", "b"]}, "DE", levels=10)
-    rows = grown.loc[[(PREFIX + "a", "DE"), (PREFIX + "b", "DE")]]
+    rows = grown.loc[
+        [(PREFIX + "square", "DE"), (PREFIX + "a", "DE"), (PREFIX + "b", "DE")]
+    ]
     searched = rows.loc[:, rows.columns.get_level_values("slack") != ""]
 
     assert not searched.isna().to_numpy().any()

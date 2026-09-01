@@ -15,7 +15,8 @@ every pathway a slack holds being what it is measured on, so it is written where
 study first exists in one frame, see `make_pathway_summary`, and not beside the features
 a network is evaluated for. It lands in the same rows and columns as those features,
 named `flex_` after the feature it holds fixed, so that every reader of the summary
-picks it up unchanged.
+picks it up unchanged. A space is measured as a whole beside its features, named
+`flex_` after the space, which is the one number a horizon of a pathway is read by.
 
 The cost optimal pathway is held by every slack, so it is measured in each of them and
 carries a column per slack of its own, the one place a scenario is written more than
@@ -89,6 +90,11 @@ def cloud_flexibility(
     """
     The flexibility every pathway of one cloud leaves in every feature of its space.
 
+    A space is measured as a whole beside its features, by the mean of them: whichever
+    of its features a pathway is committed to, that is what it leaves the rest of the
+    space on average. It leads the features it is taken over, one number to read a
+    horizon by before the four it is made of.
+
     Parameters
     ----------
     cloud : pd.DataFrame
@@ -103,17 +109,20 @@ def cloud_flexibility(
     Returns
     -------
     pd.DataFrame
-        Share of the widest mean width, per scenario and indicator
+        Share of the widest mean width, per scenario and indicator, one indicator per
+        feature and one per space
     """
     scenarios = measured_pathways(cloud, objectives)
-    indicators = {}
+    indicators: dict[str, pd.Series] = {}
+    measured: set[str] = set()
 
-    for dims in spaces.values():
+    for space, dims in spaces.items():
         points = projection(cloud, tuple(dims))
         held = [scenario for scenario in scenarios if scenario in points.index]
+        spanned = {}
 
         for dim in dims:
-            if indicator_name(dim) in indicators:
+            if dim in measured:
                 logger.warning(f"{dim} spans more than one space, measured in one.")
                 continue
 
@@ -121,7 +130,8 @@ def cloud_flexibility(
             if curve.empty:
                 continue
 
-            indicators[indicator_name(dim)] = pd.Series(
+            measured.add(dim)
+            spanned[indicator_name(dim)] = pd.Series(
                 np.interp(
                     points.loc[held, dim].to_numpy(),
                     curve.index.to_numpy(),
@@ -129,6 +139,13 @@ def cloud_flexibility(
                 ),
                 index=held,
             )
+
+        if not spanned:
+            logger.warning(f"Nothing of {space} is left to measure its flexibility by.")
+            continue
+
+        indicators[indicator_name(space)] = pd.DataFrame(spanned).mean(axis="columns")
+        indicators |= spanned
 
     return pd.DataFrame(indicators)
 
