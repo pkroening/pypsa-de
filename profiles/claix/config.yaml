@@ -42,7 +42,7 @@ retries: 0
 
 # Wait up to 5 s for output files to appear on the shared file system after
 # a job finishes (takes possible metadata latency into account).
-latency-wait: 5
+latency-wait: 30
 
 # Keep going with independent jobs even if some jobs fail.
 keep-going: true
