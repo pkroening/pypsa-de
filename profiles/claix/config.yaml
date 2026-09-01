@@ -30,7 +30,9 @@ jobs: 800 # quoted project
 # Maximum number of jobs to submit at once (Slurm queues them, but submitting
 # thousands at once is wasteful and slows down the scheduler).
 max-jobs-per-second: 5
-max-status-checks-per-second: 0.5
+# https://help.itc.rwth-aachen.de/service/rhr4fjjutttf/article/85b21b312bfb48b290043083d2a34b8f/
+slurm-init-seconds-before-status-checks: 120
+max-status-checks-per-second: 0.1
 
 # ---------------------------------------------------------------------------
 # Fault tolerance
