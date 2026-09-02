@@ -165,6 +165,10 @@ mga:
 
   # Focus region for mga, foreign countries capacities are fixed 
   country: DE
+  # What the slack of the focus region is a share of:
+  #   total     - cost of the whole system, the inherited fleet included
+  #   expansion - what this horizon decides: opex and capex of expanded capacities
+  cost_base: expansion
   # Let degree of freedom for dispatch in foreign countries
   slack_foreign: 0.025
   # Collect only the pathways that solved, the infeasible ones written to

@@ -215,6 +215,7 @@ rule solve_sector_network_myopic_mga:
             "mga", "slack_initial_fraction", default=1.0
         ),
         slack_foreign=config_provider("mga", "slack_foreign"),
+        cost_base=config_provider("mga", "cost_base", default=None),
         objective_weights=mga_objective_weights,
         objective_regularisation=config_provider(
             "mga", "objective_regularisation", default=None
