@@ -389,6 +389,7 @@ rule make_global_summary:
         logs("make_global_summary.log"),
     benchmark:
         benchmarks("make_global_summary")
+    priority: 10
     threads: 1
     resources:
         mem_mb=get_memory(8000),
@@ -533,7 +534,7 @@ rule make_cumulative_costs:
         logs("make_cumulative_costs.log"),
     benchmark:
         benchmarks("make_cumulative_costs")
-    priority: 8
+    priority: 10
     threads: 1
     resources:
         mem_mb=get_memory(4000),
@@ -556,7 +557,7 @@ rule plot_summary:
         balances=RESULTS + "figures/balances/summary.pdf",
     log:
         logs("plot_summary.log"),
-    priority: 10
+    priority: 11
     threads: 2
     resources:
         mem_mb=get_memory(10000),
