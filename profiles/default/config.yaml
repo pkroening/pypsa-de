@@ -5,3 +5,5 @@
 # See https://snakemake.readthedocs.io/en/stable/executing/cli.html#profiles
 
 logger: pypsa
+rerun-triggers:
+- mtime
