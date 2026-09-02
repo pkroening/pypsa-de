@@ -6,11 +6,12 @@
 
 logger: pypsa
 
-rerun-triggers:
-- mtime
-prioritize:
-- solve_sector_network_myopic
-- solve_sector_network_myopic_mga
+# ---------------------------------------------------------------------------
+# Run
+# ---------------------------------------------------------------------------
+rerun-incomplete: true
+retries: 0
+keep-going: true
 
 # ---------------------------------------------------------------------------
 # Executor
@@ -18,37 +19,33 @@ prioritize:
 # https://snakemake.github.io/snakemake-plugin-catalog/plugins/executor/slurm.html
 executor: slurm
 
-# ---------------------------------------------------------------------------
-# Job control
-# ---------------------------------------------------------------------------
 slurm-jobname-prefix: pypsa-eur
 
 # Maximum number of simultaneously running jobs.
 # https://help.itc.rwth-aachen.de/service/rhr4fjjutttf/article/d99e9f242bdb48eaa1c63c45e84fc32f/
 # jobs: 80  # default
 jobs: 800 # quoted project
-
-
-# Maximum number of jobs to submit at once (Slurm queues them, but submitting
-# thousands at once is wasteful and slows down the scheduler).
+# Maximum number of jobs to submit at once (Slurm queues them, but submitting thousands at once is wasteful and slows down the scheduler).
 max-jobs-per-second: 5
+
 # https://help.itc.rwth-aachen.de/service/rhr4fjjutttf/article/85b21b312bfb48b290043083d2a34b8f/
 slurm-init-seconds-before-status-checks: 120
 max-status-checks-per-second: 0.1
 
+# Wait up to 5 s for output files to appear on the shared file system after a job finishes (takes possible metadata latency into account).
+latency-wait: 5
+
 # ---------------------------------------------------------------------------
-# Fault tolerance
+# Slurm-specific submission options
 # ---------------------------------------------------------------------------
-# Retry each failed job.
-retries: 0
+slurm-logdir: "logs/slurm"
+slurm-keep-successful-logs: false
+slurm-efficiency-report: true
+slurm-efficiency-report-path: "logs/slurm_efficiency_reports"
 
-# Wait up to 5 s for output files to appear on the shared file system after
-# a job finishes (takes possible metadata latency into account).
-latency-wait: 30
-
-# Keep going with independent jobs even if some jobs fail.
-keep-going: true
-
+# ---------------------------------------------------------------------------
+# Resources
+# ---------------------------------------------------------------------------
 default-resources:
   slurm_account: thes2299
   runtime: 9min
@@ -60,37 +57,12 @@ default-resources:
 slurm-partition-config: partitions.yaml
 
 # ---------------------------------------------------------------------------
-# Storage related settings
-# These may be overwritten with specific file access patterns.
+# Resources (rulespecific)
 # ---------------------------------------------------------------------------
-# default-storage-provider: fs # this requires the snakemake-storage-plugin-fs to be installed
-# local-storage-prefix: /dev/shm/$USER
-# remote-job-local-storage-prefix: /localscratch/$SLURM_JOB_ID 
+prioritize:
+- solve_sector_network_myopic
+- solve_sector_network_myopic_mga
 
-# ---------------------------------------------------------------------------
-# Slurm-specific submission options (passed via --slurm-* flags or embedded
-# in the job script).
-# ---------------------------------------------------------------------------
-slurm-logdir: "logs/slurm"
-slurm-keep-successful-logs: false
-slurm-efficiency-report: true
-slurm-efficiency-report-path: "logs/slurm_efficiency_reports"
-
-# ---------------------------------------------------------------------------
-# Rerun behaviour
-# ---------------------------------------------------------------------------
-rerun-incomplete: true
-
-# ---------------------------------------------------------------------------
-# Reporting / verbosity
-# ---------------------------------------------------------------------------
-printshellcmds: false
-show-failed-logs: false
-
-
-# ---------------------------------------------------------------------------
-# Rulespecific resources on claix
-# ---------------------------------------------------------------------------
 set-resources:
   # Partitions with higher memory for solving:
   solve_sector_network_myopic:
@@ -99,4 +71,3 @@ set-resources:
   solve_sector_network_myopic_mga:
     threads: 32
     slurm_partition: c23mm
-  # To avoid oom kills -> get_memory
