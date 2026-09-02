@@ -79,14 +79,6 @@ scenario:
   - min-capac_wind_on
   - min-capac_wind_off
   - min-capac_H2_El
-  - max-capac_pv
-  - max-capac_wind_on
-  - max-capac_wind_off
-  - max-capac_H2_El
-  # TODO: add
-  # biogas
-  # fischer tropsch
-  # dac
 
   # Usage (weights -> features)
   - min-usage_pv
@@ -97,7 +89,6 @@ scenario:
   - max-usage_wind_on
   - max-usage_wind_off
   - max-usage_H2_El
-  # TODO: add
 
   # Regional equality (weights -> features)
   #   min-equality_{quantity}_{denominator}[_R{range}]
