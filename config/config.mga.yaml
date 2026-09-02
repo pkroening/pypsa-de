@@ -178,7 +178,7 @@ mga:
   slack_foreign: 0.025
   # Collect only the pathways that solved, the infeasible ones written to
   # `csvs/unsolved.csv`. Off for a first run, which holds nothing yet.
-  skip_unsolved: false
+  skip_unsolved: true
 
   # Keep national objective from shifting emissions abroad:
   #   none     - network-wide limit only (shifting open)
