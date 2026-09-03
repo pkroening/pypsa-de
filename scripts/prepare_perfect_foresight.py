@@ -10,7 +10,6 @@ import logging
 import pandas as pd
 import pypsa
 from pypsa.common import expand_series
-from six import iterkeys
 
 from scripts._helpers import (
     configure_logging,
@@ -137,6 +136,8 @@ def concat_networks(
         List of years representing investment periods
     network_paths : list[str]
         List of paths to network files for each investment period
+    social_discountrate : float
+        Social discount rate per unit
 
     Returns
     -------
@@ -145,9 +146,8 @@ def concat_networks(
     """
     n = pypsa.Network()
 
-    # Loop over each input network file and its corresponding investment year
-    for i, network_path in enumerate(network_paths):
-        year = years[i]
+    previous_year = None
+    for year, network_path in zip(years, network_paths):
         network = pypsa.Network(network_path)
         adjust_electricity_grid(network, year, years)
         add_build_year_to_new_assets(network, year)
@@ -178,37 +178,37 @@ def concat_networks(
         snapshots = n.snapshots.drop("now", errors="ignore").union(network_sns)
         n.set_snapshots(snapshots)
 
-        # Iterate all component types in the loaded network
         for component in network.components:
-            pnl = getattr(n, component.list_name + "_t")
-            for k in iterkeys(component.dynamic):
-                pnl_year = component.dynamic[k].copy().reindex(snapshots, level=1)
-                if pnl_year.empty and (not (component.name == "Load" and k == "p_set")):
+            dynamic = n.components[component.name].dynamic
+            for k, df in component.dynamic.items():
+                # the profile of a year is the one its assets keep in every period
+                df_year = df.reindex(snapshots, level=1)
+                loads_p_set = component.name == "Load" and k == "p_set"
+                if df_year.empty and not loads_p_set:
                     continue
-                if k not in pnl:
-                    # TODO: for some reason efficiency2 isn't available, used this workaround:
-                    #  initialize an empty time-series DataFrame for any missing key in pnl (e.g., 'efficiency2')
-                    pnl[k] = pd.DataFrame(index=snapshots)
-                if component.name == "Load":
-                    static_load = network.loads.loc[network.loads.p_set != 0]
-                    static_load_t = expand_series(static_load.p_set, network_sns).T
-                    pnl_year = pd.concat(
-                        [pnl_year.reindex(network_sns), static_load_t], axis=1
+
+                if loads_p_set:
+                    # loads carrying their demand statically become time varying ones
+                    p_set = network.loads.p_set[network.loads.p_set != 0]
+                    df_year = pd.concat(
+                        [
+                            df_year.reindex(network_sns),
+                            expand_series(p_set, network_sns).T,
+                        ],
+                        axis=1,
                     )
-                    columns = (pnl[k].columns.union(pnl_year.columns)).unique()
-                    pnl[k] = pnl[k].reindex(columns=columns)
-                    pnl[k].loc[pnl_year.index, pnl_year.columns] = pnl_year
-
+                    columns = dynamic[k].columns.union(df_year.columns).unique()
+                    dynamic[k] = dynamic[k].reindex(columns=columns)
+                    dynamic[k].loc[df_year.index, df_year.columns] = df_year
                 else:
-                    # For components that aren't new, we just extend
-                    # time-varying data from the previous investment
-                    # period.
-                    if i > 0:
-                        pnl[k].loc[(year,)] = pnl[k].loc[(years[i - 1],)].values
+                    # assets of an earlier period carry their profile over
+                    if previous_year is not None:
+                        dynamic[k].loc[(year,)] = (
+                            dynamic[k].loc[(previous_year,)].values
+                        )
 
-                    # Now, add time-varying data for new components.
-                    cols = pnl_year.columns.difference(pnl[k].columns)
-                    pnl[k] = pd.concat([pnl[k], pnl_year[cols]], axis=1)
+                    new_assets = df_year.columns.difference(dynamic[k].columns)
+                    dynamic[k] = pd.concat([dynamic[k], df_year[new_assets]], axis=1)
 
         n.snapshot_weightings.loc[year, :] = network.snapshot_weightings.values
 
@@ -220,19 +220,20 @@ def concat_networks(
             constraints["investment_period"] = year
             n.add("GlobalConstraint", constraints.index, **constraints)
 
-    # set investment periods
-    n.investment_periods = n.snapshots.levels[0]
-    # weighting of the investment period -> assuming last period same weighting as the period before
-    time_w = n.investment_periods.to_series().diff().shift(-1).ffill()
-    n.investment_period_weightings["years"] = time_w
-    # set objective weightings
-    objective_w = get_investment_weighting(
+        previous_year = year
+
+    # the last period is weighted as the one before it
+    n.investment_periods = years
+    n.investment_period_weightings["years"] = (
+        n.investment_periods.to_series().diff().shift(-1).ffill()
+    )
+    n.investment_period_weightings["objective"] = get_investment_weighting(
         n.investment_period_weightings["years"], social_discountrate
     )
-    n.investment_period_weightings["objective"] = objective_w
-    # all former static loads are now time-dependent -> set static = 0
+
+    # every load is time varying now
     n.loads["p_set"] = 0
-    n.loads_t.p_set.fillna(0, inplace=True)
+    n.loads_t.p_set = n.loads_t.p_set.fillna(0)
 
     return n
 
