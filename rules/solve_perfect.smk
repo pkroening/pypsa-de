@@ -129,7 +129,7 @@ rule solve_sector_network_perfect:
         shadow_config
     threads: solver_threads
     resources:
-        mem_mb=get_memory(config_provider("solving", "mem")),
+        mem_mb=get_memory(config_provider("solving", "mem_mb")),
     params:
         solving=config_provider("solving"),
         foresight=config_provider("foresight"),
