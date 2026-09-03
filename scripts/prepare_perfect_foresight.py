@@ -356,36 +356,6 @@ def adjust_lvlimit(n: pypsa.Network) -> None:
         n.add(c, glc.index, **glc)
 
 
-def add_H2_boilers(n: pypsa.Network) -> None:
-    """
-    Gas boilers can be retrofitted to run with H2.
-
-    Add H2 boilers for heating for all existing gas boilers.
-    """
-    c = "Link"
-    logger.info("Add H2 boilers.")
-    # existing gas boilers
-    mask = n.links.carrier.str.contains("gas boiler") & ~n.links.p_nom_extendable
-    gas_i = n.links[mask].index
-    df = n.links.loc[gas_i]
-    # adjust bus 0
-    df["bus0"] = df.bus1.map(n.buses.location) + " H2"
-    # rename carrier and index
-    df["carrier"] = df.carrier.apply(
-        lambda x: x.replace("gas boiler", "retrofitted H2 boiler")
-    )
-    df.rename(
-        index=lambda x: x.replace("gas boiler", "retrofitted H2 boiler"), inplace=True
-    )
-    # no retrofitting cost in the cost data, the retrofit is priced as the boiler it
-    # replaces, which `df` carries along
-    # set existing capacity to zero
-    df["p_nom"] = 0
-    df["p_nom_extendable"] = True
-    # add H2 boilers to network
-    n.add(c, df.index, **df)
-
-
 def update_heat_pump_efficiency(n: pypsa.Network, years: list[int]) -> None:
     """
     Update the efficiency of heat pumps from previous years to current year
@@ -452,9 +422,6 @@ if __name__ == "__main__":
     adjust_lvlimit(n)
     # adjust stores to multi period investment
     adjust_stores(n)
-
-    # add H2 boiler
-    add_H2_boilers(n)
 
     # update meta
     n.meta = dict(snakemake.config, **dict(wildcards=dict(snakemake.wildcards)))

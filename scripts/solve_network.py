@@ -40,7 +40,6 @@ import xarray as xr
 import yaml
 from linopy.constants import SolverStatus, TerminationCondition
 from linopy.remote.oetc import OetcCredentials, OetcHandler, OetcSettings
-from pypsa.descriptors import get_activity_mask
 
 from scripts._benchmark import memory_logger
 from scripts._helpers import (
@@ -344,62 +343,6 @@ def add_max_growth(n: pypsa.Network, opts: dict) -> None:
             f"set maximum relative growth per investment period of {carrier} to {max_r_per_period}."
         )
         n.carriers.loc[carrier, "max_relative_growth"] = max_r_per_period
-
-
-def add_retrofit_gas_boiler_constraint(
-    n: pypsa.Network, snapshots: pd.DatetimeIndex
-) -> None:
-    """
-    Allow retrofitting of existing gas boilers to H2 boilers and impose load-following must-run condition on existing gas boilers.
-    Modifies the network in place, no return value.
-
-    n : pypsa.Network
-        The PyPSA network to be modified
-    snapshots : pd.DatetimeIndex
-        The snapshots of the network
-    """
-    c = "Link"
-    logger.info("Add constraint for retrofitting gas boilers to H2 boilers.")
-    # existing gas boilers
-    mask = n.links.carrier.str.contains("gas boiler") & ~n.links.p_nom_extendable
-    gas_i = n.links[mask].index
-    mask = n.links.carrier.str.contains("retrofitted H2 boiler")
-    h2_i = n.links[mask].index
-
-    n.links.loc[gas_i, "p_nom_extendable"] = True
-    p_nom = n.links.loc[gas_i, "p_nom"]
-    n.links.loc[gas_i, "p_nom"] = 0
-
-    # heat profile
-    cols = n.loads_t.p_set.columns[
-        n.loads_t.p_set.columns.str.contains("heat")
-        & ~n.loads_t.p_set.columns.str.contains("industry")
-        & ~n.loads_t.p_set.columns.str.contains("agriculture")
-    ]
-    profile = n.loads_t.p_set[cols].div(
-        n.loads_t.p_set[cols].groupby(level=0).max(), level=0
-    )
-    # to deal if max value is zero
-    profile.fillna(0, inplace=True)
-    profile.rename(columns=n.loads.bus.to_dict(), inplace=True)
-    profile = profile.reindex(columns=n.links.loc[gas_i, "bus1"])
-    profile.columns = gas_i
-
-    rhs = profile.mul(p_nom)
-
-    dispatch = n.model["Link-p"]
-    active = get_activity_mask(n, c, snapshots, gas_i)
-    rhs = rhs[active]
-    if PYPSA_V1:
-        p_gas = dispatch.sel(name=gas_i)
-        p_h2 = dispatch.sel(name=h2_i)
-    else:
-        p_gas = dispatch.sel(Link=gas_i)
-        p_h2 = dispatch.sel(Link=h2_i)
-
-    lhs = p_gas + p_h2
-
-    n.model.add_constraints(lhs == rhs, name="gas_retrofit")
 
 
 def add_load_balance_components(n, config, sign=1):
@@ -1271,7 +1214,6 @@ def extra_functionality(
     add_pipe_retrofit_constraint(n)
     if n._multi_invest:
         add_carbon_constraint(n, snapshots)
-        add_retrofit_gas_boiler_constraint(n, snapshots)
     else:
         add_co2_atmosphere_constraint(n, snapshots)
 
