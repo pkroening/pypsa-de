@@ -6,10 +6,7 @@
 tutorial: true
 
 run:
-  name: "test-sector-perfect"
-  disable_progressbar: true
-  shared_resources:
-    policy: false
+  name: "perfect-test"
 
 foresight: perfect
 
