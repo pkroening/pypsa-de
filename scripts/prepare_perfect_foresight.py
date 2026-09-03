@@ -108,7 +108,10 @@ def adjust_electricity_grid(n: pypsa.Network, year: int, years: list[int]) -> No
             p_nom_extendable=True,
             p_nom=n.lines.s_nom,
             p_nom_min=n.lines.s_nom,
-            p_min_pu=-1,
+            p_nom_max=n.lines.s_nom_max,
+            # the N-1 security margin of a line becomes the rating of the link
+            p_max_pu=n.lines.s_max_pu,
+            p_min_pu=-n.lines.s_max_pu,
             # Assumption: DC Link losses are assumed to be 3% per 1000km
             efficiency=1 - 0.03 * n.lines.length / 1000,
             marginal_cost=0,
