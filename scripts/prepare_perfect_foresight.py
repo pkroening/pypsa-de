@@ -27,6 +27,9 @@ logger = logging.getLogger(__name__)
 # which belong to the period they were read for rather than to the asset carrying them
 PERIODIC = ["marginal_cost", "efficiency2"]
 
+# carriers whose stores accumulate over the whole horizon rather than within a period
+ACCUMULATING = ["co2", "co2 sequestered"]
+
 logger.warning(
     "Running perfect foresight is not properly tested and may not work as expected. "
     "Use at your own risk!"
@@ -175,6 +178,12 @@ def concat_networks(
         limited = (generators.e_sum_max < np.inf) | (generators.e_sum_min > -np.inf)
         generators.loc[limited, "lifetime"] = period_years[year]
 
+        # a stock is the one of a year, an EV fleet and a waste heap among them, so
+        # every period carries a store of its own unless it accumulates over them
+        stores = network.stores
+        stocked = ~stores.e_nom_extendable & ~stores.carrier.isin(ACCUMULATING)
+        stores.loc[stocked, "lifetime"] = period_years[year]
+
         add_build_year_to_new_assets(network, year)
 
         # static
@@ -299,14 +308,12 @@ def adjust_stores(n: pypsa.Network) -> None:
     None
         Modifies network in place
     """
-    # carriers whose stores accumulate rather than cycle within a period
-    accumulating = ["co2", "co2 sequestered"]
-    # carriers whose stores hold the budget of a year and start every period over,
-    # a sequestration potential, an import quota and a waste stock to dispose of
-    per_period = ["co2 sequestered", "solid biomass import", "non-sequestered HVC"]
+    # a stock a vintage gives its own period is spent there, while one whose vintages
+    # outlive their period fills against the potential of a year and starts over
+    per_period = ["co2 sequestered"]
 
     n.stores["e_cyclic_per_period"] = n.stores.e_cyclic & ~n.stores.carrier.isin(
-        accumulating
+        ACCUMULATING
     )
     n.stores["e_cyclic"] = False
     n.stores["e_initial_per_period"] = n.stores.carrier.isin(per_period)
