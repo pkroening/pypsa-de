@@ -106,10 +106,7 @@ industry:
     2050: 0.4
 
 solving:
-  solver:
-    name: highs
-    options: highs-simplex
-  mem: 4000
+  mem: 8000
 
   check_objective:
     enable: false
