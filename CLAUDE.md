@@ -13,6 +13,8 @@ Your main task here is to aid me with coding.
 This is a fork of PyPSA-Eur.
 I work on the `thesis` branch; `master` tracks upstream and is merged in periodically.
 We will not merge `thesis` into `master`.
+`feat-perfect-foresight` branches off `thesis` and makes the perfect foresight run of
+upstream work, the mga left out of it for now.
 
 Changes to upstream Python scripts small and localized.
 Adapting existing rules of postprocessing and collection to the mga run is desired.
@@ -44,6 +46,8 @@ New, thesis-only files:
   `scripts/evaluate_constraints.py`,
   `scripts/evaluate_cost_recovery.py`,
   `scripts/make_pathway_summary.py`,
+- Perfect foresight:
+  `scripts/split_perfect_foresight.py`,
 - Pathway plots:
   `scripts/plot_pathways.py`,
   `scripts/plot_features.py`,
@@ -70,6 +74,7 @@ Upstream files carrying thesis modifications:
   `rules/common.smk`,
   `rules/build_sector.smk` (`prepare_sector_network_regional`),
   `rules/solve_myopic.smk` (`solve_sector_network_myopic_mga`),
+  `rules/solve_perfect.smk` (`split_perfect_foresight`),
   `rules/postprocess.smk` (`evaluate_features`, `evaluate_constraints`,
   `evaluate_cost_recovery`, `make_pathway_summary`, `plot_pathways`,
   `plot_features`, `plot_projections`, `plot_flexibility`),
@@ -89,7 +94,10 @@ Upstream files carrying thesis modifications:
   `config/config.default.yaml`,
   `scripts/lib/validation/config/solving.py`
 
-Everything connected with perfect foresight is not of interest for now.
+A perfect foresight run solves all planning horizons at once and its result is split
+back into one network per horizon, see `split_perfect_foresight`, so that the
+postprocessing reads a pathway the same way for either foresight. The `{mga}` wildcard
+is not threaded through the perfect foresight rules yet.
 
 ## Environment
 
