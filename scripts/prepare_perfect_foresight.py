@@ -333,63 +333,6 @@ def adjust_stores(n: pypsa.Network) -> None:
     n.stores.loc[e_initial_i, "e_initial_per_period"] = True
 
 
-def set_phase_out(
-    n: pypsa.Network, carrier: list[str], ct: str, phase_out_year: int
-) -> None:
-    """
-    Set planned phase outs for given assets.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Network to adjust
-    carrier : list[str]
-        List of carrier names to phase out
-    ct : str
-        Two-letter country code
-    phase_out_year : int
-        Year when phase out should be complete
-
-    Returns
-    -------
-    None
-        Modifies network in place
-    """
-    df = n.links[(n.links.carrier.isin(carrier)) & (n.links.bus1.str[:2] == ct)]
-    # assets which are going to be phased out before end of their lifetime
-    assets_i = df[df[["build_year", "lifetime"]].sum(axis=1) > phase_out_year].index
-    build_year = n.links.loc[assets_i, "build_year"]
-    # adjust lifetime
-    n.links.loc[assets_i, "lifetime"] = (phase_out_year - build_year).astype(float)
-
-
-def set_all_phase_outs(n: pypsa.Network, years: list[int]) -> None:
-    # TODO move this to a csv or to the config
-    planned = [
-        (["nuclear"], "DE", 2022),
-        (["nuclear"], "BE", 2025),
-        (["nuclear"], "ES", 2027),
-        (["coal", "lignite"], "DE", 2030),
-        (["coal", "lignite"], "ES", 2027),
-        (["coal", "lignite"], "FR", 2022),
-        (["coal", "lignite"], "GB", 2024),
-        (["coal", "lignite"], "IT", 2025),
-        (["coal", "lignite"], "DK", 2030),
-        (["coal", "lignite"], "FI", 2030),
-        (["coal", "lignite"], "HU", 2030),
-        (["coal", "lignite"], "SK", 2030),
-        (["coal", "lignite"], "GR", 2030),
-        (["coal", "lignite"], "IE", 2030),
-        (["coal", "lignite"], "NL", 2030),
-        (["coal", "lignite"], "RS", 2030),
-    ]
-    for carrier, ct, phase_out_year in planned:
-        set_phase_out(n, carrier, ct, phase_out_year)
-    # remove assets which are already phased out
-    remove_i = n.links[n.links[["build_year", "lifetime"]].sum(axis=1) < years[0]].index
-    n.remove("Link", remove_i)
-
-
 def adjust_lvlimit(n: pypsa.Network) -> None:
     """
     Convert global constraints for single investment period to one uniform if
@@ -509,9 +452,6 @@ if __name__ == "__main__":
     adjust_lvlimit(n)
     # adjust stores to multi period investment
     adjust_stores(n)
-
-    # set phase outs
-    set_all_phase_outs(n, years)
 
     # add H2 boiler
     add_H2_boilers(n)
