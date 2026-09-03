@@ -32,11 +32,12 @@ clustering:
     resolution_sector: 24h
 
 solving:
-  mem: 8000
-
-  check_objective:
-    enable: false
-    expected_value: 1.3778753459e+10
+  solver:
+    name: gurobi
+    options: "gurobi-default"
+  solver_options:
+    "gurobi-default":
+      threads: 12
 
 plotting:
   costs_max: 1000
