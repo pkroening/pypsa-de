@@ -482,9 +482,10 @@ if __name__ == "__main__":
 
         snakemake = mock_snakemake(
             "prepare_perfect_foresight",
+            configfiles="config/test/config.perfect.yaml",
+            clusters="5",
             opts="",
-            clusters="37",
-            sector_opts="1p7-4380H-T-H-B-I-A-dist1",
+            sector_opts="",
         )
     configure_logging(snakemake)  # pylint: disable=E0606
     set_scenario_config(snakemake)

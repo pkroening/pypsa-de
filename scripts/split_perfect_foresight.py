@@ -88,8 +88,9 @@ if __name__ == "__main__":
 
         snakemake = mock_snakemake(
             "split_perfect_foresight",
-            opts="",
+            configfiles="config/test/config.perfect.yaml",
             clusters="5",
+            opts="",
             sector_opts="",
         )
     configure_logging(snakemake)
