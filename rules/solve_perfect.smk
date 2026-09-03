@@ -88,7 +88,6 @@ rule prepare_perfect_foresight:
         mem_mb=get_memory(10000),
     params:
         costs=config_provider("costs"),
-        time_resolution=config_provider("clustering", "temporal", "sector"),
     message:
         "Preparing data for perfect foresight optimization for {wildcards.clusters} clusters, {wildcards.opts} electric options and {wildcards.sector_opts} sector options"
     script:
