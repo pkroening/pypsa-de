@@ -377,8 +377,8 @@ def add_H2_boilers(n: pypsa.Network) -> None:
     df.rename(
         index=lambda x: x.replace("gas boiler", "retrofitted H2 boiler"), inplace=True
     )
-    # todo, costs for retrofitting
-    df["capital_costs"] = 100
+    # no retrofitting cost in the cost data, the retrofit is priced as the boiler it
+    # replaces, which `df` carries along
     # set existing capacity to zero
     df["p_nom"] = 0
     df["p_nom_extendable"] = True
