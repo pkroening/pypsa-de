@@ -65,12 +65,13 @@ def get_investment_weighting(time_weighting: pd.Series, r: float = 0.01) -> pd.S
         Cost weightings for each investment period
     """
     end = time_weighting.cumsum()
-    start = time_weighting.cumsum().shift().fillna(0)
-    return pd.concat([start, end], axis=1).apply(
-        lambda x: sum(
-            get_social_discount(t, r) for t in range(int(x.iloc[0]), int(x.iloc[1]))
-        ),
-        axis=1,
+    start = end.shift().fillna(0)
+    return pd.Series(
+        [
+            sum(get_social_discount(t, r) for t in range(int(first), int(last)))
+            for first, last in zip(start, end)
+        ],
+        index=time_weighting.index,
     )
 
 
