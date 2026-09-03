@@ -5,6 +5,8 @@
 run:
   name: "myopic-mga-test"
 
+foresight: myopic
+
 countries:
 - BE
 - DE
