@@ -246,13 +246,15 @@ rule all:
         expand(RESULTS + "figures/costs/pathways", run=config["run"]["name"]),
         expand(RESULTS + "figures/capacities/pathways", run=config["run"]["name"]),
         lambda w: expand(
-            [
-                RESULTS + "figures/features",
-                RESULTS + "figures/projections",
-                RESULTS + "figures/flexibility",
-            ]
-            if config_provider("mga", "features", default={})(w)
-            else [],
+            (
+                [
+                    RESULTS + "figures/features",
+                    RESULTS + "figures/projections",
+                    RESULTS + "figures/flexibility",
+                ]
+                if config_provider("mga", "features", default={})(w)
+                else []
+            ),
             run=config["run"]["name"],
         ),
 
