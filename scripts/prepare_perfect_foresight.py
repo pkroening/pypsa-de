@@ -482,16 +482,6 @@ def adjust_lvlimit(n: pypsa.Network) -> None:
         n.add(c, glc.index, **glc)
 
 
-def adjust_CO2_glc(n: pypsa.Network) -> None:
-    c = "GlobalConstraint"
-    glc_name = "CO2Limit"
-    glc_type = "primary_energy"
-    mask = (n.components[c].static.index.str.contains(glc_name)) & (
-        n.components[c].static.type == glc_type
-    )
-    n.components[c].static.loc[mask, "type"] = "co2_limit"
-
-
 def add_H2_boilers(n: pypsa.Network) -> None:
     """
     Gas boilers can be retrofitted to run with H2.
@@ -585,8 +575,6 @@ if __name__ == "__main__":
 
     # adjust global constraints lv limit if the same for all years
     adjust_lvlimit(n)
-    # adjust global constraints CO2 limit
-    adjust_CO2_glc(n)
     # adjust stores to multi period investment
     adjust_stores(n)
 
