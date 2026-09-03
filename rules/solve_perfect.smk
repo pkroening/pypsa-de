@@ -13,9 +13,6 @@ rule add_existing_baseyear:
             + ".nc"
         ),
         powerplants=resources("powerplants_s_{clusters}.csv"),
-        busmap_s=resources("busmap_base_s.csv"),
-        busmap=resources("busmap_base_s_{clusters}.csv"),
-        clustered_pop_layout=resources("pop_layout_base_s_{clusters}.csv"),
         costs=lambda w: resources(
             f"costs_{config_provider('scenario', 'planning_horizons',0)(w)}_processed.csv"
         ),
@@ -23,7 +20,6 @@ rule add_existing_baseyear:
         existing_heating_distribution=resources(
             "existing_heating_distribution_base_s_{clusters}_{planning_horizons}.csv"
         ),
-        existing_heating="data/existing_infrastructure/existing_heating_raw.csv",
         heating_efficiencies=resources("heating_efficiencies.csv"),
     output:
         resources(
@@ -58,9 +54,12 @@ rule add_existing_baseyear:
 
 
 def input_network_year(w):
+    regional = (
+        "_regional" if config_provider("sector", "regionalise_eu_buses")(w) else ""
+    )
     return {
         f"network_{year}": resources("networks/base_s_{clusters}_{opts}_{sector_opts}")
-        + f"_{year}.nc"
+        + f"_{year}{regional}.nc"
         for year in config_provider("scenario", "planning_horizons")(w)[1:]
     }
 
@@ -147,42 +146,27 @@ rule solve_sector_network_perfect:
         scripts("solve_network.py")
 
 
-def input_networks_make_summary_perfect(w):
-    return {
-        f"networks_s_{clusters}_{opts}_{sector_opts}": RESULTS
-        + f"networks/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years.nc"
-        for clusters in config_provider("scenario", "clusters")(w)
-        for opts in config_provider("scenario", "opts")(w)
-        for sector_opts in config_provider("scenario", "sector_opts")(w)
-    }
-
-
-rule make_summary_perfect:
+rule split_perfect_foresight:
     input:
-        unpack(input_networks_make_summary_perfect),
-        costs=resources("costs_2020_processed.csv"),
+        network=RESULTS
+        + "networks/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years.nc",
     output:
-        nodal_capacities=RESULTS + "csvs/nodal_capacities.csv",
-        costs=RESULTS + "csvs/costs.csv",
-        capacities=RESULTS + "csvs/capacities.csv",
-        curtailment=RESULTS + "csvs/curtailment.csv",
-        energy=RESULTS + "csvs/energy.csv",
-        supply=RESULTS + "csvs/supply.csv",
-        supply_energy=RESULTS + "csvs/supply_energy.csv",
-        prices=RESULTS + "csvs/prices.csv",
-        weighted_prices=RESULTS + "csvs/weighted_prices.csv",
-        market_values=RESULTS + "csvs/market_values.csv",
-        price_statistics=RESULTS + "csvs/price_statistics.csv",
-        metrics=RESULTS + "csvs/metrics.csv",
-        co2_emissions=RESULTS + "csvs/co2_emissions.csv",
+        networks=expand(
+            RESULTS
+            + "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.nc",
+            planning_horizons=config["scenario"]["planning_horizons"],
+            allow_missing=True,
+        ),
     log:
-        logs("make_summary_perfect.log"),
+        logs("split_perfect_foresight/wildcards-{clusters}_{opts}_{sector_opts}.log"),
     benchmark:
-        benchmarks("make_summary_perfect")
-    threads: 2
+        benchmarks("split_perfect_foresight/wildcards-{clusters}_{opts}_{sector_opts}")
+    threads: 1
     resources:
         mem_mb=get_memory(10000),
+    params:
+        planning_horizons=config_provider("scenario", "planning_horizons"),
     message:
-        "Creating summary for perfect foresight optimization results"
+        "Splitting the solved network of the perfect foresight run into its planning horizons"
     script:
-        scripts("make_summary_perfect.py")
+        scripts("split_perfect_foresight.py")

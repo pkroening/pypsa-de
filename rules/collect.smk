@@ -98,8 +98,8 @@ rule solve_sector_networks_perfect:
     input:
         expand(
             RESULTS
-            + "figures/networks/power/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}.pdf",
-            **config["scenario"],
+            + "figures/networks/power/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.pdf",
+            **scenario_wildcards(),
             run=config["run"]["name"],
         ),
     message:
