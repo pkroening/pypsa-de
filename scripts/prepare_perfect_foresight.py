@@ -29,30 +29,6 @@ logger.warning(
 )
 
 
-# helper functions ---------------------------------------------------
-def get_missing(df: pd.DataFrame, n: pypsa.Network, c: str) -> pd.DataFrame:
-    """
-    Get missing assets in network n compared to df for component c.
-
-    Parameters
-    ----------
-    df : pd.DataFrame
-        Static values of pypsa components
-    n : pypsa.Network
-        Network to which new assets should be added
-    c : str
-        pypsa component.list_name (e.g. "generators")
-
-    Returns
-    -------
-    pd.DataFrame
-        Static values of missing assets
-    """
-    df_final = getattr(n, c)
-    missing_i = df.index.difference(df_final.index)
-    return df.loc[missing_i]
-
-
 def get_social_discount(t: int, r: float = 0.01) -> float:
     """
     Calculate social discount for given time and rate.
@@ -223,12 +199,13 @@ def concat_networks(
                 "StorageUnit",
             ]
         ]:
-            if component.static.empty:
+            missing = component.static.index.difference(
+                n.components[component.name].static.index
+            )
+            if missing.empty:
                 continue
-            df_year = component.static.copy()
-            missing = get_missing(df_year, n, component.list_name)
 
-            n.add(component.name, missing.index, **missing)
+            n.add(component.name, missing, **component.static.loc[missing])
 
         # time variant --------------------------------------------------
         network_sns = pd.MultiIndex.from_product([[year], network.snapshots])
