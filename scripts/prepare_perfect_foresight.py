@@ -333,29 +333,6 @@ def adjust_stores(n: pypsa.Network) -> None:
     n.stores.loc[e_initial_i, "e_initial_per_period"] = True
 
 
-def adjust_lvlimit(n: pypsa.Network) -> None:
-    """
-    Convert global constraints for single investment period to one uniform if
-    all attributes stay the same.
-    """
-    c = "GlobalConstraint"
-    cols = ["carrier_attribute", "sense", "constant", "type"]
-    glc_type = "transmission_volume_expansion_limit"
-    if (
-        n.components[c].static[n.components[c].static.type == glc_type][cols].nunique()
-        == 1
-    ).all():
-        glc = (
-            n.components[c]
-            .static[n.components[c].static.type == glc_type][cols]
-            .iloc[[0]]
-        )
-        glc.index = pd.Index(["lv_limit"])
-        remove_i = n.components[c].static[n.components[c].static.type == glc_type].index
-        n.remove(c, remove_i)
-        n.add(c, glc.index, **glc)
-
-
 def update_heat_pump_efficiency(n: pypsa.Network, years: list[int]) -> None:
     """
     Update the efficiency of heat pumps from previous years to current year
@@ -418,8 +395,6 @@ if __name__ == "__main__":
     ]
     n = concat_networks(years, network_paths, social_discountrate)
 
-    # adjust global constraints lv limit if the same for all years
-    adjust_lvlimit(n)
     # adjust stores to multi period investment
     adjust_stores(n)
 
