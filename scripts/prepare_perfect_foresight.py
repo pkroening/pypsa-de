@@ -257,6 +257,10 @@ def concat_networks(
         )
         if not constraints.empty:
             constraints["investment_period"] = year
+            # an operational limit counts the dispatch of a period once per year it
+            # stands for, so the potential of a year it is limited against does too
+            operational = constraints.type == "operational_limit"
+            constraints.loc[operational, "constant"] *= period_years[year]
             n.add("GlobalConstraint", constraints.index, **constraints)
 
         previous_year = year
