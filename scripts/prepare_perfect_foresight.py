@@ -268,9 +268,9 @@ def adjust_stores(n: pypsa.Network) -> None:
     """
     # carriers whose stores accumulate rather than cycle within a period
     accumulating = ["co2", "co2 sequestered"]
-    # carriers whose stores starting each period over, the potentials they are limited
-    # against being the ones of a year, see `add_co2_sequestration_limit`
-    per_period = ["co2 sequestered"]
+    # carriers whose stores hold the budget of a year and start every period over,
+    # a sequestration potential, an import quota and a waste stock to dispose of
+    per_period = ["co2 sequestered", "solid biomass import", "non-sequestered HVC"]
 
     n.stores["e_cyclic_per_period"] = n.stores.e_cyclic & ~n.stores.carrier.isin(
         accumulating
