@@ -188,6 +188,11 @@ def study_flexibility(
                     objective = "" if scenario == COST_OPTIMAL else scenario
                     columns[(*run, objective, slack, horizon)] = values
 
+    if not columns:
+        return pd.DataFrame(
+            columns=pd.MultiIndex.from_arrays([[]] * len(LEVELS), names=LEVELS)
+        )
+
     return pd.DataFrame(columns).rename_axis(columns=LEVELS)
 
 
@@ -233,6 +238,10 @@ def with_flexibility(
         return summary
 
     indicators = study_flexibility(features, spaces, study, levels)
+    if indicators.empty:
+        logger.warning("No space the study spans holds a body to measure.")
+        return summary
+
     indicators.index = pd.MultiIndex.from_product(
         [indicators.index, [region]], names=summary.index.names
     )
