@@ -270,8 +270,14 @@ def add_co2_sequestration_limit(
     if not n.investment_periods.empty:
         nyears = n.snapshot_weightings.groupby(level="period").generators.sum() / 8760
         periods = n.investment_periods
+        # the sequestration of a period counts once per year the period stands for,
+        # so does the potential of a year it is limited against
+        years = n.investment_period_weightings.years
         limit = pd.Series(
-            {period: nyears[period] * get(limit_dict, period) for period in periods}
+            {
+                period: nyears[period] * years[period] * get(limit_dict, period)
+                for period in periods
+            }
         )
         limit.index = limit.index.map(lambda s: f"co2_sequestration_limit-{s}")
         names = limit.index
