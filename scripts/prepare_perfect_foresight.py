@@ -144,6 +144,9 @@ def concat_networks(
     pypsa.Network
         Network for the whole planning horizon
     """
+    logger.info(
+        f"Concat networks of investment period {years} with social discount rate of {social_discountrate:.2%}"
+    )
     n = pypsa.Network()
 
     previous_year = None
@@ -316,15 +319,12 @@ if __name__ == "__main__":
     set_scenario_config(snakemake)
 
     update_config_from_wildcards(snakemake.config, snakemake.wildcards)
-    # parameters -----------------------------------------------------------
+
     years = snakemake.config["scenario"]["planning_horizons"]
     social_discountrate = snakemake.params.costs["social_discountrate"]
 
-    logger.info(
-        f"Concat networks of investment period {years} with social discount rate of {social_discountrate * 100}%"
-    )
 
-    # concat prepared networks of planning horizon to single network ------------
+    # concat prepared networks of planning horizon to single network
     network_paths = [snakemake.input.brownfield_network] + [
         snakemake.input[f"network_{year}"] for year in years[1:]
     ]
@@ -333,11 +333,11 @@ if __name__ == "__main__":
     # adjust stores to multi period investment
     adjust_stores(n)
 
-    # update meta
-    n.meta = dict(snakemake.config, **dict(wildcards=dict(snakemake.wildcards)))
-
     # update heat pump efficiency
     update_heat_pump_efficiency(n=n, years=years)
+
+    # update meta
+    n.meta = dict(snakemake.config, **dict(wildcards=dict(snakemake.wildcards)))
 
     # export network
     sanitize_custom_columns(n)
