@@ -281,10 +281,9 @@ def adjust_stores(n: pypsa.Network) -> None:
 
 def update_heat_pump_efficiency(n: pypsa.Network, years: list[int]) -> None:
     """
-    Update the efficiency of heat pumps from previous years to current year
-    (e.g. 2030 heat pumps receive 2040 heat pump COPs in 2030).
+    Give every heat pump the COP of the period it runs in.
 
-    Note: this also updates the efficiency of heat pumps in preceding years for previous years, which should have no effect (e.g. 2040 heat pumps receive 2030 COPs in 2030).
+    The COP improvements come from a forward temperature reduction.
 
     Parameters
     ----------
@@ -296,7 +295,7 @@ def update_heat_pump_efficiency(n: pypsa.Network, years: list[int]) -> None:
     Returns
     -------
     None
-        This function updates the efficiency in place and does not return a value.
+        Modifies network in place
     """
 
     efficiency = n.links_t.efficiency
