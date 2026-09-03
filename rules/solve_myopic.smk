@@ -209,7 +209,7 @@ rule solve_sector_network_myopic_mga:
     params:
         solving=config_provider("solving"),
         foresight=config_provider("foresight"),
-        country=config_provider("mga", "country"),
+        country=config_provider("focus_country"),
         constraint_factor=config_provider("mga", "constraint_factor"),
         slack_initial_fraction=config_provider(
             "mga", "slack_initial_fraction", default=1.0

@@ -10,6 +10,16 @@ run:
 # Pathway study
 foresight: myopic
 
+# The country the study is about, the one the summaries, evaluations and plots are
+# scoped to and the mga searches near optimal designs for
+focus_country: DE
+
+# How the co2 budget is applied:
+#   none     - one limit on the emissions of all countries together
+#   regional - one limit per country, each on the same share of its own 1990 emissions,
+#              so that abatement cannot be shifted abroad
+co2_constraint: regional
+
 clustering:
   temporal:
     # Reduction for faster computing
@@ -163,8 +173,6 @@ mga:
   # Linear increase over planning_horizons to prevent strong leaning early designs and infeasibilities
   slack_initial_fraction: 0.5
 
-  # Focus region for mga, foreign countries capacities are fixed 
-  country: DE
   # What the slack of the focus region is a share of:
   #   total     - cost of the whole system, the inherited fleet included
   #   expansion - what this horizon decides: opex and capex of expanded capacities
@@ -175,13 +183,7 @@ mga:
   # `csvs/unsolved.csv`. Off for a first run, which holds nothing yet.
   skip_unsolved: true
 
-  # Keep national objective from shifting emissions abroad:
-  #   none     - network-wide limit only (shifting open)
-  #   regional - one budget per country (share of its own 1990 emissions)
-  co2_constraint: regional
-
-
-  # For `country`:
+  # For `focus_country`:
   # Features to be evaluated in `evaluate_features`
   # Weights for `alternative_objectives`
   features:

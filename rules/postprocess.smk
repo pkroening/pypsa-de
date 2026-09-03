@@ -265,7 +265,7 @@ rule make_summary:
     resources:
         mem_mb=get_memory(8000),
     params:
-        country=config_provider("mga", "country"),
+        country=config_provider("focus_country"),
     message:
         "Creating optimization results summary statistics for {wildcards.planning_horizons}{wildcards.mga}"
     script:
@@ -399,7 +399,7 @@ rule evaluate_features:
         mem_mb=get_memory(10000),
     params:
         features=config_provider("mga", "features", default={}),
-        country=config_provider("mga", "country"),
+        country=config_provider("focus_country"),
         planning_horizons=config_provider("scenario", "planning_horizons"),
     message:
         "Measuring the features of the pathway{wildcards.mga} of {wildcards.clusters} clusters, {wildcards.opts} electric options and {wildcards.sector_opts} sector options"
@@ -460,7 +460,7 @@ rule evaluate_cost_recovery:
         mem_mb=get_memory(10000),
     params:
         objective_weights=mga_objective_weights,
-        country=config_provider("mga", "country"),
+        country=config_provider("focus_country"),
         planning_horizons=config_provider("scenario", "planning_horizons"),
     message:
         "Checking the cost recovery of the pathway{wildcards.mga} of {wildcards.clusters} clusters, {wildcards.opts} electric options and {wildcards.sector_opts} sector options"
@@ -491,7 +491,7 @@ rule make_pathway_summary:
     params:
         scenario=config_provider("scenario"),
         mga_wildcards=mga_run_wildcards,
-        country=config_provider("mga", "country"),
+        country=config_provider("focus_country"),
         projections=config_provider("mga", "projections", default={}),
         RDIR=RDIR,
     message:
@@ -567,7 +567,7 @@ rule plot_pathways:
     resources:
         mem_mb=get_memory(4000),
     params:
-        country=config_provider("mga", "country"),
+        country=config_provider("focus_country"),
     message:
         "Plotting near optimal capacity and cost pathways"
     script:
@@ -588,7 +588,7 @@ rule plot_features:
     resources:
         mem_mb=get_memory(4000),
     params:
-        country=config_provider("mga", "country"),
+        country=config_provider("focus_country"),
         features=config_provider("mga", "features", default={}),
     message:
         "Plotting the measured features of all near optimal pathways"
@@ -610,7 +610,7 @@ rule plot_projections:
     resources:
         mem_mb=get_memory(4000),
     params:
-        country=config_provider("mga", "country"),
+        country=config_provider("focus_country"),
         features=config_provider("mga", "features", default={}),
         projections=config_provider("mga", "projections", default={}),
     message:
@@ -633,7 +633,7 @@ rule plot_flexibility:
     resources:
         mem_mb=get_memory(4000),
     params:
-        country=config_provider("mga", "country"),
+        country=config_provider("focus_country"),
         features=config_provider("mga", "features", default={}),
         projections=config_provider("mga", "projections", default={}),
     message:
@@ -667,7 +667,7 @@ rule plot_balance_timeseries:
         plotting=config_provider("plotting"),
         snapshots=config_provider("snapshots"),
         drop_leap_day=config_provider("enable", "drop_leap_day"),
-        country=config_provider("mga", "country"),
+        country=config_provider("focus_country"),
     message:
         "Plotting energy balance time series{wildcards.mga} for {wildcards.clusters} clusters, {wildcards.opts} electric options, {wildcards.sector_opts} sector options and {wildcards.planning_horizons} planning horizons"
     script:
@@ -699,7 +699,7 @@ rule plot_heatmap_timeseries:
         plotting=config_provider("plotting"),
         snapshots=config_provider("snapshots"),
         drop_leap_day=config_provider("enable", "drop_leap_day"),
-        country=config_provider("mga", "country"),
+        country=config_provider("focus_country"),
     message:
         "Plotting heatmap time series visualization{wildcards.mga} for {wildcards.clusters} clusters, {wildcards.opts} electric options, {wildcards.sector_opts} sector options and {wildcards.planning_horizons} planning horizons"
     script:
@@ -801,6 +801,6 @@ rule plot_interactive_bus_balance:
         bus_name_pattern=config_provider(
             "plotting", "interactive_bus_balance", "bus_name_pattern"
         ),
-        country=config_provider("mga", "country"),
+        country=config_provider("focus_country"),
     script:
         scripts("plot_interactive_bus_balance.py")
