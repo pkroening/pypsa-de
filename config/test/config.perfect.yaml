@@ -20,7 +20,7 @@ snapshots:
 
 clustering:
   temporal:
-    resolution_sector: 24h
+    resolution_sector: 365seg  # 365/2*2
 
 scenario:
   clusters:
