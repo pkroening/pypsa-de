@@ -7,6 +7,7 @@ Concats pypsa networks of single investment periods to one network.
 
 import logging
 
+import numpy as np
 import pandas as pd
 import pypsa
 from pypsa.common import expand_series
@@ -149,10 +150,20 @@ def concat_networks(
     )
     n = pypsa.Network()
 
+    # the years a period stands for, the last one as many as the one before it
+    period_years = pd.Series(years, index=years).diff().shift(-1).ffill()
+
     previous_year = None
     for year, network_path in zip(years, network_paths):
         network = pypsa.Network(network_path)
         adjust_electricity_grid(network, year, years)
+
+        # a potential is the one of a year while `e_sum_max` and `e_sum_min` limit
+        # the whole horizon, so every period carries a generator of its own
+        generators = network.generators
+        limited = (generators.e_sum_max < np.inf) | (generators.e_sum_min > -np.inf)
+        generators.loc[limited, "lifetime"] = period_years[year]
+
         add_build_year_to_new_assets(network, year)
 
         # static ----------------------------------
@@ -225,11 +236,8 @@ def concat_networks(
 
         previous_year = year
 
-    # the last period is weighted as the one before it
     n.investment_periods = years
-    n.investment_period_weightings["years"] = (
-        n.investment_periods.to_series().diff().shift(-1).ffill()
-    )
+    n.investment_period_weightings["years"] = period_years
     n.investment_period_weightings["objective"] = get_investment_weighting(
         n.investment_period_weightings["years"], social_discountrate
     )
@@ -322,7 +330,6 @@ if __name__ == "__main__":
 
     years = snakemake.config["scenario"]["planning_horizons"]
     social_discountrate = snakemake.params.costs["social_discountrate"]
-
 
     # concat prepared networks of planning horizon to single network
     network_paths = [snakemake.input.brownfield_network] + [
