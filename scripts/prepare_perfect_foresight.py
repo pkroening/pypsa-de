@@ -390,75 +390,6 @@ def set_all_phase_outs(n: pypsa.Network, years: list[int]) -> None:
     n.remove("Link", remove_i)
 
 
-def set_carbon_constraints(
-    n: pypsa.Network, co2_budget: float | None, sector_opts: str
-) -> None:
-    """
-    Add global constraints for carbon emissions.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Network to add constraints to
-    co2_budget : float or None
-        CO2 budget in Gt CO2; if float, converted to t CO2
-    sector_opts : str
-        String of sector options separated by "-"
-
-    Returns
-    -------
-    pypsa.Network
-        Network with carbon constraints added
-    """
-    if co2_budget is not None and isinstance(co2_budget, float):
-        budget = co2_budget * 1e9  # convert to t CO2
-
-        logger.info(f"add carbon budget of {budget}")
-        n.add(
-            "GlobalConstraint",
-            "Budget",
-            type="Co2Budget",
-            carrier_attribute="co2_emissions",
-            sense="<=",
-            constant=budget,
-            investment_period=n.investment_periods[-1],
-        )
-
-        # drop other CO2 limits
-        drop_i = n.global_constraints[n.global_constraints.type == "co2_limit"].index
-        n.remove("GlobalConstraint", drop_i)
-
-        n.add(
-            "GlobalConstraint",
-            "carbon_neutral",
-            type="co2_limit",
-            carrier_attribute="co2_emissions",
-            sense="<=",
-            constant=0,
-            investment_period=n.investment_periods[-1],
-        )
-
-    # set minimum CO2 emission constraint to avoid too fast reduction
-    if "co2min" in sector_opts.split("-"):
-        emissions_1990 = 4.53693
-        emissions_2019 = 3.344096
-        target_2030 = 0.45 * emissions_1990
-        annual_reduction = (emissions_2019 - target_2030) / 11
-        first_year = n.snapshots.levels[0][0]
-        time_weightings = n.investment_period_weightings.loc[first_year, "years"]
-        co2min = emissions_2019 - ((first_year - 2019) * annual_reduction)
-        logger.info(f"add minimum emissions for {first_year} of {co2min} t CO2/a")
-        n.add(
-            "GlobalConstraint",
-            f"Co2Min-{first_year}",
-            type="Co2min",
-            carrier_attribute="co2_emissions",
-            sense=">=",
-            investment_period=first_year,
-            constant=co2min * 1e9 * time_weightings,
-        )
-
-
 def adjust_lvlimit(n: pypsa.Network) -> None:
     """
     Convert global constraints for single investment period to one uniform if
@@ -583,13 +514,6 @@ if __name__ == "__main__":
 
     # add H2 boiler
     add_H2_boilers(n)
-
-    # set carbon constraints
-    set_carbon_constraints(
-        n,
-        co2_budget=snakemake.config["co2_budget"],
-        sector_opts=snakemake.wildcards.sector_opts,
-    )
 
     # update meta
     n.meta = dict(snakemake.config, **dict(wildcards=dict(snakemake.wildcards)))
