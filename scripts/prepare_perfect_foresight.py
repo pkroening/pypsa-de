@@ -23,6 +23,10 @@ from scripts.add_existing_baseyear import add_build_year_to_new_assets
 
 logger = logging.getLogger(__name__)
 
+# statics a horizon reads for itself, a fuel price and an emission factor among them,
+# which belong to the period they were read for rather than to the asset carrying them
+PERIODIC = ["marginal_cost", "efficiency2"]
+
 logger.warning(
     "Running perfect foresight is not properly tested and may not work as expected. "
     "Use at your own risk!"
@@ -159,6 +163,7 @@ def concat_networks(
     # the years a period stands for, the last one as many as the one before it
     period_years = pd.Series(years, index=years).diff().shift(-1).ffill()
 
+    periodic: dict[tuple[str, str], dict[int, pd.Series]] = {}
     previous_year = None
     for year, network_path in zip(years, network_paths):
         network = pypsa.Network(network_path)
@@ -185,6 +190,11 @@ def concat_networks(
                 "StorageUnit",
             ]
         ]:
+            for attr in component.static.columns.intersection(PERIODIC):
+                periodic.setdefault((component.name, attr), {})[year] = (
+                    component.static[attr]
+                )
+
             missing = component.static.index.difference(
                 n.components[component.name].static.index
             )
@@ -241,6 +251,22 @@ def concat_networks(
             n.add("GlobalConstraint", constraints.index, **constraints)
 
         previous_year = year
+
+    # an asset every period shares keeps the static of the first one, so what changes
+    # between the horizons is written as the profile the periods make of it
+    period_of = n.snapshots.get_level_values("period")
+    for (name, attr), by_year in periodic.items():
+        values = pd.DataFrame(by_year).T.sort_index().ffill().bfill()
+        changing = values.columns[values.nunique() > 1]
+        if changing.empty:
+            continue
+
+        logger.info(f"{name}.{attr} varies over the horizon for {len(changing)} assets")
+        profile = values.loc[period_of, changing].set_axis(n.snapshots)
+        dynamic = n.components[name].dynamic
+        dynamic[attr] = pd.concat(
+            [dynamic[attr].drop(columns=changing, errors="ignore"), profile], axis=1
+        )
 
     n.investment_periods = years
     n.investment_period_weightings["years"] = period_years
