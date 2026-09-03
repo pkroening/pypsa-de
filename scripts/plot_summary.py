@@ -14,6 +14,7 @@ import pandas as pd
 
 from scripts._helpers import configure_logging, rename_techs, set_scenario_config
 from scripts.make_global_summary import LEVELS
+from scripts.mga.study import clean_columns
 from scripts.prepare_sector_network import co2_emissions_year
 
 logger = logging.getLogger(__name__)
@@ -271,7 +272,7 @@ def historical_emissions(countries):
     # https://www.eea.europa.eu/data-and-maps/data/national-emissions-reported-to-the-unfccc-and-to-the-eu-greenhouse-gas-monitoring-mechanism-16
     # downloaded 201228 (modified by EEA last on 201221)
     df = pd.read_csv(snakemake.input.co2, encoding="latin-1", low_memory=False)
-    df.loc[df["Year"] == "1985-1987", "Year"] = 1986
+    df.loc[df["Year"] == "1985-1987", "Year"] = "1986"
     df["Year"] = df["Year"].astype(int)
     df = df.set_index(
         ["Year", "Sector_name", "Country_code", "Pollutant_name"]
@@ -317,7 +318,7 @@ def historical_emissions(countries):
         .rename(index=pd.Series(e.index, e.values))
     )
 
-    co2_totals = (1 / 1e6) * co2_totals.groupby(level=0, axis=0).sum()  # Gton CO2
+    co2_totals = (1 / 1e6) * co2_totals.groupby(level=0).sum()  # Gton CO2
 
     co2_totals.loc["industrial non-elec"] = (
         co2_totals.loc["total energy"]
@@ -398,10 +399,26 @@ def plot_carbon_budget_distribution(input_eurostat, options):
         co2_cap *= e_1990
     else:
         supply_energy = pd.read_csv(
-            snakemake.input.balances, index_col=[0, 1, 2], header=[0, 1, 2, 3]
+            snakemake.input.balances,
+            index_col=list(range(3)),
+            header=list(range(n_header)),
         )
+        supply_energy.columns = clean_columns(supply_energy.columns)
+        # what the atmosphere takes up, the store holding it left out
         co2_cap = (
-            supply_energy.loc["co2"].droplevel(0).drop("co2").sum().unstack().T / 1e9
+            supply_energy.xs("co2", level="bus_carrier")
+            .drop("co2", level="carrier")
+            .sum()
+            .unstack("planning_horizon")
+            .T
+            / 1e9
+        )
+        # one line per run, the cost optimum carrying neither objective nor slack
+        runs = co2_cap.columns.to_frame(index=False)
+        co2_cap.columns = (
+            (runs.alternative_objectives + " " + runs.slack)
+            .str.strip()
+            .replace("", "cost-optimal")
         )
         co2_cap.rename(index=lambda x: int(x), inplace=True)
 
