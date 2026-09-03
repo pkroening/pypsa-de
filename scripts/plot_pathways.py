@@ -11,6 +11,7 @@ import pandas as pd
 
 from scripts._helpers import configure_logging, set_scenario_config
 from scripts.make_global_summary import LEVELS
+from scripts.mga.labels import TOTAL
 from scripts.mga.plot import (
     finalize,
     panel_grid,
@@ -31,19 +32,21 @@ STACKED_LEGEND = {"loc": "outside lower center", "ncol": 6, "fontsize": "small"}
 
 
 def _country_totals(
-    file_path: str, n_header: int, n_index: int, country: str, levels: list[str]
+    file_path: str,
+    n_header: int,
+    n_index: int,
+    country: str | None,
+    levels: list[str],
 ) -> pd.DataFrame:
-    """Sum the rows located in `country` per `levels`."""
+    """Sum the rows located in `country` per `levels`, all of them without one."""
     df = pd.read_csv(
         file_path,
         index_col=list(range(n_index)),
         header=list(range(n_header)),
     )
-    totals = (
-        df[df.index.get_level_values("location").str.startswith(country)]
-        .groupby(level=levels, sort=False)
-        .sum()
-    )
+    if country:
+        df = df[df.index.get_level_values("location").str.startswith(country)]
+    totals = df.groupby(level=levels, sort=False).sum()
     totals.columns = clean_columns(totals.columns)
 
     # Technologies absent from the country would only yield flat zero lines
@@ -62,11 +65,15 @@ def _plot_stacked(
 def _plot_pathways(
     quantities: dict[str, pd.DataFrame],
     prop: str,
-    country: str,
+    country: str | None,
     save_path: Path,
     stacked: bool = False,
 ):
     """Plot the near optimal pathways of every quantity, keyed by its subdirectory."""
+    # the run keeps its directory even where it holds nothing to plot
+    save_path.mkdir(parents=True, exist_ok=True)
+    region = country or TOTAL
+
     study = Study.spanned_by(next(iter(quantities.values())).columns)
     if not study.spans_alternatives:
         logger.warning(f"No near optimal solutions found for {prop}, skipping plots.")
@@ -100,10 +107,10 @@ def _plot_pathways(
                     study.objectives,
                     study.slacks,
                     study.slack_range,
-                    country,
+                    region,
                     ylabel,
                     save_dir,
-                    f"{run_str}-{'_'.join(row)}_{country}.png",
+                    f"{run_str}-{'_'.join(row)}_{region}.png",
                 )
 
             if not stacked:
@@ -124,24 +131,26 @@ def _plot_pathways(
                     frame,
                     stack_labels,
                     stack_colors,
-                    f"{country} - {scenario} {slack_label}",
+                    f"{region} - {scenario} {slack_label}",
                     ylabel,
                     save_dir / "stacked",
-                    f"{run_str}-{scenario}_{slack_label}_{country}.png",
+                    f"{run_str}-{scenario}_{slack_label}_{region}.png",
                 )
 
     for fig, _ in filter(None, (obj_figure, slack_figure, stack_figure)):
         plt.close(fig)
 
 
-def plot_capacities(file_path: str, n_header: int, country: str, save_path: Path):
+def plot_capacities(
+    file_path: str, n_header: int, country: str | None, save_path: Path
+):
     totals = _country_totals(
         file_path, n_header, 3, country, levels=["component", "carrier"]
     )
     _plot_pathways({"": totals}, "capacities", country, save_path)
 
 
-def plot_costs(file_path: str, n_header: int, country: str, save_path: Path):
+def plot_costs(file_path: str, n_header: int, country: str | None, save_path: Path):
     totals = _country_totals(
         file_path, n_header, 4, country, levels=["cost", "component", "carrier"]
     )
@@ -179,7 +188,7 @@ if __name__ == "__main__":
     configure_logging(snakemake)
     set_scenario_config(snakemake)
 
-    # Currently, breaks for default (intended)
+    # a study without a country of interest plots the whole network
     country = snakemake.params.country
 
     n_header = len(LEVELS)
