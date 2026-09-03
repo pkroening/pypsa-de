@@ -29,6 +29,7 @@ logger.warning(
     "Use at your own risk!"
 )
 
+
 # helper functions ---------------------------------------------------
 def get_missing(df: pd.DataFrame, n: pypsa.Network, c: str) -> pd.DataFrame:
     """
@@ -315,19 +316,22 @@ def adjust_stores(n: pypsa.Network) -> None:
     n.stores.loc[cyclic_i, "e_cyclic_per_period"] = True
     n.stores.loc[cyclic_i, "e_cyclic"] = False
     # non cyclic store assumptions
-    non_cyclic_store = ["co2", "co2 stored", "solid biomass", "biogas", "EV battery"]
-    co2_i = n.stores[n.stores.carrier.isin(non_cyclic_store)].index
-    n.stores.loc[co2_i, "e_cyclic_per_period"] = False
-    n.stores.loc[co2_i, "e_cyclic"] = False
-    # e_initial at beginning of each investment period
-    e_initial_store = ["solid biomass", "biogas"]
-    co2_i = n.stores[n.stores.carrier.isin(e_initial_store)].index
-    n.stores.loc[co2_i, "e_initial_per_period"] = True
-    # n.stores.loc[co2_i, "e_initial"] *= 10
-    # n.stores.loc[co2_i, "e_nom"] *= 10
-    e_initial_store = ["co2 stored"]
-    co2_i = n.stores[n.stores.carrier.isin(e_initial_store)].index
-    n.stores.loc[co2_i, "e_initial_per_period"] = True
+    non_cyclic_store = [
+        "co2",
+        "co2 stored",
+        "co2 sequestered",
+        "solid biomass",
+        "biogas",
+        "EV battery",
+    ]
+    non_cyclic_i = n.stores[n.stores.carrier.isin(non_cyclic_store)].index
+    n.stores.loc[non_cyclic_i, "e_cyclic_per_period"] = False
+    n.stores.loc[non_cyclic_i, "e_cyclic"] = False
+    # e_initial at beginning of each investment period, the potentials they are
+    # limited against are the ones of a year, see `add_co2_sequestration_limit`
+    e_initial_store = ["solid biomass", "biogas", "co2 stored", "co2 sequestered"]
+    e_initial_i = n.stores[n.stores.carrier.isin(e_initial_store)].index
+    n.stores.loc[e_initial_i, "e_initial_per_period"] = True
 
 
 def set_phase_out(
