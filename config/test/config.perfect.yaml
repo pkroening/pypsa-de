@@ -39,9 +39,3 @@ solving:
     "gurobi-default":
       threads: 12
 
-plotting:
-  costs_max: 1000
-  costs_threshold: 0.0000001
-  energy_max:
-  energy_min:
-  energy_threshold: 0.000001
