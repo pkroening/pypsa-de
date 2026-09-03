@@ -75,46 +75,10 @@ def get_investment_weighting(time_weighting: pd.Series, r: float = 0.01) -> pd.S
     )
 
 
-def hvdc_transport_model(n: pypsa.Network) -> None:
-    """
-    Convert AC lines to DC links for multi-decade optimisation with line
-    expansion.
-
-    Losses of DC links are assumed to be 3% per 1000km
-    """
-
-    logger.info("Convert AC lines to DC links to perform multi-decade optimisation.")
-
-    n.add(
-        "Link",
-        n.lines.index,
-        bus0=n.lines.bus0,
-        bus1=n.lines.bus1,
-        p_nom_extendable=True,
-        p_nom=n.lines.s_nom,
-        p_nom_min=n.lines.s_nom,
-        p_min_pu=-1,
-        efficiency=1 - 0.03 * n.lines.length / 1000,
-        marginal_cost=0,
-        carrier="DC",
-        length=n.lines.length,
-        capital_cost=n.lines.capital_cost,
-    )
-
-    # Remove AC lines
-    logger.info("Removing AC lines")
-    lines_rm = n.lines.index
-    n.remove("Line", lines_rm)
-
-    # Set efficiency of all DC links to include losses depending on length
-    n.links.loc[n.links.carrier == "DC", "efficiency"] = (
-        1 - 0.03 * n.links.loc[n.links.carrier == "DC", "length"] / 1000
-    )
-
-
 def adjust_electricity_grid(n: pypsa.Network, year: int, years: list[int]) -> None:
     """
     Adjust electricity grid for multi-decade optimization.
+    A grid that is not expanded keeps its AC physics
 
     Parameters
     ----------
@@ -131,14 +95,33 @@ def adjust_electricity_grid(n: pypsa.Network, year: int, years: list[int]) -> No
         Modifies network in place
     """
     n.lines["carrier"] = "AC"
-    links_i = n.links[n.links.carrier == "DC"].index
-    if n.lines.s_nom_extendable.any() or n.links.loc[links_i, "p_nom_extendable"].any():
-        hvdc_transport_model(n)
-        links_i = n.links[n.links.carrier == "DC"].index
-        n.links.loc[links_i, "lifetime"] = 100
-        if year != years[0]:
-            n.links.loc[links_i, "p_nom_min"] = 0
-            n.links.loc[links_i, "p_nom"] = 0
+    if n.lines.s_nom_extendable.any():
+        logger.info(
+            "Convert AC lines to DC links to perform multi-decade optimisation."
+        )
+
+        n.add(
+            "Link",
+            n.lines.index,
+            bus0=n.lines.bus0,
+            bus1=n.lines.bus1,
+            p_nom_extendable=True,
+            p_nom=n.lines.s_nom,
+            p_nom_min=n.lines.s_nom,
+            p_min_pu=-1,
+            # Assumption: DC Link losses are assumed to be 3% per 1000km
+            efficiency=1 - 0.03 * n.lines.length / 1000,
+            marginal_cost=0,
+            carrier="DC",
+            length=n.lines.length,
+            capital_cost=n.lines.capital_cost,
+        )
+        n.remove("Line", n.lines.index)
+
+        dc_i = n.links.index[n.links.carrier == "DC"]
+        n.links.loc[dc_i, "lifetime"] = 100
+        if year > min(years):
+            n.links.loc[dc_i, ["p_nom", "p_nom_min"]] = 0
 
 
 # --------------------------------------------------------------------
