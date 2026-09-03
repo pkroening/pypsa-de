@@ -96,7 +96,7 @@ renewable:
 
 clustering:
   temporal:
-    resolution_sector: 8760h
+    resolution_sector: 24h
 
 industry:
   St_primary_fraction:
