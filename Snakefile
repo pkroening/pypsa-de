@@ -245,9 +245,16 @@ rule all:
         expand(RESULTS + "csvs/cost_recovery.csv", run=config["run"]["name"]),
         expand(RESULTS + "figures/costs/pathways", run=config["run"]["name"]),
         expand(RESULTS + "figures/capacities/pathways", run=config["run"]["name"]),
-        expand(RESULTS + "figures/features", run=config["run"]["name"]),
-        expand(RESULTS + "figures/projections", run=config["run"]["name"]),
-        expand(RESULTS + "figures/flexibility", run=config["run"]["name"]),
+        lambda w: expand(
+            [
+                RESULTS + "figures/features",
+                RESULTS + "figures/projections",
+                RESULTS + "figures/flexibility",
+            ]
+            if config_provider("mga", "features", default={})(w)
+            else [],
+            run=config["run"]["name"],
+        ),
 
 
 rule create_scenarios:
