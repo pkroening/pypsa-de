@@ -13,8 +13,8 @@ Your main task here is to aid me with coding.
 This is a fork of PyPSA-Eur.
 I work on the `thesis` branch; `master` tracks upstream and is merged in periodically.
 We will not merge `thesis` into `master`.
-`feat-perfect-foresight` branches off `thesis` and makes the perfect foresight run of
-upstream work, the mga left out of it for now.
+The perfect foresight run of upstream, unmaintained there, was made to work and lives
+on `thesis` as of 2026-09-03; the mga is left out of it for now.
 
 Changes to upstream Python scripts small and localized.
 Adapting existing rules of postprocessing and collection to the mga run is desired.
@@ -82,6 +82,7 @@ Upstream files carrying thesis modifications:
   `scripts/prepare_sector_network.py`,
   `scripts/add_existing_baseyear.py`,
   `scripts/add_brownfield.py`,
+  `scripts/prepare_perfect_foresight.py`,
   `scripts/solve_network.py`,
 - Summaries and plots:
   `scripts/make_summary.py`,
@@ -97,7 +98,8 @@ Upstream files carrying thesis modifications:
 A perfect foresight run solves all planning horizons at once and its result is split
 back into one network per horizon, see `split_perfect_foresight`, so that the
 postprocessing reads a pathway the same way for either foresight. The `{mga}` wildcard
-is not threaded through the perfect foresight rules yet.
+is not threaded through the perfect foresight rules yet, so a study is myopic and a
+perfect foresight run holds the cost optimal pathway alone.
 
 ## Environment
 
