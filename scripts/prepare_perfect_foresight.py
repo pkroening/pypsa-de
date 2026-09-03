@@ -75,24 +75,6 @@ def get_investment_weighting(time_weighting: pd.Series, r: float = 0.01) -> pd.S
     )
 
 
-def add_year_to_constraints(n: pypsa.Network, baseyear: int) -> None:
-    """
-    Add investment period to global constraints and rename index.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-    baseyear : int
-        year in which optimized assets are built
-    """
-
-    for c in n.components[["GlobalConstraint"]]:
-        if c.static.empty:
-            continue
-        c.static["investment_period"] = baseyear
-        c.static.rename(index=lambda x: x + "-" + str(baseyear), inplace=True)
-
-
 def hvdc_transport_model(n: pypsa.Network) -> None:
     """
     Convert AC lines to DC links for multi-decade optimisation with line
@@ -247,12 +229,13 @@ def concat_networks(
 
         n.snapshot_weightings.loc[year, :] = network.snapshot_weightings.values
 
-        # (3) global constraints
-        for component in network.components[["GlobalConstraint"]]:
-            if component.static.empty:
-                continue
-            add_year_to_constraints(network, year)
-            n.add(component.name, component.static.index, **component.static)
+        # global constraints ------------------------------------------
+        constraints = network.global_constraints.rename(
+            index=lambda name: f"{name}-{year}"
+        )
+        if not constraints.empty:
+            constraints["investment_period"] = year
+            n.add("GlobalConstraint", constraints.index, **constraints)
 
     # set investment periods
     n.investment_periods = n.snapshots.levels[0]
