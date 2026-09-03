@@ -297,34 +297,54 @@ def cost_row_factor(constraint_factor: float | None) -> float:
     return 2e-3 if constraint_factor is None else float(constraint_factor)
 
 
-def add_headroom(value: float, slack: float, base: float | None = None) -> float:
+def add_headroom(value: float, slack: float) -> float:
     """
-    Relax a bound by a share of a magnitude.
+    Relax a bound by a share of its magnitude.
 
     The headroom is taken off the magnitude rather than scaling the value: once the
     quantity is negative, a country being a net carbon sink or earning on its
     dispatch, a factor on the bound would push it further down and tighten the
     constraint instead of loosening it.
 
-    The share is of `value` itself unless another amount is named, which is what lets a
-    cost bound stay the cost of the whole system while the budget on top of it is a
-    share of the part of that cost this horizon still decides, see `slack_base`.
+    The share is of the value itself, whichever cost that value is: `cost_base` picks
+    the quantity the row and its bound are both built from, see `slack_base`, so there
+    is never a share of one amount granted on top of another.
 
     Parameters
     ----------
     value : float
         Cost-optimal level of the quantity
     slack : float
-        Share of a magnitude to grant on top
-    base : float | None
-        Amount the share is of, or None to take it off `value`
+        Share of its magnitude to grant on top
 
     Returns
     -------
     float
         Relaxed bound
     """
-    return value + slack * abs(value if base is None else base)
+    return value + slack * abs(value)
+
+
+def resolve_cost_base(cost_base: str | None) -> str:
+    """
+    Name the cost a run is held near the optimum of, defaulting to the whole of it.
+
+    Parameters
+    ----------
+    cost_base : str | None
+        One of `COST_BASES`, or None for `total`
+
+    Returns
+    -------
+    str
+        The name, checked against `COST_BASES`
+    """
+    base = TOTAL_COST if cost_base is None else str(cost_base)
+    if base not in COST_BASES:
+        raise ValueError(
+            f"Unknown cost base {cost_base!r}, expected one of {list(COST_BASES)}."
+        )
+    return base
 
 
 def slack_base(
@@ -334,7 +354,7 @@ def slack_base(
     cost_base: str | None,
 ) -> float:
     """
-    The amount of the cost optimum the slack of a run is a share of.
+    The cost of the optimum a run is held near, and the amount its slack is a share of.
 
     `total` is the cost of the whole system, capital and operational, the fleet
     inherited from the horizons before included. Under myopic foresight most of that
@@ -347,9 +367,12 @@ def slack_base(
     The budget is then a share of the decision rather than of its history, which is the
     tighter reading of near-optimality and the one comparable across horizons.
 
-    Only the size of the budget changes with this: the bound stays the cost of the whole
-    system either way, and what is already built is a constant of both the row and its
-    right hand side, see `set_mga_constraints`.
+    The name picks the quantity on both sides at once: the row measures what the base
+    names, see `sunk_cost`, and the bound is that same cost of the cost optimum with the
+    slack on top. Naming one on the row and another on the budget would hold a run to
+    the total cost of a pathway it is not on, its own inherited fleet charged against a
+    bound read off a fleet that was never built, which is an amount of capital, not a
+    deviation, see `set_mga_constraints`.
 
     Parameters
     ----------
@@ -365,16 +388,43 @@ def slack_base(
     Returns
     -------
     float
-        Amount the slack is a share of
+        Cost of the optimum on the scale the base names
     """
-    base = TOTAL_COST if cost_base is None else str(cost_base)
-    if base == TOTAL_COST:
+    if resolve_cost_base(cost_base) == TOTAL_COST:
         return capex.sum() + opex.sum()
-    if base == EXPANSION_COST:
-        return expanded_capex.sum() + opex.sum()
-    raise ValueError(
-        f"Unknown cost base {cost_base!r}, expected one of {list(COST_BASES)}."
-    )
+    return expanded_capex.sum() + opex.sum()
+
+
+def sunk_cost(installed_capex: pd.Series, cost_base: str | None) -> float:
+    """
+    What the row leaves out of the capital cost of the network to be optimized.
+
+    Nothing on `total`, whose row is the cost of the whole system. On `expansion` the
+    capacity that already stands, `n.statistics.installed_capex` read off `p_nom` and so
+    available before the network is solved: taking it off the capital cost leaves what
+    this horizon adds, the counterpart of the `expanded_capex` the bound is read off.
+
+    Subtracting it covers an extendable asset that carries capacity already, a line the
+    horizon may widen but not tear down, whose existing width is no decision of its own
+    and is not what `n.statistics.expanded_capex` counts either. A non-extendable asset
+    cancels against its own capacity and drops out, which is what leaves the row over
+    the expansion alone.
+
+    Parameters
+    ----------
+    installed_capex : pd.Series
+        Capital cost of the capacity standing in the network to be optimized
+    cost_base : str | None
+        One of `COST_BASES`, or None for `total`
+
+    Returns
+    -------
+    float
+        Amount to take off the capital cost of the row
+    """
+    if resolve_cost_base(cost_base) == TOTAL_COST:
+        return 0.0
+    return float(installed_capex.sum())
 
 
 def set_mga_constraints(
@@ -389,17 +439,23 @@ def set_mga_constraints(
     """
     Constrain the system costs to stay within the slack around the cost optimum.
 
-    The country the study is about gets one row over its capital and operational costs,
-    bounded by `slack` of what `cost_base` names, see `slack_base`. The row itself is
-    the cost of the whole system whichever base that is: the inherited fleet moves no
-    decision variable and sits as a constant on both sides, so the base sets how much
-    the run may spend on top of its cost optimum, not what the row measures. In every foreign country only dispatch is a decision, its
+    The country the study is about gets one row over the cost `cost_base` names, bounded
+    by that same cost of the cost optimum with `slack` on top, see `slack_base`. On
+    `expansion` the capacity already standing is taken off the row as well as off the
+    bound, see `sunk_cost`, so a run is held to what this horizon decides and is not
+    charged for a fleet it inherited under an earlier budget. Charging it would measure
+    the pathway against a cost optimum that never built that fleet, which reads a
+    difference in capital as a deviation and turns a horizon infeasible the more its
+    predecessors deviated. In every foreign country only dispatch is a decision, its
     capacities being fixed to the cost optimum, so those are bounded by
     `slack_foreign` rather than by `slack`. The two measure different things: `slack`
     is the room the country gets to deviate, `slack_foreign` is the room a neighbour
     needs to serve what the country shifts across the border. Tying them together caps
     a national objective by how much redispatch its neighbours can afford, which is not
     the near-optimality the study is about. Falls back to `slack` when the key is unset.
+
+    A foreign row is its operational cost either way, which is already all its dispatch
+    decides, so `cost_base` leaves it alone.
 
     The foreign countries get a row each rather than one over all of them: on a shared
     row a neighbour may run far past its own cost optimum as long as another neighbour
@@ -443,7 +499,7 @@ def set_mga_constraints(
     constraint_factor : float | None
         Scaling of the rows, see `cost_row_factor`
     cost_base : str | None
-        Amount of the cost optimum the slack of the country is a share of, one of
+        Cost of the country the row is built over and the slack is a share of, one of
         `COST_BASES`, or None for the total system cost
     """
     m = n.model
@@ -452,17 +508,17 @@ def set_mga_constraints(
     slack_foreign = slack if slack_foreign is None else float(slack_foreign)
 
     def calc_bound(capex: pd.Series, opex: pd.Series, expanded: pd.Series) -> float:
-        # Covers what is already built as well; that part is the constant term of the
-        # expressions and linopy takes it off the bound when it builds the row
-        bound = capex.sum() + opex.sum()
+        # On `total` this covers what is already built as well; that part is the
+        # constant term of the expressions and linopy takes it off the bound when it
+        # builds the row. On `expansion` `sunk_cost` takes it off the row instead
+        bound = slack_base(capex, opex, expanded, cost_base)
         if bound < 0:
             raise ValueError("Near cost optimal bound is negative.")
-        base = slack_base(capex, opex, expanded, cost_base)
         logger.info(
-            f"Slack of {slack} on the {cost_base or TOTAL_COST} cost of "
-            f"{base:.3e} EUR/a, over a cost optimum of {bound:.3e} EUR/a."
+            f"Slack of {slack} on the {resolve_cost_base(cost_base)} cost of "
+            f"{bound:.3e} EUR/a."
         )
-        return add_headroom(bound, slack, base)
+        return add_headroom(bound, slack)
 
     # Get cost-optimal network and values
     n_opt = pypsa.Network(network_opt)
@@ -470,6 +526,10 @@ def set_mga_constraints(
     capex = n_opt.statistics.capex(**stats)
     opex = n_opt.statistics.opex(**stats)
     expanded_capex = n_opt.statistics.expanded_capex(**stats)
+
+    # Read off the network to be optimized, not off the cost optimum: the fleet a
+    # pathway carries is its own, see `sunk_cost`
+    installed_capex = n.statistics.installed_capex(**stats)
 
     # Costs of the network to be optimized, grouped like the statistics above
     capex_expr = build_cost_expression(n, "capex")
@@ -480,6 +540,7 @@ def set_mga_constraints(
         capex_home, _ = split_df_by_country(capex, country)
         opex_home, opex_foreign = split_df_by_country(opex, country)
         expanded_home, _ = split_df_by_country(expanded_capex, country)
+        installed_home, _ = split_df_by_country(installed_capex, country)
         capex_expr_home, capex_expr_foreign = split_expression_by_country(
             capex_expr, country
         )
@@ -494,7 +555,9 @@ def set_mga_constraints(
 
         constraints = {
             f"{NEAR_COST_OPTIMALITY}_{country}": (
-                capex_expr_home.sum() + opex_expr_home.sum(),
+                capex_expr_home.sum()
+                + opex_expr_home.sum()
+                - sunk_cost(installed_home, cost_base),
                 calc_bound(capex_home, opex_home, expanded_home),
                 NEAR_COST_OPTIMALITY,
             )
@@ -517,7 +580,9 @@ def set_mga_constraints(
     else:
         constraints = {
             NEAR_COST_OPTIMALITY: (
-                capex_expr.sum() + opex_expr.sum(),
+                capex_expr.sum()
+                + opex_expr.sum()
+                - sunk_cost(installed_capex, cost_base),
                 calc_bound(capex, opex, expanded_capex),
                 NEAR_COST_OPTIMALITY,
             )
