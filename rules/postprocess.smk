@@ -503,12 +503,12 @@ rule make_pathway_summary:
         ),
     output:
         summary=RESULTS + "csvs/{kind}.csv",
-    wildcard_constraints:
-        kind="features|constraints|cost_recovery",
     log:
         logs("make_pathway_summary/{kind}.log"),
     benchmark:
         benchmarks("make_pathway_summary/{kind}")
+    wildcard_constraints:
+        kind="features|constraints|cost_recovery",
     localrule: True
     threads: 1
     resources:
@@ -787,7 +787,8 @@ rule plot_cop_profiles:
     input:
         cop_profiles=resources("cop_profiles_base_s_{clusters}_{planning_horizons}.nc"),
     output:
-        html=RESULTS + "figures/heat_sources/cop_profiles/wildcards-{clusters}_{planning_horizons}.html",
+        html=RESULTS
+        + "figures/heat_sources/cop_profiles/wildcards-{clusters}_{planning_horizons}.html",
     log:
         logs("plot_cop_profiles/wildcards-{clusters}_{planning_horizons}.log"),
     benchmark:
