@@ -1102,9 +1102,10 @@ def add_import_limit_constraint(n: pypsa.Network, sns: pd.DatetimeIndex):
     """
     Add constraint for limiting green energy imports (synthetic and biomass).
     Does not include fossil fuel imports.
-    """
 
-    nyears = n.snapshot_weightings.generators.sum() / 8760
+    A quota is the one of a year, so a pathway holds every investment period to its
+    own rather than letting the horizon shift the imports between them.
+    """
 
     import_links = n.links.loc[n.links.carrier.str.contains("import")].index
     import_gens = n.generators.loc[n.generators.carrier.str.contains("import")].index
@@ -1115,19 +1116,32 @@ def add_import_limit_constraint(n: pypsa.Network, sns: pd.DatetimeIndex):
     if (import_links.empty and import_gens.empty) or not np.isfinite(limit):
         return
 
-    weightings = n.snapshot_weightings.loc[sns, "generators"]
-
     # everything needs to be in MWh_fuel
     eff = n.links.loc[import_links, "efficiency"]
 
-    p_gens = n.model["Generator-p"].loc[sns, import_gens]
-    p_links = n.model["Link-p"].loc[sns, import_links]
+    if n._multi_invest:
+        period_of = sns.get_level_values("period")
+        windows = {
+            f"import_limit-{period}": (
+                sns[period_of == period],
+                n.snapshot_weightings.generators.loc[period].sum() / 8760,
+            )
+            for period in n.investment_periods
+        }
+    else:
+        windows = {"import_limit": (sns, n.snapshot_weightings.generators.sum() / 8760)}
 
-    lhs = (p_gens * weightings).sum() + (p_links * eff * weightings).sum()
+    for name, (window, nyears) in windows.items():
+        weightings = n.snapshot_weightings.loc[window, "generators"]
 
-    rhs = limit * 1e6 * nyears
+        p_gens = n.model["Generator-p"].loc[window, import_gens]
+        p_links = n.model["Link-p"].loc[window, import_links]
 
-    n.model.add_constraints(lhs, limit_sense, rhs, name="import_limit")
+        lhs = (p_gens * weightings).sum() + (p_links * eff * weightings).sum()
+
+        rhs = limit * 1e6 * nyears
+
+        n.model.add_constraints(lhs, limit_sense, rhs, name=name)
 
 
 def add_co2_atmosphere_constraint(n, snapshots):
