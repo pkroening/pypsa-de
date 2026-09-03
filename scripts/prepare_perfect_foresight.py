@@ -252,15 +252,11 @@ def adjust_stores(n: pypsa.Network) -> None:
 
     Returns
     -------
-    pypsa.Network
-        Network with adjusted store settings
+    None
+        Modifies network in place
     """
-    # cyclic constraint
-    cyclic_i = n.stores[n.stores.e_cyclic].index
-    n.stores.loc[cyclic_i, "e_cyclic_per_period"] = True
-    n.stores.loc[cyclic_i, "e_cyclic"] = False
-    # non cyclic store assumptions
-    non_cyclic_store = [
+    # the carriers whose stores accumulate rather than cycle within a period
+    accumulating = [
         "co2",
         "co2 stored",
         "co2 sequestered",
@@ -268,14 +264,15 @@ def adjust_stores(n: pypsa.Network) -> None:
         "biogas",
         "EV battery",
     ]
-    non_cyclic_i = n.stores[n.stores.carrier.isin(non_cyclic_store)].index
-    n.stores.loc[non_cyclic_i, "e_cyclic_per_period"] = False
-    n.stores.loc[non_cyclic_i, "e_cyclic"] = False
-    # e_initial at beginning of each investment period, the potentials they are
-    # limited against are the ones of a year, see `add_co2_sequestration_limit`
-    e_initial_store = ["solid biomass", "biogas", "co2 stored", "co2 sequestered"]
-    e_initial_i = n.stores[n.stores.carrier.isin(e_initial_store)].index
-    n.stores.loc[e_initial_i, "e_initial_per_period"] = True
+    # the ones of them starting each period over, the potentials they are limited
+    # against being the ones of a year, see `add_co2_sequestration_limit`
+    per_period = ["solid biomass", "biogas", "co2 stored", "co2 sequestered"]
+
+    n.stores["e_cyclic_per_period"] = n.stores.e_cyclic & ~n.stores.carrier.isin(
+        accumulating
+    )
+    n.stores["e_cyclic"] = False
+    n.stores["e_initial_per_period"] = n.stores.carrier.isin(per_period)
 
 
 def update_heat_pump_efficiency(n: pypsa.Network, years: list[int]) -> None:
