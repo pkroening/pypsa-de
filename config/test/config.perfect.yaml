@@ -17,8 +17,6 @@ countries:
 scenario:
   clusters:
   - 6
-  sector_opts:
-  - ''
   planning_horizons:
   - 2030
   - 2040
@@ -28,75 +26,10 @@ snapshots:
   start: "2013-03-01"
   end: "2013-03-08"
 
-electricity:
-
-  extendable_carriers:
-    Generator: [OCGT]
-    StorageUnit: [battery]
-    Store: [H2]
-    Link: [H2 pipeline]
-
-  renewable_carriers: [solar, solar-hsat, onwind, offwind-ac, offwind-dc, offwind-float]
-
-sector:
-  min_part_load_fischer_tropsch: 0
-  min_part_load_methanolisation: 0
-  solid_biomass_import:
-    enable: true
-  district_heating:
-    ptes:
-      supplemental_heating:
-        enable: true
-        booster_heat_pump: true
-    ates:
-      enable: true
-  heat_pump_sources:
-    urban central:
-    - air
-    - ptes
-    - river_water
-    - sea_water
-    - geothermal
-    urban decentral:
-    - air
-    rural:
-    - air
-    - ground
-  hydrogen_turbine: false
-  regional_oil_demand: false
-  regional_co2_sequestration_potential:
-    enable: false
-  co2_spatial: false
-  co2_network: false
-  methanol:
-    methanol_to_power:
-      ocgt: false
-    biomass_to_methanol: false
-  ammonia: false
-  biomass_spatial: false
-  biomass_to_liquid: false
-  electrobiofuels: false
-
-
-renewable:
-  offwind-ac:
-    max_depth: false
-  offwind-dc:
-    max_depth: false
-  offwind-float:
-    max_depth: false
-    min_depth: false
 
 clustering:
   temporal:
     resolution_sector: 24h
-
-industry:
-  St_primary_fraction:
-    2020: 0.8
-    2030: 0.6
-    2040: 0.5
-    2050: 0.4
 
 solving:
   mem: 8000
