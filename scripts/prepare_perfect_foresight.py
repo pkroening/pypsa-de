@@ -78,7 +78,11 @@ def get_investment_weighting(time_weighting: pd.Series, r: float = 0.01) -> pd.S
 def adjust_electricity_grid(n: pypsa.Network, year: int, years: list[int]) -> None:
     """
     Adjust electricity grid for multi-decade optimization.
-    A grid that is not expanded keeps its AC physics
+
+    Vintages of a line run in parallel on the same reactance, so the cycle
+    constraints of a period give each of them the same flow and the smallest one
+    caps them all. An expanded grid therefore trades its AC physics for DC links it
+    can vintage, while a grid that is not expanded needs none and keeps its lines.
 
     Parameters
     ----------
@@ -127,7 +131,6 @@ def adjust_electricity_grid(n: pypsa.Network, year: int, years: list[int]) -> No
             n.links.loc[dc_i, ["p_nom", "p_nom_min"]] = 0
 
 
-# --------------------------------------------------------------------
 def concat_networks(
     years: list[int], network_paths: list[str], social_discountrate: float
 ) -> pypsa.Network:
@@ -169,7 +172,7 @@ def concat_networks(
 
         add_build_year_to_new_assets(network, year)
 
-        # static ----------------------------------
+        # static
         for component in network.components[
             [
                 "Bus",
@@ -190,7 +193,7 @@ def concat_networks(
 
             n.add(component.name, missing, **component.static.loc[missing])
 
-        # time variant --------------------------------------------------
+        # dynamic
         network_sns = pd.MultiIndex.from_product([[year], network.snapshots])
         snapshots = n.snapshots.drop("now", errors="ignore").union(network_sns)
         n.set_snapshots(snapshots)
@@ -229,7 +232,7 @@ def concat_networks(
 
         n.snapshot_weightings.loc[year, :] = network.snapshot_weightings.values
 
-        # global constraints ------------------------------------------
+        # global constraints
         constraints = network.global_constraints.rename(
             index=lambda name: f"{name}-{year}"
         )
@@ -254,10 +257,11 @@ def concat_networks(
 
 def adjust_stores(n: pypsa.Network) -> None:
     """
-    Adjust store behavior for multi-year optimization.
+    Sort the stores into the ones cycling, accumulating and restarting per period.
 
-    Ensures stores behave cyclically over one year and not whole modeling horizon.
-    Sets appropriate flags for different types of stores.
+    A store cycles over a period rather than over the whole horizon, unless its
+    carrier accumulates across the periods or it holds a budget of a year, which it
+    is given again at the start of every period.
 
     Parameters
     ----------
