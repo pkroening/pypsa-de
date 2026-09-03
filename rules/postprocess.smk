@@ -21,6 +21,7 @@ rule plot_base_network:
     script:
         scripts("plot_base_network.py")
 
+
 rule plot_power_network_clustered:
     input:
         network=resources("networks/base_s_{clusters}.nc"),
@@ -38,6 +39,7 @@ rule plot_power_network_clustered:
         "Plotting clustered power network for {wildcards.clusters} clusters"
     script:
         scripts("plot_power_network_clustered.py")
+
 
 rule plot_power_network:
     input:
@@ -66,6 +68,7 @@ rule plot_power_network:
     script:
         scripts("plot_power_network.py")
 
+
 rule plot_hydrogen_network:
     input:
         network=RESULTS
@@ -93,6 +96,7 @@ rule plot_hydrogen_network:
     script:
         scripts("plot_hydrogen_network.py")
 
+
 rule plot_gas_network:
     input:
         network=RESULTS
@@ -118,6 +122,7 @@ rule plot_gas_network:
         "Plotting methane network{wildcards.mga} for {wildcards.clusters} clusters, {wildcards.opts} electric options, {wildcards.sector_opts} sector options and {wildcards.planning_horizons} planning horizon"
     script:
         scripts("plot_gas_network.py")
+
 
 rule plot_balance_map:
     input:
@@ -146,6 +151,7 @@ rule plot_balance_map:
     script:
         scripts("plot_balance_map.py")
 
+
 rule plot_balance_map_interactive:
     input:
         network=RESULTS
@@ -172,13 +178,12 @@ rule plot_balance_map_interactive:
     script:
         scripts("plot_balance_map_interactive.py")
 
+
 rule plot_heat_source_map:
     input:
         regions=resources("regions_onshore_base_s_{clusters}.geojson"),
         heat_source_temperature=lambda w: (
-            resources(
-                "temp_" + w.carrier + "_base_s_{clusters}_temporal_aggregate.nc"
-            )
+            resources("temp_" + w.carrier + "_base_s_{clusters}_temporal_aggregate.nc")
             if w.carrier in ["river_water", "sea_water", "ambient_air"]
             else []
         ),
@@ -473,12 +478,12 @@ rule make_pathway_summary:
         ),
     output:
         summary=RESULTS + "csvs/{kind}.csv",
-    wildcard_constraints:
-        kind="features|constraints|cost_recovery",
     log:
         logs("make_pathway_summary/{kind}.log"),
     benchmark:
         benchmarks("make_pathway_summary/{kind}")
+    wildcard_constraints:
+        kind="features|constraints|cost_recovery",
     localrule: True
     threads: 1
     resources:
@@ -757,7 +762,8 @@ rule plot_cop_profiles:
     input:
         cop_profiles=resources("cop_profiles_base_s_{clusters}_{planning_horizons}.nc"),
     output:
-        html=RESULTS + "figures/heat_sources/cop_profiles/wildcards-{clusters}_{planning_horizons}.html",
+        html=RESULTS
+        + "figures/heat_sources/cop_profiles/wildcards-{clusters}_{planning_horizons}.html",
     log:
         logs("plot_cop_profiles/wildcards-{clusters}_{planning_horizons}.log"),
     benchmark:

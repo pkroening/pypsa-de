@@ -26,6 +26,7 @@ from scripts.lib.validation.config import validate_config
 configfile: "config/config.default.yaml"
 configfile: "config/plotting.default.yaml"
 
+
 if Path("config/config.yaml").exists():
 
     configfile: "config/config.yaml"
