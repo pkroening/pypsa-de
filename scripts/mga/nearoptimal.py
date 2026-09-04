@@ -16,6 +16,7 @@ import pandas as pd
 import pypsa
 
 from scripts.mga.features.cost import build_cost_expression
+from scripts.mga.periods import sum_over_periods
 from scripts.regional.components import country_grouper
 from scripts.regional.split import (
     group_expression_by_country,
@@ -475,6 +476,11 @@ def set_mga_constraints(
     which gives every country a CO2 budget of its own, see `add_national_co2_limits`,
     so no row of that kind is needed here.
 
+    Under perfect foresight a row holds a whole pathway rather than a horizon: both
+    sides are summed over the investment periods the way the objective sums them, see
+    `sum_over_periods`, so a pathway may spend earlier or later than the cost optimum
+    as long as what it spends altogether stays within the slack.
+
     The rows are scaled by `cost_row_factor` to avoid large right hand side:
     <https://support.gurobi.com/hc/en-us/articles/41980341859473-What-does-Model-contains-large-matrix-coefficient-range-objective-coefficients-rhs-bounds-mean>.
     The bound recorded on the GlobalConstraint stays unscaled, its dual does not: `mu` is off by 1/factor.
@@ -523,13 +529,13 @@ def set_mga_constraints(
     # Get cost-optimal network and values
     n_opt = pypsa.Network(network_opt)
     stats = dict(groupby=country_grouper, aggregate_across_components=True)
-    capex = n_opt.statistics.capex(**stats)
-    opex = n_opt.statistics.opex(**stats)
-    expanded_capex = n_opt.statistics.expanded_capex(**stats)
+    capex = sum_over_periods(n_opt.statistics.capex(**stats), n_opt)
+    opex = sum_over_periods(n_opt.statistics.opex(**stats), n_opt)
+    expanded_capex = sum_over_periods(n_opt.statistics.expanded_capex(**stats), n_opt)
 
     # Read off the network to be optimized, not off the cost optimum: the fleet a
     # pathway carries is its own, see `sunk_cost`
-    installed_capex = n.statistics.installed_capex(**stats)
+    installed_capex = sum_over_periods(n.statistics.installed_capex(**stats), n)
 
     # Costs of the network to be optimized, grouped like the statistics above
     capex_expr = build_cost_expression(n, "capex")

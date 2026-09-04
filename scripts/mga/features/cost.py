@@ -11,6 +11,7 @@ import pandas as pd
 import pypsa
 from linopy.expressions import LinearExpression
 
+from scripts.mga.periods import sum_expression_over_periods
 from scripts.regional.components import country_grouper
 
 UNITS: dict[str, str] = {"capex": "EUR/a", "opex": "EUR/a", "cost": "EUR/a"}
@@ -33,6 +34,9 @@ def build_cost_expression(
     variable and rides along as the constant term of the expression, which linopy
     subtracts from the right hand side of a constraint built from it.
 
+    A perfect foresight network spends over a whole pathway, so its investment periods
+    are summed up the way the objective sums them, see `sum_expression_over_periods`.
+
     Parameters
     ----------
     n : pypsa.Network
@@ -45,7 +49,9 @@ def build_cost_expression(
     LinearExpression
         Expenditures grouped by component and country
     """
-    return getattr(n.optimize.expressions, cost_type)(groupby=country_grouper)
+    expr = getattr(n.optimize.expressions, cost_type)(groupby=country_grouper)
+
+    return sum_expression_over_periods(expr, n)
 
 
 def cost_features(n: pypsa.Network) -> dict[str, pd.Series]:

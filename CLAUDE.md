@@ -32,9 +32,9 @@ New, thesis-only files:
   one module per feature family under `scripts/mga/features/`
   (`cost.py`, `carbon.py`, `price.py`, `imports.py`, `investment.py`,
   `weighted.py` and the `equality/` subpackage), the machinery around them beside it
-  (`labels.py`, `naming.py`, `weights.py`, `registry.py`, `objective.py`,
-  `nearoptimal.py`, `foreign.py`, `population.py`, `study.py`, `plot.py`,
-  `units.py`, `hull.py`, `flexibility.py`),
+  (`labels.py`, `naming.py`, `weights.py`, `periods.py`, `registry.py`,
+  `objective.py`, `nearoptimal.py`, `foreign.py`, `population.py`, `study.py`,
+  `plot.py`, `units.py`, `hull.py`, `flexibility.py`),
 - MGA configuration and entry points:
   `config/config.mga.yaml`,
   `config/test/config.mga.yaml`,
