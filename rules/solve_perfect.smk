@@ -1,6 +1,8 @@
 # SPDX-FileCopyrightText: Contributors to PyPSA-Eur <https://github.com/pypsa/pypsa-eur>
 #
 # SPDX-License-Identifier: MIT
+
+
 rule add_existing_baseyear:
     input:
         network=lambda w: resources(
@@ -37,8 +39,7 @@ rule add_existing_baseyear:
         planning_horizons=config["scenario"]["planning_horizons"][0],  #only applies to baseyear
     threads: 1
     resources:
-        mem_mb=get_memory(config_provider("solving", "mem_mb")),
-        runtime=config_provider("solving", "runtime", default="24h"),
+        mem_mb=get_memory(3000),
     params:
         baseyear=config_provider("scenario", "planning_horizons", 0),
         sector=config_provider("sector"),
