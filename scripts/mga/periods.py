@@ -119,3 +119,34 @@ def sum_expression_over_periods(
     )
 
     return (expr * weights).sum(PERIOD)
+
+
+def weigh_snapshots(n: pypsa.Network, weighting: str = CUMULATIVE) -> pd.Series:
+    """
+    The weight of every snapshot, the years its investment period stands for included.
+
+    What an hourly flow is summed under: `n.snapshot_weightings` carries a snapshot up
+    to the representative year the period is solved over, and the period stands for as
+    many years as the pathway gives it. A term built off the variables of the model
+    carries neither on its own, unlike one built through `n.optimize.expressions`.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Network the snapshots belong to
+    weighting : str
+        What the quantity is made of, `DISCOUNTED` or `CUMULATIVE`
+
+    Returns
+    -------
+    pd.Series
+        Weight per snapshot, `n.snapshot_weightings.objective` on a single period
+        network
+    """
+    weights = n.snapshot_weightings.objective
+    if not n.has_investment_periods:
+        return weights
+
+    periods = weights.index.get_level_values(PERIOD)
+
+    return weights * period_weights(n, weighting).reindex(periods).to_numpy()

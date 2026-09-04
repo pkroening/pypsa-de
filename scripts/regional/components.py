@@ -26,6 +26,10 @@ def _grouper(n: pypsa.Network, c: str, attr: str) -> pd.Series:
     the reversed copy is grouped with its forward link rather than with whatever its
     swapped `bus0` points at.
 
+    A class the network holds none of is returned empty rather than read for names: a
+    perfect foresight run carries no `Line`, its expandable ones converted to links that
+    can be vintaged, and an empty index is of no dtype the names could be read off.
+
     Parameters
     ----------
     n : pypsa.Network
@@ -42,7 +46,10 @@ def _grouper(n: pypsa.Network, c: str, attr: str) -> pd.Series:
     """
     comp = n.components[c]
     static = comp.static
-    group = pd.Series("", index=static.index)
+    group = pd.Series("", index=static.index, dtype=object)
+    if static.empty:
+        return group.rename(attr)
+
     for bus in sorted(f"bus{p}" for p in comp.ports):
         group = group.where(group != "", static[bus].map(n.buses[attr]).fillna(""))
 

@@ -24,6 +24,7 @@ from scripts.mga.features.imports import (
     parse_netting,
 )
 from scripts.mga.labels import DYNAMIC, INDEX, STATIC
+from scripts.mga.periods import weigh_snapshots
 from scripts.mga.weights import carrier_weights, port_weights, solved_values
 from scripts.regional.components import get_cross_border_components, in_country
 
@@ -138,6 +139,13 @@ def build_weighted_objective(
     bounded together is named by the objective: every component on its own, the
     components carrying one commodity, or all of them, see `netting_groups`.
 
+    A flow is summed over the whole pathway under the years every investment period
+    stands for, see `weigh_snapshots`, so that a period counts for as long as it lasts
+    rather than for the representative year it is solved over. A capacity is left as it
+    stands: a decision to build is taken once, in the period it is taken, whatever the
+    asset then goes on to serve. The positive part of an import is taken per snapshot as
+    ever, the years scaling every side of that bound alike.
+
     Parameters
     ----------
     n : pypsa.Network
@@ -188,7 +196,7 @@ def build_weighted_objective(
             continue
         expr = variable.sel(name=w.index) * w
         if "snapshot" in variable.dims:
-            expr = expr * n.snapshot_weightings.objective
+            expr = expr * weigh_snapshots(n)
         expr = expr * sense
 
         groups = netting_groups(n, component, netting)
