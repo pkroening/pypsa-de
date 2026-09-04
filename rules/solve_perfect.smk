@@ -145,27 +145,94 @@ rule solve_sector_network_perfect:
         scripts("solve_network.py")
 
 
+rule solve_sector_network_perfect_mga:
+    input:
+        network=resources(
+            "networks/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years.nc"
+        ),
+        network_opt=RESULTS
+        + "networks/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years.nc",
+        costs=resources("costs_2030_processed.csv"),
+        clustered_pop_layout=resources("pop_layout_base_s_{clusters}.csv"),
+    output:
+        network=RESULTS
+        + "networks/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years_{alternative_objectives}_{slack}.nc",
+        config=RESULTS
+        + "configs/config.base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years_{alternative_objectives}_{slack}.yaml",
+        model=(
+            RESULTS
+            + "models/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years_{alternative_objectives}_{slack}.nc"
+            if config["solving"]["options"]["store_model"]
+            else []
+        ),
+    log:
+        solver=logs(
+            "solve_sector_network_perfect_mga/wildcards-{clusters}_{opts}_{sector_opts}_{alternative_objectives}_{slack}_solver.log"
+        ),
+        python=logs(
+            "solve_sector_network_perfect_mga/wildcards-{clusters}_{opts}_{sector_opts}_{alternative_objectives}_{slack}_python.log"
+        ),
+        memory=logs(
+            "solve_sector_network_perfect_mga/wildcards-{clusters}_{opts}_{sector_opts}_{alternative_objectives}_{slack}_memory.log"
+        ),
+    benchmark:
+        benchmarks(
+            "solve_sector_network_perfect_mga/wildcards-{clusters}_{opts}_{sector_opts}_{alternative_objectives}_{slack}"
+        )
+    shadow:
+        shadow_config
+    threads: solver_threads
+    resources:
+        mem_mb=get_memory(config_provider("solving", "mem_mb")),
+        runtime=config_provider("solving", "runtime", default="2d"),
+    params:
+        solving=config_provider("solving"),
+        foresight=config_provider("foresight"),
+        sector=config_provider("sector"),
+        country=config_provider("focus_country"),
+        constraint_factor=config_provider("mga", "constraint_factor"),
+        slack_foreign=config_provider("mga", "slack_foreign"),
+        cost_base=config_provider("mga", "cost_base", default=None),
+        objective_weights=mga_objective_weights,
+        objective_regularisation=config_provider(
+            "mga", "objective_regularisation", default=None
+        ),
+        planning_horizons=config_provider("scenario", "planning_horizons"),
+        co2_sequestration_potential=config_provider(
+            "sector", "co2_sequestration_potential", default=200
+        ),
+        custom_extra_functionality=scripts("prepare_mga.py"),
+    message:
+        "Solving near cost-optimal mga with perfect foresight along the alternative objective function {wildcards.alternative_objectives} at slack {wildcards.slack}"
+    script:
+        scripts("solve_network.py")
+
+
 rule split_perfect_foresight:
     input:
         network=RESULTS
-        + "networks/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years.nc",
+        + "networks/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years{mga}.nc",
     output:
         networks=expand(
             RESULTS
-            + "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.nc",
+            + "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.nc",
             planning_horizons=config["scenario"]["planning_horizons"],
             allow_missing=True,
         ),
     log:
-        logs("split_perfect_foresight/wildcards-{clusters}_{opts}_{sector_opts}.log"),
+        logs(
+            "split_perfect_foresight/wildcards-{clusters}_{opts}_{sector_opts}{mga}.log"
+        ),
     benchmark:
-        benchmarks("split_perfect_foresight/wildcards-{clusters}_{opts}_{sector_opts}")
+        benchmarks(
+            "split_perfect_foresight/wildcards-{clusters}_{opts}_{sector_opts}{mga}"
+        )
     threads: 1
     resources:
         mem_mb=get_memory(10000),
     params:
         planning_horizons=config_provider("scenario", "planning_horizons"),
     message:
-        "Splitting the solved network of the perfect foresight run into its planning horizons"
+        "Splitting the solved network{wildcards.mga} of the perfect foresight run into its planning horizons"
     script:
         scripts("split_perfect_foresight.py")
