@@ -1559,7 +1559,7 @@ if __name__ == "__main__":
         n.model.print_infeasibilities()
         raise RuntimeError(f"Solving status '{status}'. Infeasibilities computed.")
 
-    if condition not in [TerminationCondition.optimal, TerminationCondition.suboptimal]:
+    if status != SolverStatus.ok:
         raise RuntimeError(
             f"Solving status '{status}' with termination condition '{condition}.  Discarding solution."
         )
