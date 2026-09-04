@@ -102,8 +102,14 @@ back into one network per horizon, see `split_perfect_foresight`, so that the
 postprocessing reads a pathway the same way for either foresight, and the `{mga}`
 wildcard rides along on the split rather than on the solve. The networks a perfect
 foresight run is built from carry no `{mga}`: no run feeds the brownfield of the next
-horizon, so every run of the study solves the same all-years network. The alternative
-objective functions are not all ported to multiple investment periods yet.
+horizon, so every run of the study solves the same all-years network.
+
+The two sides of the optimisation are not on one scale under perfect foresight: a
+statistic is discounted per period already and an expression is not, see
+`scripts/mga/periods.py`, which is what every quantity of the study is brought onto the
+scale of the pathway through. Money is summed under the discount factor and a physical
+quantity under the years a period stands for; a capacity is a decision taken once and is
+summed as it stands. An equality is read per horizon rather than over the pathway.
 
 ## Environment
 
