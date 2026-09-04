@@ -5,7 +5,7 @@
 run:
   name: "mga-test"
 
-foresight: myopic
+foresight: perfect
 
 countries:
 - BE
