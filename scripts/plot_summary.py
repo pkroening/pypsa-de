@@ -509,8 +509,6 @@ if __name__ == "__main__":
     plot_balances()
 
     co2_budget = snakemake.params["co2_budget"]
-    if (
-        isinstance(co2_budget, str) and co2_budget.startswith("cb")
-    ) or snakemake.params["foresight"] == "perfect":
+    if isinstance(co2_budget, str) and co2_budget.startswith("cb"):
         options = snakemake.params.sector
         plot_carbon_budget_distribution(snakemake.input.eurostat, options)
