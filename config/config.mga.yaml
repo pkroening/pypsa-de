@@ -15,6 +15,7 @@ run:
 
 pypsa-de:
   use_internal_db: false
+  reference_scenario: KN2045_Mix
 
 # Pathway study
 foresight: perfect
