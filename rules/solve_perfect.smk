@@ -125,6 +125,7 @@ rule solve_sector_network_perfect:
         benchmarks(
             "solve_sector_network_perfect/wildcards-{clusters}_{opts}_{sector_opts}"
         )
+    priority: 100
     shadow:
         shadow_config
     threads: solver_threads
@@ -179,6 +180,7 @@ rule solve_sector_network_perfect_mga:
         benchmarks(
             "solve_sector_network_perfect_mga/wildcards-{clusters}_{opts}_{sector_opts}_{alternative_objectives}_{slack}"
         )
+    priority: 50
     shadow:
         shadow_config
     threads: solver_threads
