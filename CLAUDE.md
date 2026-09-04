@@ -14,7 +14,8 @@ This is a fork of PyPSA-Eur.
 I work on the `thesis` branch; `master` tracks upstream and is merged in periodically.
 We will not merge `thesis` into `master`.
 The perfect foresight run of upstream, unmaintained there, was made to work and lives
-on `thesis` as of 2026-09-03; the mga is left out of it for now.
+on `thesis` as of 2026-09-03; the thesis features are being moved over to it one at a
+time, the regionalisation and the national CO2 budgets first.
 
 Changes to upstream Python scripts small and localized.
 Adapting existing rules of postprocessing and collection to the mga run is desired.
@@ -22,8 +23,8 @@ Make changes in atomic steps and cycle back with the person.
 
 
 The thesis adds a `{mga}` wildcard (empty for the cost-optimal run,
-`_{min,max}-{alternative_objective}_{slack}` otherwise) that is threaded through the
-myopic solve and all postprocessing.
+`_{min,max}-{alternative_objective}_{slack}` otherwise) that is threaded through both
+solves and all postprocessing.
 
 New, thesis-only files:
 
@@ -74,7 +75,8 @@ Upstream files carrying thesis modifications:
   `rules/common.smk`,
   `rules/build_sector.smk` (`prepare_sector_network_regional`),
   `rules/solve_myopic.smk` (`solve_sector_network_myopic_mga`),
-  `rules/solve_perfect.smk` (`split_perfect_foresight`),
+  `rules/solve_perfect.smk` (`solve_sector_network_perfect_mga`,
+  `split_perfect_foresight`),
   `rules/postprocess.smk` (`evaluate_features`, `evaluate_constraints`,
   `evaluate_cost_recovery`, `make_pathway_summary`, `plot_pathways`,
   `plot_features`, `plot_projections`, `plot_flexibility`),
@@ -97,9 +99,11 @@ Upstream files carrying thesis modifications:
 
 A perfect foresight run solves all planning horizons at once and its result is split
 back into one network per horizon, see `split_perfect_foresight`, so that the
-postprocessing reads a pathway the same way for either foresight. The `{mga}` wildcard
-is not threaded through the perfect foresight rules yet, so a study is myopic and a
-perfect foresight run holds the cost optimal pathway alone.
+postprocessing reads a pathway the same way for either foresight, and the `{mga}`
+wildcard rides along on the split rather than on the solve. The networks a perfect
+foresight run is built from carry no `{mga}`: no run feeds the brownfield of the next
+horizon, so every run of the study solves the same all-years network. The alternative
+objective functions are not all ported to multiple investment periods yet.
 
 ## Environment
 
