@@ -42,12 +42,13 @@ solving:
     options: "gurobi-default"
   solver_options:
     "gurobi-default":
-      # fix 'Numerical trouble encountered … Consider BarHomogeneous'
-      BarHomogeneous: 1
-      # # fix infeasibilities due to numerical solve tolerance
-      # # disabled due to increase computational time
-      # # instead `fix_capacities_with_headroom` is used
-      # crossover: -1
+      # # For myopic
+      # # fix 'Numerical trouble encountered … Consider BarHomogeneous'
+      # BarHomogeneous: 1
+      # # # fix infeasibilities due to numerical solve tolerance
+      # # # disabled due to increase computational time
+      # # # instead `fix_capacities_with_headroom` is used
+      # # crossover: -1
       # increase speed by loosening tolerances, costs precision (duals -> el. price)
       BarConvTol: 1.0e-4
       # keep default: `reduced_cost_tolerance` clips the cost regularisation by it
