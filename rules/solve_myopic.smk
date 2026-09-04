@@ -221,7 +221,8 @@ rule solve_sector_network_myopic_mga:
         co2_sequestration_potential=config_provider(
             "sector", "co2_sequestration_potential", default=200
         ),
-        custom_extra_functionality=scripts("prepare_mga.py"),
+        custom_extra_functionality=input_custom_extra_functionality,
+        mga_functionality=scripts("prepare_mga.py"),
     message:
         "Solving near cost-optimal mga with alternative objective function {wildcards.alternative_objectives} at slack {wildcards.slack}"
     script:
