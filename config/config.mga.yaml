@@ -6,6 +6,9 @@
 
 run:
   name: "mga"
+  shared_resources:
+    policy: false
+    exclude: []
   # Collect only the pathways that solved, the infeasible ones written to
   # `csvs/unsolved.csv`. Off for a first run, which holds nothing yet.
   skip_unsolved: false
