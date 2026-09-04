@@ -18,16 +18,6 @@ snapshots:
   start: "2013-01-01"
   end: "2013-07-01"
 
-sector:
-  # A commodity is bought where it is burnt, which leaves the EU-wide buses as the
-  # pure pools `regionalise_eu_buses` hands out per country
-  regional_oil_demand: true
-  regional_coal_demand: true
-  methanol:
-    regional_methanol_demand: true
-  regionalise_eu_buses: true
-co2_constraint: regional
-
 clustering:
   temporal:
     resolution_sector: 365seg  # 365/2*2
