@@ -15,6 +15,7 @@ import logging
 import numpy as np
 import pandas as pd
 import pypsa
+import xarray as xr
 from linopy import LinearExpression, QuadraticExpression, merge
 
 from scripts.mga.features.equality.naming import (
@@ -23,11 +24,38 @@ from scripts.mga.features.equality.naming import (
 )
 from scripts.mga.features.equality.shares import equality_shares
 from scripts.mga.naming import parse_feature
-from scripts.mga.periods import sum_expression_over_periods, sum_over_periods
+from scripts.mga.periods import PERIOD
 from scripts.regional.components import location_grouper
 from scripts.regional.split import group_expression_by_country
 
 logger = logging.getLogger(__name__)
+
+
+def horizons_of(n: pypsa.Network) -> list:
+    """The investment periods of a network, one unnamed horizon where it spans one."""
+    return list(n.investment_periods) if n.has_investment_periods else [None]
+
+
+def standing_in(
+    n: pypsa.Network, component: str, names: pd.Index, period
+) -> np.ndarray:
+    """Which of `names` stand in `period`, all of them where the network spans one."""
+    if period is None:
+        return np.ones(len(names), dtype=bool)
+
+    active = n.get_active_assets(component, period)
+
+    return active.reindex(names, fill_value=False).to_numpy()
+
+
+def over_horizons(by_horizon: list[LinearExpression], n: pypsa.Network):
+    """Lay one expression per horizon out over the period dimension, see `horizons_of`."""
+    if not n.has_investment_periods:
+        return by_horizon[0]
+
+    periods = pd.Index(n.investment_periods, name=PERIOD)
+
+    return merge(by_horizon, dim=PERIOD).assign_coords({PERIOD: periods})
 
 
 def build_weighted_shares(
@@ -48,6 +76,12 @@ def build_weighted_shares(
     which the myopic pathway does not allow anyway. A region nothing may be built in
     any more still carries its share and is what the others are levelled against, so it
     enters as a constant rather than being left out of the mean.
+
+    A share is what a region carries in one horizon, so a perfect foresight run builds
+    one per investment period out of the assets standing in it, see `standing_in`. Read
+    over the pathway at once it would be neither: the vintages of an asset would add up
+    as though they stood side by side, a retired one among them, and a region far ahead
+    early would pass for even against one that catches up late.
 
     Parameters
     ----------
@@ -84,29 +118,52 @@ def build_weighted_shares(
 
     shares = {}
     for region, group in weights.groupby("region"):
-        expr = []
-        const = 0.0
-        for (component, attr), assets in group.groupby(level=["component", "attr"]):
-            names = assets.index.get_level_values("name")
-            w = pd.Series(assets["weight"].values, index=names)
-            built = ~assets["extendable"].values
-            if built.any():
-                const += float(
-                    (
-                        w[built]
-                        * n.components[component].static.loc[names[built], attr]
-                    ).sum()
-                )
-            free = w[~built]
-            if not free.empty:
-                variable = m[f"{component}-{attr}"]
-                expr.append((variable.sel(name=free.index) * free).sum())
+        by_horizon = []
+        for period in horizons_of(n):
+            expr = []
+            const = 0.0
+            for (component, attr), assets in group.groupby(level=["component", "attr"]):
+                names = assets.index.get_level_values("name")
+                standing = standing_in(n, component, names, period)
+                if not standing.any():
+                    continue
 
-        shares[region] = (
-            merge(expr) + const if expr else LinearExpression(None, m) + const
-        )
+                names, assets = names[standing], assets[standing]
+                w = pd.Series(assets["weight"].values, index=names)
+                built = ~assets["extendable"].values
+                if built.any():
+                    const += float(
+                        (
+                            w[built]
+                            * n.components[component].static.loc[names[built], attr]
+                        ).sum()
+                    )
+                free = w[~built]
+                if not free.empty:
+                    variable = m[f"{component}-{attr}"]
+                    expr.append((variable.sel(name=free.index) * free).sum())
 
-    return shares, float(np.mean([abs(float(e.const)) for e in shares.values()]))
+            by_horizon.append(
+                merge(expr) + const if expr else LinearExpression(None, m) + const
+            )
+
+        shares[region] = over_horizons(by_horizon, n)
+
+    return shares, float(
+        np.mean([float(np.abs(np.asarray(e.const)).mean()) for e in shares.values()])
+    )
+
+
+def installed_of(installed: pd.DataFrame | pd.Series, region: str, n: pypsa.Network):
+    """What a region already carries, per horizon where the network spans several."""
+    if installed.ndim == 1:
+        return float(installed.get(region, 0.0))
+
+    carried = installed.reindex(index=[region]).iloc[0]
+
+    return xr.DataArray(
+        carried.reindex(n.investment_periods).fillna(0.0).to_numpy(), dims=[PERIOD]
+    )
 
 
 def build_investment_shares(
@@ -124,9 +181,12 @@ def build_investment_shares(
     left. What is sunk is no decision of the horizon and is not what a region is asked
     to carry its share of.
 
-    Under perfect foresight the horizon is the whole pathway and an investment is the
-    discounted annuity stream it pays, both sides summed over the investment periods
-    the way the cost row is, see `sum_over_periods`.
+    Under perfect foresight one share is built per investment period, out of the annuity
+    that period is charged, so that the regions are levelled in every horizon rather
+    than over the pathway as a whole. The annuities are left undiscounted: what is
+    compared are the regions of one horizon against each other, and a discount common to
+    them all says nothing about that, while carrying it would let evenness late in the
+    pathway count for less than evenness early on.
 
     Parameters
     ----------
@@ -142,26 +202,25 @@ def build_investment_shares(
         which is the magnitude an investment is on, see `dispersion_scale`
     """
     capex = group_expression_by_country(
-        sum_expression_over_periods(
-            n.optimize.expressions.capex(groupby=location_grouper), n
-        ),
-        level="location",
+        n.optimize.expressions.capex(groupby=location_grouper), level="location"
     )
-    installed = sum_over_periods(
-        n.statistics.installed_capex(
-            groupby=location_grouper, aggregate_across_components=True
-        ),
-        n,
+    installed = n.statistics.installed_capex(
+        groupby=location_grouper, aggregate_across_components=True
     )
 
     shares = {}
     for region, people in population.items():
         expr = capex.get(region, LinearExpression(None, n.model))
-        shares[region] = (expr - float(installed.get(region, 0.0))) / people
+        shares[region] = (expr - installed_of(installed, region, n)) / people
 
-    per_head = installed.reindex(population.index).fillna(0.0) / population
+    per_head = installed.reindex(population.index).fillna(0.0)
+    per_head = (
+        per_head.div(population, axis="index")
+        if per_head.ndim == 2
+        else per_head.div(population)
+    )
 
-    return shares, float(per_head.abs().mean())
+    return shares, float(np.abs(per_head.to_numpy()).mean())
 
 
 def merge_shares(
@@ -342,6 +401,9 @@ def constrain_equality_range(
     rather than one per pair of regions. A `span` of a thousandth of a share is even for
     anything a decision rests on and stands well clear of what a solver resolves.
 
+    A perfect foresight run gets one range per investment period, holding the regions
+    together in every horizon it passes through rather than only where it ends up.
+
     Parameters
     ----------
     n : pypsa.Network
@@ -369,15 +431,17 @@ def constrain_equality_range(
     share = merge_shares(shares, alternative_objective)
 
     m = n.model
-    upper = m.add_variables(name="equality_upper")
-    lower = m.add_variables(name="equality_lower")
+    coords = [share.indexes[PERIOD]] if PERIOD in share.dims else []
+    upper = m.add_variables(name="equality_upper", coords=coords)
+    lower = m.add_variables(name="equality_lower", coords=coords)
     m.add_constraints(share - upper <= 0, name="equality_upper_bound")
     m.add_constraints(share - lower >= 0, name="equality_lower_bound")
     m.add_constraints(upper - lower <= span, name="equality_range")
 
     logger.info(
         f"Holding the {len(shares)} regions of {alternative_objective} within a range "
-        f"of {span:.3e} and minimizing the cost under it."
+        f"of {span:.3e} in each of {max(len(coords[0]) if coords else 1, 1)} horizons "
+        "and minimizing the cost under it."
     )
 
 

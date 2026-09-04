@@ -52,6 +52,13 @@ def equality_shares(
     it, unlike in `objective_weights`, where a fixed capacity would only add a constant
     to a linear objective.
 
+    The vintages a perfect foresight run splits an extendable asset into carry that same
+    potential each, the land being theirs together rather than each: the land use
+    constraint bounds what they add up to, see `add_land_use_constraint_perfect`. It is
+    counted on the first of them and left off the rest, so that a region is measured
+    against the land it has and not against as many copies of it as the pathway has
+    horizons.
+
     Only static nominal capacities are measured this way. A region hosting a share of
     the turbines is what the feature is about, and a flow has no potential to be
     measured against.
@@ -105,6 +112,11 @@ def equality_shares(
             assets = static.loc[w.index]
             extendable = assets.index.isin(comp.extendables)
             potential = assets[f"{attr}_max"].where(extendable, assets[attr])
+            shared = (
+                assets[extendable]
+                .duplicated(subset=["bus", "carrier"])
+                .reindex(assets.index, fill_value=False)
+            )
             if not np.isfinite(potential).all():
                 unlimited = list(potential.index[~np.isfinite(potential)])
                 raise ValueError(
@@ -123,7 +135,7 @@ def equality_shares(
                         .fillna(assets["bus"])
                         .values,
                         "weight": w.values,
-                        "potential": (w * potential).values,
+                        "potential": (w * potential).where(~shared, 0.0).values,
                         "extendable": extendable,
                     }
                 )
