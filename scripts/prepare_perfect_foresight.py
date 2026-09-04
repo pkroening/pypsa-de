@@ -348,7 +348,11 @@ def update_heat_pump_efficiency(n: pypsa.Network, years: list[int]) -> None:
     for year in years:
         # a heat pump of any vintage runs on the COP of the one built in the period
         of_the_period = heat_pumps.str.replace(r"-\d{4}$", f"-{year}", regex=True)
-        efficiency.loc[year, heat_pumps] = efficiency.loc[year, of_the_period].values
+        built = of_the_period.isin(efficiency.columns)
+
+        efficiency.loc[year, heat_pumps[built]] = efficiency.loc[
+            year, of_the_period[built]
+        ].values
 
 
 if __name__ == "__main__":
