@@ -118,12 +118,12 @@ def get_run_path(fn, dir, rdir, shared_resources, exclude_from_shared):
             "regions_offshore_base_s_{clusters}.geojson",
             "busmap_base_s_{clusters}.csv",
             "linemap_base_s_{clusters}.csv",
-            "cluster_network_base_s_{clusters}",
+            "cluster_network/",
             "profile_{clusters}_",
-            "build_renewable_profile_{clusters}",
+            "build_renewable_profiles/",
             "regions_by_class_{clusters}",
             "availability_matrix_",
-            "determine_availability_matrix_",
+            "determine_availability_matrix",
             "solar_thermal",
         )
         if any(prefix in fn for prefix in shared_files) or is_shared:
