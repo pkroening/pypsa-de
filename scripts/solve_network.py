@@ -1240,8 +1240,15 @@ def extra_functionality(
     if config["sector"]["imports"]["enable"]:
         add_import_limit_constraint(n, snapshots)
 
-    if n.params.custom_extra_functionality:
-        source_path = n.params.custom_extra_functionality
+    custom_extra_functionalities = [
+        path
+        for path in (
+            n.params.custom_extra_functionality,
+            n.params.get("mga_functionality", False),
+        )
+        if path
+    ]
+    for source_path in custom_extra_functionalities:
         assert os.path.exists(source_path), f"{source_path} does not exist"
         sys.path.append(os.path.dirname(source_path))
         module_name = os.path.splitext(os.path.basename(source_path))[0]
