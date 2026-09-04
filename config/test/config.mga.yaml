@@ -14,12 +14,12 @@ countries:
 - NL
 
 snapshots:
-  start: "2013-01-01"
-  end: "2013-07-01"
+  start: "2013-03-01"
+  end: "2013-03-08"
 
 clustering:
   temporal:
-    resolution_sector: 730seg  # 365/2*4
+    resolution_sector: 14seg
 
 scenario:
   clusters:
