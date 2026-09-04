@@ -12,6 +12,7 @@ horizon alone.
 """
 
 import logging
+import re
 
 import numpy as np
 import pypsa
@@ -23,6 +24,10 @@ from scripts._helpers import (
 )
 
 logger = logging.getLogger(__name__)
+
+MULTIPLIER: str = "mu_"
+
+PERIOD_SUFFIX: re.Pattern = re.compile(r"-\d{4}$")
 
 
 def flatten_snapshots(n: pypsa.Network) -> None:
@@ -76,6 +81,44 @@ def unweigh_duals(m: pypsa.Network, weighting: float) -> None:
     m.global_constraints.loc[of_period, "mu"] /= weighting
 
 
+def select_period_duals(m: pypsa.Network, period: int) -> None:
+    """
+    Keep the multipliers a global constraint of this period carries per snapshot.
+
+    Asked for every dual it can assign, see `solving: assign_all_duals`, pypsa writes
+    the multiplier of a global constraint that spans the snapshots onto the component
+    class as a frame of its own, named after the constraint and spread over every
+    constraint there is. Under perfect foresight that name carries the period the
+    constraint was written for, see `prepare_perfect_foresight`, so a horizon inherits
+    the frames of the periods beside it as well as its own.
+
+    The ones of another period go the way that period's constraints went, and the ones
+    that are left are renamed along with the constraints they belong to, so that what a
+    horizon carries is named as a myopic one names it.
+
+    Parameters
+    ----------
+    m : pypsa.Network
+        Network of one investment period, its constraints already renamed
+    period : int
+        Investment period the network holds
+    """
+    dynamic = m.components["GlobalConstraint"].dynamic
+    suffix = f"-{period}"
+
+    for attr in list(dynamic):
+        name = attr.removeprefix(MULTIPLIER)
+        if PERIOD_SUFFIX.search(name) and not name.endswith(suffix):
+            del dynamic[attr]
+            continue
+
+        frame = dynamic.pop(attr)
+        frame.columns = frame.columns.str.removesuffix(suffix)
+        dynamic[MULTIPLIER + name.removesuffix(suffix)] = frame.reindex(
+            columns=m.global_constraints.index, fill_value=0.0
+        )
+
+
 def extract_horizon(n: pypsa.Network, period: int) -> pypsa.Network:
     """
     Slice the network of one investment period out of a multi period network.
@@ -120,6 +163,7 @@ def extract_horizon(n: pypsa.Network, period: int) -> pypsa.Network:
     m.global_constraints.index = m.global_constraints.index.str.removesuffix(
         f"-{period}"
     ).rename(m.global_constraints.index.name)
+    select_period_duals(m, period)
 
     flatten_snapshots(m)
 
