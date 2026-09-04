@@ -112,9 +112,9 @@ if config["foresight"] == "perfect":
 rule all:
     input:
         # Workflow:
-        RESULTS + "workflow/config.yaml",
-        RESULTS + "workflow/dag_rulegraph.svg",
-        RESULTS + "workflow/dag_filegraph.svg",
+        expand(RESULTS + "workflow/config.yaml", run=config["run"]["name"]),
+        expand(RESULTS + "workflow/dag_rulegraph.svg", run=config["run"]["name"]),
+        expand(RESULTS + "workflow/dag_filegraph.svg", run=config["run"]["name"]),
         # Summary:
         expand(RESULTS + "figures/costs/summary.pdf", run=config["run"]["name"]),
         lambda w: expand(
