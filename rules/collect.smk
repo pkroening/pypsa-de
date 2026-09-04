@@ -94,18 +94,6 @@ rule solve_sector_networks:
         "Collecting solved sector-coupled network files"
 
 
-rule solve_sector_networks_perfect:
-    input:
-        expand(
-            RESULTS
-            + "figures/networks/power/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.pdf",
-            **scenario_wildcards(),
-            run=config["run"]["name"],
-        ),
-    message:
-        "Collecting solved sector-coupled network files with perfect foresight"
-
-
 def balance_map_paths(kind, w):
     """
     kind = "static" or "interactive"
