@@ -152,7 +152,7 @@ scenario:
   #   whichever one it is searched along.
 
   # Primary energy (PE)
-  - min-imports_gross_PE
+  # - min-imports_gross_PE
   - min-imports_net_carrier_PE
   # - min-imports_net_carrier_PE_fossil
   # - min-imports_net_carrier_PE_electricity
