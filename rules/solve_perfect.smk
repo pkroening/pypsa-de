@@ -1,6 +1,8 @@
 # SPDX-FileCopyrightText: Contributors to PyPSA-Eur <https://github.com/pypsa/pypsa-eur>
 #
 # SPDX-License-Identifier: MIT
+
+
 rule add_existing_baseyear:
     input:
         network=prepared_network,
@@ -9,8 +11,14 @@ rule add_existing_baseyear:
             f"costs_{config_provider('scenario', 'planning_horizons',0)(w)}_processed.csv"
         ),
         cop_profiles=resources("cop_profiles_base_s_{clusters}_{planning_horizons}.nc"),
-        existing_heating_distribution=resources(
-            "existing_heating_distribution_base_s_{clusters}_{planning_horizons}.csv"
+        existing_heating_distribution=lambda w: (
+            resources(
+                "existing_heating_distribution_base-extended_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv"
+            )
+            if config_provider("sector", "district_heating", "subnodes", "enable")(w)
+            else resources(
+                "existing_heating_distribution_base_s_{clusters}_{planning_horizons}.csv"
+            )
         ),
         heating_efficiencies=resources("heating_efficiencies.csv"),
         german_chps=resources("german_chp_base_s_{clusters}.csv"),
@@ -30,8 +38,7 @@ rule add_existing_baseyear:
         planning_horizons=config["scenario"]["planning_horizons"][0],  #only applies to baseyear
     threads: 1
     resources:
-        mem_mb=get_memory(config_provider("solving", "mem_mb")),
-        runtime=config_provider("solving", "runtime", default="24h"),
+        mem_mb=get_memory(3000),
     params:
         baseyear=config_provider("scenario", "planning_horizons", 0),
         sector=config_provider("sector"),
@@ -40,6 +47,9 @@ rule add_existing_baseyear:
         costs=config_provider("costs"),
         heat_pump_sources=config_provider("sector", "heat_pump_sources"),
         energy_totals_year=config_provider("energy", "energy_totals_year"),
+        add_district_heating_subnodes=config_provider(
+            "sector", "district_heating", "subnodes", "enable"
+        ),
     message:
         "Adding existing infrastructure for base year for {wildcards.clusters} clusters, {wildcards.planning_horizons} planning horizons, {wildcards.opts} electric options and {wildcards.sector_opts} sector options"
     script:
