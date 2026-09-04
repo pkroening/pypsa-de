@@ -114,12 +114,14 @@ def group_expression_by_country(
     Returns
     -------
     dict[str, LinearExpression]
-        Scalar expression per region, the assets belonging to none under ""
+        Scalar expression per region, the assets belonging to none under "". A network
+        of several investment periods keeps one term per period, the only dimension
+        the groups are spread over besides the region
     """
     groups = expr.indexes["group"]
     regions = groups.get_level_values(level)
 
     return {
-        region: expr.sel(group=groups[regions == region]).sum()
+        region: expr.sel(group=groups[regions == region]).sum("group")
         for region in regions.unique()
     }

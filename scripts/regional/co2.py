@@ -52,6 +52,10 @@ def build_co2_expression(n: pypsa.Network) -> LinearExpression:
     atmosphere, less what direct air capture and biogenic capture take back out again.
     Only links reach the bus, the store on it merely accounts for the total.
 
+    The carrier of the bus is grouped by rather than filtered on, which the accessor
+    reads off the leading dimension of the expression and so cannot combine with the
+    grouping by investment period it does of its own accord.
+
     Parameters
     ----------
     n : pypsa.Network
@@ -60,11 +64,15 @@ def build_co2_expression(n: pypsa.Network) -> LinearExpression:
     Returns
     -------
     LinearExpression
-        Emissions grouped by component and country
+        Emissions grouped by component and country, one term per investment period
+        where the network spans several
     """
-    return n.optimize.expressions.energy_balance(
-        components=["Link"], bus_carrier="co2", groupby=country_grouper
+    balance = n.optimize.expressions.energy_balance(
+        components=["Link"], groupby=[country_grouper, "bus_carrier"]
     )
+    groups = balance.indexes["group"]
+
+    return balance.sel(group=groups[groups.get_level_values("bus_carrier") == "co2"])
 
 
 def add_national_co2_limits(n: pypsa.Network) -> None:
@@ -81,6 +89,12 @@ def add_national_co2_limits(n: pypsa.Network) -> None:
     The atmosphere store starts empty and only links reach its bus, so the emissions
     measured here add up to exactly the store level the network-wide limit bounds.
 
+    Under perfect foresight a budget belongs to the period it was read for, the one
+    `prepare_perfect_foresight` wrote into its constraint and appended to its name, and
+    bounds the emissions of that period alone. It is then the national counterpart of
+    `add_carbon_constraint`, which bounds what the whole model adds to the atmosphere
+    over the same period.
+
     Parameters
     ----------
     n : pypsa.Network
@@ -89,13 +103,6 @@ def add_national_co2_limits(n: pypsa.Network) -> None:
     glcs = n.global_constraints[n.global_constraints["type"] == NATIONAL_CO2_LIMIT]
     if glcs.empty:
         return
-
-    if n.has_investment_periods:
-        raise NotImplementedError(
-            "National CO2 budgets cover a single horizon. Under perfect foresight they "
-            "would bound the emissions of every investment period at once, next to the "
-            "carbon budget `prepare_perfect_foresight` adds."
-        )
 
     emissions = group_expression_by_country(build_co2_expression(n))
 
@@ -109,10 +116,16 @@ def add_national_co2_limits(n: pypsa.Network) -> None:
 
     for name, glc in glcs.iterrows():
         country = name.removeprefix(f"{CO2_LIMIT_PREFIX}_")
+        period = glc["investment_period"]
+        if n.has_investment_periods:
+            country = country.removesuffix(f"-{int(period)}")
+
         if country not in emissions:
             logger.warning(f"No emitting asset in {country}, its CO2 budget is unused.")
             continue
 
-        n.model.add_constraints(
-            emissions[country] <= glc["constant"], name=f"GlobalConstraint-{name}"
-        )
+        lhs = emissions[country]
+        if n.has_investment_periods:
+            lhs = lhs.sel(period=int(period))
+
+        n.model.add_constraints(lhs <= glc["constant"], name=f"GlobalConstraint-{name}")

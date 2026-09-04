@@ -26,6 +26,7 @@ sector:
   methanol:
     regional_methanol_demand: true
   regionalise_eu_buses: true
+co2_constraint: regional
 
 clustering:
   temporal:
