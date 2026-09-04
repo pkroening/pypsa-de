@@ -13,6 +13,9 @@ run:
   # `csvs/unsolved.csv`. Off for a first run, which holds nothing yet.
   skip_unsolved: false
 
+pypsa-de:
+  use_internal_db: false
+
 # Pathway study
 foresight: perfect
 
