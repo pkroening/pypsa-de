@@ -5,15 +5,7 @@
 
 rule solve_sector_network:
     input:
-        network=lambda w: resources(
-            "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}"
-            + (
-                "_regional"
-                if config_provider("sector", "regionalise_eu_buses")(w)
-                else ""
-            )
-            + ".nc"
-        ),
+        network=prepared_network,
     output:
         network=RESULTS
         + "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.nc",

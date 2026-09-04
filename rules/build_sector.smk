@@ -1801,11 +1801,7 @@ rule prepare_sector_network:
 
 rule prepare_sector_network_regional:
     input:
-        network=resources(
-            "networks/base"
-            + ("-extended" if config_provider("sector", "district_heating", "subnodes", "enable")(w) else "")
-            + "_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.nc"
-        ),
+        network=lambda w: prepared_network(w, regionalise=False),
     output:
         network=resources(
             "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_regional.nc"

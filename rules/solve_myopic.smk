@@ -5,14 +5,7 @@
 
 rule add_existing_baseyear:
     input:
-        network=lambda w: (resources(
-            "networks/base"
-            + ("-extended" if config_provider("sector", "district_heating", "subnodes", "enable")(w) else "")
-            + "_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}"
-            + ("_regional" if config_provider("sector", "regionalise_eu_buses")(w) else "")
-            + ".nc"
-            )
-        ),
+        network=prepared_network,
         powerplants=resources("powerplants_s_{clusters}.csv"),
         costs=lambda w: resources(
             f"costs_{config_provider('scenario', 'planning_horizons',0)(w)}_processed.csv"
@@ -77,14 +70,7 @@ def input_profile_tech_brownfield(w):
 rule add_brownfield:
     input:
         unpack(input_profile_tech_brownfield),
-        network=lambda w: (resources(
-            "networks/base"
-            + ("-extended" if config_provider("sector", "district_heating", "subnodes", "enable")(w) else "")
-            + "_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}"
-            + ("_regional" if config_provider("sector", "regionalise_eu_buses")(w) else "")
-            + ".nc"
-            )
-        ),
+        network=prepared_network,
         network_p=solved_previous_horizon,  #solved network at previous time step
     output:
         resources(

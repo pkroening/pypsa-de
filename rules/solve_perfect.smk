@@ -3,15 +3,7 @@
 # SPDX-License-Identifier: MIT
 rule add_existing_baseyear:
     input:
-        network=lambda w: resources(
-            "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}"
-            + (
-                "_regional"
-                if config_provider("sector", "regionalise_eu_buses")(w)
-                else ""
-            )
-            + ".nc"
-        ),
+        network=prepared_network,
         powerplants=resources("powerplants_s_{clusters}.csv"),
         costs=lambda w: resources(
             f"costs_{config_provider('scenario', 'planning_horizons',0)(w)}_processed.csv"
@@ -55,12 +47,10 @@ rule add_existing_baseyear:
 
 
 def input_network_year(w):
-    regional = (
-        "_regional" if config_provider("sector", "regionalise_eu_buses")(w) else ""
-    )
     return {
-        f"network_{year}": resources("networks/base_s_{clusters}_{opts}_{sector_opts}")
-        + f"_{year}{regional}.nc"
+        f"network_{year}": prepared_network(w).replace(
+            "{planning_horizons}", str(year)
+        )
         for year in config_provider("scenario", "planning_horizons")(w)[1:]
     }
 

@@ -343,6 +343,22 @@ def solved_previous_horizon(w):
     )
 
 
+def prepared_network(w, regionalise=True):
+    regional = regionalise and config_provider("sector", "regionalise_eu_buses")(w)
+    extended = (
+        config_provider("sector", "district_heating", "subnodes", "enable")(w)
+        and not regional
+    )
+
+    return resources(
+        "networks/base"
+        + ("-extended" if extended else "")
+        + "_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}"
+        + ("_regional" if regional else "")
+        + ".nc"
+    )
+
+
 def input_cutout(wildcards, cutout_names="default"):
 
     cutouts_path = dataset_version("cutout")["folder"]
