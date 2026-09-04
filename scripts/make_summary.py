@@ -19,7 +19,7 @@ import pypsa
 from scripts._helpers import configure_logging, set_scenario_config
 from scripts.mga.nearoptimal import near_optimal_mu
 from scripts.regional.components import country_grouper, location_grouper
-from scripts.regional.split import select_country
+from scripts.regional.split import select_country, select_country_balance
 
 idx = pd.IndexSlice
 logger = logging.getLogger(__name__)
@@ -232,8 +232,10 @@ def calculate_energy_balance(n: pypsa.Network, country: str | None) -> pd.Series
     """
     grouper = (["country"] if country else []) + ["carrier", "bus_carrier"]
     balance = n.statistics.energy_balance(groupby=grouper)
+    if country:
+        balance = select_country_balance(balance, country)
 
-    return select_country(balance, country).sort_values(ascending=False)
+    return balance.sort_values(ascending=False)
 
 
 def calculate_nodal_energy_balance(n: pypsa.Network, country: str | None) -> pd.Series:

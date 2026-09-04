@@ -67,6 +67,49 @@ def select_country(
     return home.droplevel("country")
 
 
+def select_country_balance(
+    balance: pd.Series, country: str, level: str = "bus_carrier"
+) -> pd.Series:
+    """
+    Keep the country's part of an energy balance, and what no country carries.
+
+    A balance is read off the bus a flow lands on, so the pypsa `country` grouper gives
+    it the country of that bus rather than of the component, and a bus belonging to none
+    leaves its flows outside every country. Two kinds of bus do: the commodity pools
+    `regionalise_eu_buses` hands out from, whose carrier the countries hold themselves,
+    and the atmosphere, which no country holds a share of and which the whole network
+    emits into.
+
+    The first is the country's own business and is read where it is spent, so the pool
+    is dropped with the rest of the foreign part. The second has nowhere else to go and
+    is kept: it is the network's, and a summary scoped to one country would otherwise
+    have no emissions in it at all.
+
+    Parameters
+    ----------
+    balance : pd.Series
+        Values with a "country" index level, as `n.statistics.energy_balance` returns
+        them grouped by country
+    country : str
+        Country the study is about
+    level : str
+        Index level naming what a flow landed on
+
+    Returns
+    -------
+    pd.Series
+        Values of the country and of the carriers no country carries, without the
+        "country" level
+    """
+    countries = balance.index.get_level_values("country")
+    carriers = balance.index.get_level_values(level)
+    hosted = carriers[countries != ""].unique()
+
+    kept = (countries == country) | ((countries == "") & ~carriers.isin(hosted))
+
+    return balance[kept].droplevel("country")
+
+
 def split_expression_by_country(
     expr: LinearExpression, country: str
 ) -> tuple[LinearExpression, LinearExpression]:
