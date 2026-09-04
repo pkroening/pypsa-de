@@ -54,9 +54,15 @@ rule prepare_elec_networks:
 
 rule prepare_sector_networks:
     input:
-        expand(
+        lambda w: expand(
             resources(
-                "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.nc"
+                "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}"
+                + (
+                    "_regional"
+                    if config_provider("sector", "regionalise_eu_buses")(w)
+                    else ""
+                )
+                + ".nc"
             ),
             **config["scenario"],
             run=config["run"]["name"],
@@ -80,24 +86,12 @@ rule solve_sector_networks:
     input:
         expand(
             RESULTS
-            + "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.nc",
-            **config["scenario"],
+            + "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.nc",
+            **scenario_wildcards(),
             run=config["run"]["name"],
         ),
     message:
         "Collecting solved sector-coupled network files"
-
-
-rule solve_sector_networks_perfect:
-    input:
-        expand(
-            RESULTS
-            + "maps/static/base_s_{clusters}_{opts}_{sector_opts}-costs-all_{planning_horizons}.pdf",
-            **config["scenario"],
-            run=config["run"]["name"],
-        ),
-    message:
-        "Collecting solved sector-coupled network files with perfect foresight"
 
 
 def balance_map_paths(kind, w):
@@ -108,9 +102,9 @@ def balance_map_paths(kind, w):
 
     return expand(
         RESULTS
-        + f"maps/{kind}/base_s_{{clusters}}_{{opts}}_{{sector_opts}}_{{planning_horizons}}"
-        f"-balance_map_{{carrier}}.{'pdf'if kind== 'static' else 'html'}",
-        **config["scenario"],
+        + f"figures/balances/maps/{kind}/wildcards-{{clusters}}_{{opts}}_{{sector_opts}}_{{planning_horizons}}{{mga}}_{{carrier}}"
+        f".{'pdf' if kind == 'static' else 'html'}",
+        **scenario_wildcards(),
         run=config["run"]["name"],
         carrier=config_provider("plotting", cfg_key, "bus_carriers")(w),
     )

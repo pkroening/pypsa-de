@@ -1,0 +1,146 @@
+<!--
+SPDX-FileCopyrightText: Peter Kröning
+
+SPDX-License-Identifier: CC-BY-4.0
+-->
+
+This is the main repository for my master's thesis with the title "Informing Decision Makers about Near-Cost-Optimal Transition Pathways of the German Energy System".
+
+Your main task here is to aid me with coding.
+
+## Repository context
+
+This is a fork of PyPSA-Eur.
+I work on the `thesis` branch; `master` tracks upstream and is merged in periodically.
+We will not merge `thesis` into `master`.
+The perfect foresight run of upstream, unmaintained there, was made to work and lives
+on `thesis` as of 2026-09-03; the thesis features are being moved over to it one at a
+time, the regionalisation and the national CO2 budgets first.
+
+Changes to upstream Python scripts small and localized.
+Adapting existing rules of postprocessing and collection to the mga run is desired.
+Make changes in atomic steps and cycle back with the person.
+
+
+The thesis adds a `{mga}` wildcard (empty for the cost-optimal run,
+`_{min,max}-{alternative_objective}_{slack}` otherwise) that is threaded through both
+solves and all postprocessing.
+
+New, thesis-only files:
+
+- MGA library, `scripts/mga/`:
+  one module per feature family under `scripts/mga/features/`
+  (`cost.py`, `carbon.py`, `price.py`, `imports.py`, `investment.py`,
+  `weighted.py` and the `equality/` subpackage), the machinery around them beside it
+  (`labels.py`, `naming.py`, `weights.py`, `periods.py`, `registry.py`,
+  `objective.py`, `nearoptimal.py`, `foreign.py`, `population.py`, `study.py`,
+  `plot.py`, `units.py`, `hull.py`, `flexibility.py`),
+- MGA configuration and entry points:
+  `config/config.mga.yaml`,
+  `config/test/config.mga.yaml`,
+  `scripts/prepare_mga.py`,
+- Regionalisation of EU-wide buses, `scripts/regional/`:
+  `buses.py`, `components.py`, `split.py`, `co2.py`, and the entry point
+  `scripts/prepare_sector_network_regional.py`,
+- Feature evaluation:
+  `scripts/evaluate_features.py`,
+  `scripts/evaluate_constraints.py`,
+  `scripts/evaluate_cost_recovery.py`,
+  `scripts/make_pathway_summary.py`,
+- Perfect foresight:
+  `scripts/split_perfect_foresight.py`,
+- Pathway plots:
+  `scripts/plot_pathways.py`,
+  `scripts/plot_features.py`,
+  `scripts/plot_projections.py`,
+  `scripts/plot_flexibility.py`,
+- Cluster runs:
+  `profiles/claix/`
+
+A feature belongs to a family module if it changes when that feature's definition
+changes; it belongs beside them if it changes when the optimisation machinery does.
+The layering runs `scripts/regional/` -> `labels`/`naming`/`weights` ->
+`features/*` -> `registry` -> `objective`, so a family may reach down but the
+machinery reaches a family only through `registry`. Nothing under
+`scripts/regional/` may import from `scripts/mga/`; upstream scripts depend on it
+too. `scripts/mga/features/__init__.py` stays empty to keep that
+acyclic. `prepare_mga.py` keeps its name because `solve_network` loads it by path
+and calls the function named after the file.
+
+Upstream files carrying thesis modifications:
+
+- Workflow:
+  `Snakefile` (`{mga}` wildcard, `dump_config`),
+  `rules/collect.smk` (`scenario_wildcards`),
+  `rules/common.smk`,
+  `rules/build_sector.smk` (`prepare_sector_network_regional`),
+  `rules/solve_myopic.smk` (`solve_sector_network_myopic_mga`),
+  `rules/solve_perfect.smk` (`solve_sector_network_perfect_mga`,
+  `split_perfect_foresight`),
+  `rules/postprocess.smk` (`evaluate_features`, `evaluate_constraints`,
+  `evaluate_cost_recovery`, `make_pathway_summary`, `plot_pathways`,
+  `plot_features`, `plot_projections`, `plot_flexibility`),
+- Network preparation and solving:
+  `scripts/prepare_sector_network.py`,
+  `scripts/add_existing_baseyear.py`,
+  `scripts/add_brownfield.py`,
+  `scripts/prepare_perfect_foresight.py`,
+  `scripts/solve_network.py`,
+- Summaries and plots:
+  `scripts/make_summary.py`,
+  `scripts/make_global_summary.py`,
+  `scripts/make_cumulative_costs.py`,
+  `scripts/plot_summary.py`,
+  `scripts/plot_balance_timeseries.py`,
+  `scripts/plot_heatmap_timeseries.py`,
+- Configuration:
+  `config/config.default.yaml`,
+  `scripts/lib/validation/config/solving.py`
+
+A perfect foresight run solves all planning horizons at once and its result is split
+back into one network per horizon, see `split_perfect_foresight`, so that the
+postprocessing reads a pathway the same way for either foresight, and the `{mga}`
+wildcard rides along on the split rather than on the solve. The networks a perfect
+foresight run is built from carry no `{mga}`: no run feeds the brownfield of the next
+horizon, so every run of the study solves the same all-years network.
+
+The two sides of the optimisation are not on one scale under perfect foresight: a
+statistic is discounted per period already and an expression is not, see
+`scripts/mga/periods.py`, which is what every quantity of the study is brought onto the
+scale of the pathway through. Money is summed under the discount factor and a physical
+quantity under the years a period stands for; a capacity is a decision taken once and is
+summed as it stands. An equality is read per horizon rather than over the pathway.
+
+## Environment
+
+Run Python scripts and test Snakemake workflows through the pixi environment:
+`pixi run --frozen -e dev python ...`
+`pixi run --frozen -e dev snakemake ...`
+Never use `--forceall` or `-F` on snakemake runs.
+
+## Running the workflow
+
+`snakemake -n` and unit tests are fine to run on your own.
+Before running small `config/test/*.yaml` cases, make sure to reduce the number of networks to a necessary minimum.
+
+## Style
+
+Keep comments minimal; prefer readable, self-explanatory code. 
+Match the surrounding PyPSA-Eur conventions.
+Use ruff for formatting.
+
+Prefer the highest-level API that does the job: look for existing helpers in
+PyPSA-Eur first, then PyPSA, then linopy; drop to xarray only as a last resort
+(allowed, just not the default).
+Consult the docs of these libraries when working on an issue.
+
+## Commits
+
+You shall not commit.
+
+After atomic edits cycle back to the person for the commit.
+Remind them that they are taking [full responsibility for the contribution](https://docs.kernel.org/process/coding-assistants.html#signed-off-by-and-developer-certificate-of-origin).
+Then, suggest a short commit message in the style of [conventional commits](https://www.conventionalcommits.org).
+End the message with an attribution trailer in the [kernel format](https://docs.kernel.org/process/coding-assistants.html#attribution):
+`Assisted-by: Claude:<model-version>`, e.g. `Assisted-by: Claude:claude-sonnet-5`.
+Use whichever model generated the changes; do not use `Co-Authored-By`.

@@ -3,13 +3,16 @@
 # SPDX-License-Identifier: MIT
 rule add_existing_baseyear:
     input:
-        network=resources(
-            "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.nc"
+        network=lambda w: resources(
+            "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}"
+            + (
+                "_regional"
+                if config_provider("sector", "regionalise_eu_buses")(w)
+                else ""
+            )
+            + ".nc"
         ),
         powerplants=resources("powerplants_s_{clusters}.csv"),
-        busmap_s=resources("busmap_base_s.csv"),
-        busmap=resources("busmap_base_s_{clusters}.csv"),
-        clustered_pop_layout=resources("pop_layout_base_s_{clusters}.csv"),
         costs=lambda w: resources(
             f"costs_{config_provider('scenario', 'planning_horizons',0)(w)}_processed.csv"
         ),
@@ -17,7 +20,6 @@ rule add_existing_baseyear:
         existing_heating_distribution=resources(
             "existing_heating_distribution_base_s_{clusters}_{planning_horizons}.csv"
         ),
-        existing_heating="data/existing_infrastructure/existing_heating_raw.csv",
         heating_efficiencies=resources("heating_efficiencies.csv"),
         german_chps=resources("german_chp_{clusters}.csv"),
     output:
@@ -26,17 +28,17 @@ rule add_existing_baseyear:
         ),
     log:
         logs(
-            "add_existing_baseyear_base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.log"
+            "add_existing_baseyear/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}.log"
         ),
     benchmark:
         benchmarks(
-            "add_existing_baseyear/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}"
+            "add_existing_baseyear/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}"
         )
     wildcard_constraints:
         planning_horizons=config["scenario"]["planning_horizons"][0],  #only applies to baseyear
     threads: 1
     resources:
-        mem_mb=config_provider("solving", "mem_mb"),
+        mem_mb=get_memory(config_provider("solving", "mem_mb")),
         runtime=config_provider("solving", "runtime", default="24h"),
     params:
         baseyear=config_provider("scenario", "planning_horizons", 0),
@@ -53,9 +55,12 @@ rule add_existing_baseyear:
 
 
 def input_network_year(w):
+    regional = (
+        "_regional" if config_provider("sector", "regionalise_eu_buses")(w) else ""
+    )
     return {
         f"network_{year}": resources("networks/base_s_{clusters}_{opts}_{sector_opts}")
-        + f"_{year}.nc"
+        + f"_{year}{regional}.nc"
         for year in config_provider("scenario", "planning_horizons")(w)[1:]
     }
 
@@ -74,15 +79,16 @@ rule prepare_perfect_foresight:
             "networks/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years.nc"
         ),
     log:
-        logs("prepare_perfect_foresight_{clusters}_{opts}_{sector_opts}.log"),
+        logs("prepare_perfect_foresight/wildcards-{clusters}_{opts}_{sector_opts}.log"),
     benchmark:
-        benchmarks("prepare_perfect_foresight_{clusters}_{opts}_{sector_opts}")
+        benchmarks(
+            "prepare_perfect_foresight/wildcards-{clusters}_{opts}_{sector_opts}"
+        )
     threads: 2
     resources:
-        mem_mb=10000,
+        mem_mb=get_memory(10000),
     params:
         costs=config_provider("costs"),
-        time_resolution=config_provider("clustering", "temporal", "sector"),
     message:
         "Preparing data for perfect foresight optimization for {wildcards.clusters} clusters, {wildcards.opts} electric options and {wildcards.sector_opts} sector options"
     script:
@@ -107,22 +113,25 @@ rule solve_sector_network_perfect:
             else []
         ),
     log:
-        solver=RESULTS
-        + "logs/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years_solver.log",
-        python=RESULTS
-        + "logs/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years_python.log",
-        memory=RESULTS
-        + "logs/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years_memory.log",
+        solver=logs(
+            "solve_sector_network_perfect/wildcards-{clusters}_{opts}_{sector_opts}_solver.log"
+        ),
+        python=logs(
+            "solve_sector_network_perfect/wildcards-{clusters}_{opts}_{sector_opts}_python.log"
+        ),
+        memory=logs(
+            "solve_sector_network_perfect/wildcards-{clusters}_{opts}_{sector_opts}_memory.log"
+        ),
     benchmark:
-        (
-            RESULTS
-            + "benchmarks/solve_sector_network/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years}"
+        benchmarks(
+            "solve_sector_network_perfect/wildcards-{clusters}_{opts}_{sector_opts}"
         )
+    priority: 100
     shadow:
         shadow_config
     threads: solver_threads
     resources:
-        mem_mb=config_provider("solving", "mem"),
+        mem_mb=get_memory(config_provider("solving", "mem_mb")),
     params:
         solving=config_provider("solving"),
         foresight=config_provider("foresight"),
@@ -138,42 +147,95 @@ rule solve_sector_network_perfect:
         scripts("solve_network.py")
 
 
-def input_networks_make_summary_perfect(w):
-    return {
-        f"networks_s_{clusters}_{opts}_{sector_opts}": RESULTS
-        + f"networks/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years.nc"
-        for clusters in config_provider("scenario", "clusters")(w)
-        for opts in config_provider("scenario", "opts")(w)
-        for sector_opts in config_provider("scenario", "sector_opts")(w)
-    }
-
-
-rule make_summary_perfect:
+rule solve_sector_network_perfect_mga:
     input:
-        unpack(input_networks_make_summary_perfect),
-        costs=resources("costs_2020_processed.csv"),
+        network=resources(
+            "networks/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years.nc"
+        ),
+        network_opt=RESULTS
+        + "networks/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years.nc",
+        costs=resources("costs_2030_processed.csv"),
+        clustered_pop_layout=resources("pop_layout_base_s_{clusters}.csv"),
     output:
-        nodal_capacities=RESULTS + "csvs/nodal_capacities.csv",
-        costs=RESULTS + "csvs/costs.csv",
-        capacities=RESULTS + "csvs/capacities.csv",
-        curtailment=RESULTS + "csvs/curtailment.csv",
-        energy=RESULTS + "csvs/energy.csv",
-        supply=RESULTS + "csvs/supply.csv",
-        supply_energy=RESULTS + "csvs/supply_energy.csv",
-        prices=RESULTS + "csvs/prices.csv",
-        weighted_prices=RESULTS + "csvs/weighted_prices.csv",
-        market_values=RESULTS + "csvs/market_values.csv",
-        price_statistics=RESULTS + "csvs/price_statistics.csv",
-        metrics=RESULTS + "csvs/metrics.csv",
-        co2_emissions=RESULTS + "csvs/co2_emissions.csv",
+        network=RESULTS
+        + "networks/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years_{alternative_objectives}_{slack}.nc",
+        config=RESULTS
+        + "configs/config.base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years_{alternative_objectives}_{slack}.yaml",
+        model=(
+            RESULTS
+            + "models/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years_{alternative_objectives}_{slack}.nc"
+            if config["solving"]["options"]["store_model"]
+            else []
+        ),
     log:
-        logs("make_summary_perfect.log"),
+        solver=logs(
+            "solve_sector_network_perfect_mga/wildcards-{clusters}_{opts}_{sector_opts}_{alternative_objectives}_{slack}_solver.log"
+        ),
+        python=logs(
+            "solve_sector_network_perfect_mga/wildcards-{clusters}_{opts}_{sector_opts}_{alternative_objectives}_{slack}_python.log"
+        ),
+        memory=logs(
+            "solve_sector_network_perfect_mga/wildcards-{clusters}_{opts}_{sector_opts}_{alternative_objectives}_{slack}_memory.log"
+        ),
     benchmark:
-        benchmarks("make_summary_perfect")
-    threads: 2
+        benchmarks(
+            "solve_sector_network_perfect_mga/wildcards-{clusters}_{opts}_{sector_opts}_{alternative_objectives}_{slack}"
+        )
+    priority: 50
+    shadow:
+        shadow_config
+    threads: solver_threads
     resources:
-        mem_mb=10000,
+        mem_mb=get_memory(config_provider("solving", "mem_mb")),
+        runtime=config_provider("solving", "runtime", default="2d"),
+    params:
+        solving=config_provider("solving"),
+        foresight=config_provider("foresight"),
+        sector=config_provider("sector"),
+        country=config_provider("focus_country"),
+        constraint_factor=config_provider("mga", "constraint_factor"),
+        slack_foreign=config_provider("mga", "slack_foreign"),
+        cost_base=config_provider("mga", "cost_base", default=None),
+        objective_weights=mga_objective_weights,
+        objective_regularisation=config_provider(
+            "mga", "objective_regularisation", default=None
+        ),
+        planning_horizons=config_provider("scenario", "planning_horizons"),
+        co2_sequestration_potential=config_provider(
+            "sector", "co2_sequestration_potential", default=200
+        ),
+        custom_extra_functionality=scripts("prepare_mga.py"),
     message:
-        "Creating summary for perfect foresight optimization results"
+        "Solving near cost-optimal mga with perfect foresight along the alternative objective function {wildcards.alternative_objectives} at slack {wildcards.slack}"
     script:
-        scripts("make_summary_perfect.py")
+        scripts("solve_network.py")
+
+
+rule split_perfect_foresight:
+    input:
+        network=RESULTS
+        + "networks/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years{mga}.nc",
+    output:
+        networks=expand(
+            RESULTS
+            + "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.nc",
+            planning_horizons=config["scenario"]["planning_horizons"],
+            allow_missing=True,
+        ),
+    log:
+        logs(
+            "split_perfect_foresight/wildcards-{clusters}_{opts}_{sector_opts}{mga}.log"
+        ),
+    benchmark:
+        benchmarks(
+            "split_perfect_foresight/wildcards-{clusters}_{opts}_{sector_opts}{mga}"
+        )
+    threads: 1
+    resources:
+        mem_mb=get_memory(10000),
+    params:
+        planning_horizons=config_provider("scenario", "planning_horizons"),
+    message:
+        "Splitting the solved network{wildcards.mga} of the perfect foresight run into its planning horizons"
+    script:
+        scripts("split_perfect_foresight.py")

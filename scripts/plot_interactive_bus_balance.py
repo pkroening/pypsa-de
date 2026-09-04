@@ -189,7 +189,7 @@ def get_bus_balance(n: pypsa.Network, bus_name: str) -> pd.DataFrame:
 
 
 def prepare_all_buses_data(
-    n: pypsa.Network, bus_name_pattern: str | None = None
+    n: pypsa.Network, bus_name_pattern: str | None = None, country: str | None = None
 ) -> dict[str, pd.DataFrame]:
     """
     Prepare data for all buses in the network, optionally filtering by a pattern.
@@ -198,9 +198,13 @@ def prepare_all_buses_data(
     ----------
     n : pypsa.Network
         PyPSA network
-    bus_name_pattern : str, optional
-        Shell-style pattern to filter bus names (e.g., 'DE*')
+    bus_name_pattern : str or list of str, optional
+        Shell-style pattern(s) to filter bus names (e.g., 'DE*'), a bus is kept
+        when it matches any of them.
         If set to "NONE_BY_DEFAULT", no buses will be selected.
+    country : str, optional
+        Country the study is about, narrowing the buses down to the ones it holds
+        next to the EU-wide and global ones, which carry no country
 
     Returns
     -------
@@ -216,10 +220,20 @@ def prepare_all_buses_data(
         )
         return buses_data
 
-    # Get all buses from the network
-    all_buses = list(n.buses.index)
+    # Get all buses from the network, keeping the EU-wide and global ones
+    buses = n.buses[n.buses.country.isin([country, ""])] if country else n.buses
+    all_buses = list(buses.index)
     if bus_name_pattern:
-        all_buses = [bus for bus in all_buses if fnmatch.fnmatch(bus, bus_name_pattern)]
+        patterns = (
+            [bus_name_pattern]
+            if isinstance(bus_name_pattern, str)
+            else bus_name_pattern
+        )
+        all_buses = [
+            bus
+            for bus in all_buses
+            if any(fnmatch.fnmatch(bus, pattern) for pattern in patterns)
+        ]
     logger.info(
         f"Found {len(all_buses)} buses matching pattern '{bus_name_pattern}'"
         if bus_name_pattern
@@ -452,7 +466,7 @@ def plot_energy_balance_timeseries(
     if resample is None:
         resample = f"native-{time if time is not None else 'default'}"
     fn = f"ts-balance-{ylabel.replace(' ', '_')}-{resample}.html"
-    fig.write_html(f"{directory}/{fn}")
+    fig.write_html(f"{directory}/{fn}", include_plotlyjs="directory")
 
 
 def process_carrier(
@@ -524,7 +538,9 @@ if __name__ == "__main__":
     )
 
     # Calculate energy balance
-    bus_data = prepare_all_buses_data(n, bus_name_pattern=bus_name_pattern)
+    bus_data = prepare_all_buses_data(
+        n, bus_name_pattern=bus_name_pattern, country=snakemake.params.country
+    )
     if len(bus_data) == 0:
         logger.warning(
             f"No buses found matching the pattern {bus_name_pattern}. Exiting."

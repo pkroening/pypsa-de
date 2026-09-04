@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: MIT
 
 import copy
+from collections.abc import Callable
 from functools import partial, lru_cache
 
 import os, sys, glob
@@ -16,6 +17,8 @@ path = workflow.source_path("../scripts/_helpers.py")
 sys.path.insert(0, os.path.dirname(path))
 
 from scripts._helpers import update_config_from_wildcards, load_data_versions
+from scripts.mga.naming import mga_wildcards, parse_mga_wildcard
+from scripts.mga.registry import get_objective_weights
 from snakemake.utils import update_config
 
 
@@ -81,6 +84,127 @@ def config_provider(*keys, default=None):
         return partial(dynamic_getter, keys=keys, default=default)
     else:
         return partial(static_getter, keys=keys, default=default)
+
+
+def scenario_wildcards(*exclude):
+    """
+    Scenario wildcards, the two axes of the mga study replaced by the `{mga}` wildcard.
+
+    An objective and a slack name one run together, so they are crossed into the one
+    wildcard the results carry rather than expanded over separately. The wildcards are
+    the ones the summaries read the results back under, empty for the cost optimal
+    pathway, see `mga_wildcards`.
+    """
+    exclude = ("alternative_objectives", "slack", *exclude)
+    swc = {k: v for k, v in config["scenario"].items() if k not in exclude}
+    swc["mga"] = list(mga_wildcards(config["scenario"]).values())
+
+    return swc
+
+
+def mga_run_wildcards(w):
+    """Getter for the `{mga}` wildcard of every run, see `mga_wildcards`."""
+    return mga_wildcards(config_provider("scenario", default={})(w))
+
+
+NETWORK = (
+    RESULTS
+    + "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.nc"
+)
+
+
+def solved_network(**wildcards) -> bool:
+    """Whether one network of the study was solved, see `solve_sector_network_myopic`."""
+    return Path(NETWORK.format(**wildcards)).exists()
+
+
+def study_files(pattern: str, w, per_horizon: bool = True) -> list[str]:
+    """
+    Every file of the study a collector reads, the ones that did not solve left out.
+
+    A pathway of the study can turn infeasible, a horizon of it reaching no net zero
+    within its cost bound, and a snakemake job runs only once every input it names
+    exists. Asked to, see `run: skip_unsolved`, the collectors of the study leave what
+    did not solve out of the DAG rather than waiting on it; what they collected is
+    written down beside the summary, see `make_global_summary`, so that a study can be
+    read for what it holds and the pathways can be named in the config once it is final.
+
+    A rule writing one file per planning horizon keeps the horizons that solved and a
+    rule writing a whole pathway at once, see `evaluate_features`, only a pathway that
+    solved throughout.
+
+    The switch is off by default: a first run of the workflow holds nothing yet, and
+    what a study is made of should not depend on when its DAG was built.
+
+    Parameters
+    ----------
+    pattern : str
+        Path of the file, in the wildcards of the study
+    w : snakemake.io.Wildcards
+        Wildcards of the collecting rule
+    per_horizon : bool
+        Whether the rule writes one file per planning horizon
+
+    Returns
+    -------
+    list[str]
+        Path per run of the study
+    """
+    scenario = config_provider("scenario", default={})(w)
+    skip = config_provider("run", "skip_unsolved", default=False)(w)
+    horizons = scenario["planning_horizons"]
+    run = {"run": w.run} if "run" in w.keys() else {}
+
+    files = []
+    for cluster in scenario["clusters"]:
+        for opt in scenario["opts"]:
+            for sector_opt in scenario["sector_opts"]:
+                for mga in mga_wildcards(scenario).values():
+                    wildcards = dict(
+                        clusters=cluster,
+                        opts=opt,
+                        sector_opts=sector_opt,
+                        mga=mga,
+                        **run,
+                    )
+                    solved = [
+                        horizon
+                        for horizon in horizons
+                        if not skip
+                        or solved_network(planning_horizons=horizon, **wildcards)
+                    ]
+
+                    if per_horizon:
+                        files += [
+                            pattern.format(planning_horizons=horizon, **wildcards)
+                            for horizon in solved
+                        ]
+                    elif len(solved) == len(horizons):
+                        files.append(pattern.format(**wildcards))
+
+    return files
+
+
+def mga_objective_weights(w):
+    """
+    Getter for the carrier weights of the objective one run searches along.
+
+    A rule solving an mga run names the objective in a wildcard of its own, one reading
+    a solved network back reads it off the `{mga}` wildcard. Passing the weights of the
+    one objective rather than the whole mga config keeps a run from depending on what
+    the others are searched along.
+    """
+    alternative_objective = (
+        w.alternative_objectives
+        if "alternative_objectives" in w.keys()
+        else parse_mga_wildcard(w.mga)[0]
+    )
+    if not alternative_objective:
+        return {}
+
+    return get_objective_weights(
+        config_provider("mga", default={})(w), alternative_objective
+    )
 
 
 def dataset_version(name: str, **dataset_config_overrides: str) -> pd.Series:
@@ -166,6 +290,27 @@ def memory(w):
         return int(factor * (10000 + 195 * int(w.clusters)))
 
 
+def get_memory(base_memory: int | Callable, partition: str = "c23ms"):
+    mem_per_core = {"c23ms": 2540, "c23mm": 5210}  # MiB
+    if partition not in mem_per_core:
+        raise ValueError(f"Partition {partition} is not supported by get_memory().")
+    mem_per_core = mem_per_core[partition]
+
+    def mem(wildcards, threads, attempt):
+        mem_b = base_memory(wildcards) if callable(base_memory) else base_memory
+
+        # base: round up on a multiple of the partition's memory per core
+        mem_b = mem_per_core * -(-mem_b // mem_per_core)
+        # cpus: cpus-per-task is equivalent to threads in Snakemake
+        mem_t = mem_per_core * threads
+        # # attempt (starting from 1): increase linearly
+        # mem_a = (attempt - 0.4) * max(mem_b, mem_t)
+
+        return int(max(mem_b, mem_t))  # mem_a
+
+    return mem
+
+
 def input_custom_extra_functionality(w):
     path = config_provider(
         "solving", "options", "custom_extra_functionality", default=False
@@ -193,6 +338,7 @@ def solved_previous_horizon(w):
         RESULTS
         + "networks/base_s_{clusters}_{opts}_{sector_opts}_"
         + planning_horizon_p
+        + w.mga
         + ".nc"
     )
 

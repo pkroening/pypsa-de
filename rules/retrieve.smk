@@ -118,10 +118,10 @@ elif (CORINE_DATASET := dataset_version("corine"))["source"] in ["primary"]:
             zip=f"{CORINE_DATASET['folder']}/corine.zip",
             tif_file=f"{CORINE_DATASET['folder']}/corine.tif",
         log:
-            logs("retrieve_corine_primary.log"),
+            "logs/retrieve_corine.log",
         retries: 2
         resources:
-            mem_mb=1000,
+            mem_mb=get_memory(2540),
         params:
             apikey=os.environ.get("CORINE_API_TOKEN", ""),
         message:
@@ -344,7 +344,7 @@ if (
             "logs/retrieve_bidding_zones_electricitymaps.log",
         retries: 2
         resources:
-            mem_mb=1000,
+            mem_mb=get_memory(2540),
         run:
             copy2(input["geojson"], output["geojson"])
 
@@ -360,7 +360,7 @@ if (BIDDING_ZONES_ENTSOEPY_DATASET := dataset_version("bidding_zones_entsoepy"))
             "logs/retrieve_bidding_zones_entsoepy.log",
         retries: 2
         resources:
-            mem_mb=1000,
+            mem_mb=get_memory(2540),
         run:
             import entsoe
             import geopandas as gpd
@@ -394,10 +394,10 @@ if (CUTOUT_DATASET := dataset_version("cutout"))["source"] in [
         output:
             CUTOUT_DATASET["folder"] + "/{cutout}.nc",
         log:
-            "logs/retrieve_cutout/{cutout}.log",
+            "logs/retrieve_cutout/wildcards-{cutout}.log",
         retries: 2
         resources:
-            mem_mb=5000,
+            mem_mb=get_memory(5000),
         message:
             "Retrieving cutout data for {wildcards.cutout}"
         run:
@@ -496,7 +496,7 @@ if (OPSD_DEMAND_DATA := dataset_version("opsd_electricity_demand"))["source"] in
             "logs/retrieve_electricity_demand_opsd.log",
         retries: 2
         resources:
-            mem_mb=5000,
+            mem_mb=get_memory(5000),
         params:
             versions=["2019-06-05", "2020-10-06"],
         message:
@@ -570,10 +570,10 @@ if (ENTSOE_DEMAND_DATA := dataset_version("entsoe_electricity_demand"))["source"
             csv=f"{ENTSOE_DEMAND_DATA['folder']}"
             + "/electricity_demand_entsoe_raw_{country}.csv",
         log:
-            "logs/retrieve_electricity_demand_entsoe_{country}.log",
+            "logs/retrieve_electricity_demand_entsoe_country/wildcards-{country}.log",
         retries: 2
         resources:
-            mem_mb=2000,
+            mem_mb=get_memory(2540),
         params:
             entsoe_token=os.environ.get("ENTSOE_API_TOKEN", ""),
         message:
@@ -627,7 +627,7 @@ if (NESO_DEMAND_DATA := dataset_version("neso_electricity_demand"))["source"] in
             "logs/retrieve_electricity_demand_neso.log",
         retries: 2
         resources:
-            mem_mb=5000,
+            mem_mb=get_memory(5000),
         message:
             "Retrieving electricity demand data from NESO from build source"
         script:
@@ -759,7 +759,7 @@ if (SHIP_RASTER_DATASET := dataset_version("ship_raster"))["source"] in [
             "logs/retrieve_ship_raster.log",
         retries: 2
         resources:
-            mem_mb=5000,
+            mem_mb=get_memory(5000),
         message:
             "Retrieving shipping raster data"
         run:
@@ -1158,7 +1158,7 @@ if (INSTRAT_CO2_PRICES_DATASET := dataset_version("instrat_co2_prices"))["source
             "logs/retrieve_co2_prices.log",
         retries: 2
         resources:
-            mem_mb=5000,
+            mem_mb=get_memory(5000),
         message:
             "Retrieving CO2 emission allowances price in EU ETS system"
         run:
@@ -1255,7 +1255,7 @@ if OSM_DATASET["source"] in ["archive"]:
             "logs/retrieve_osm_archive.log",
         threads: 1
         resources:
-            mem_mb=500,
+            mem_mb=get_memory(2540),
         message:
             "Retrieving OSM archive data"
         run:
@@ -1297,7 +1297,7 @@ if OSM_DATASET_INCUMBENT["source"] in ["archive"] and OSM_DATASET_INCUMBENT[
             "logs/retrieve_osm_archive_incumbent.log",
         threads: 1
         resources:
-            mem_mb=500,
+            mem_mb=get_memory(2540),
         message:
             "Retrieving OSM archive incumbent data"
         run:
@@ -1323,7 +1323,7 @@ if OSM_DATASET["source"] == "build":
                 for file in OSM_RAW_JSON
             },
         log:
-            "logs/retrieve_osm_data_{country}.log",
+            "logs/retrieve_osm_data_raw/wildcards-{country}.log",
         threads: 1
         params:
             overpass_api=config_provider("overpass_api"),
@@ -1366,9 +1366,9 @@ elif NATURA_DATASET["source"] == "build":
             raw=directory(f"{NATURA_DATASET['folder']}/raw"),
             raster=f"{NATURA_DATASET['folder']}/natura.tiff",
         log:
-            "logs/build_natura.log",
+            "logs/build_natura_raster.log",
         resources:
-            mem_mb=5000,
+            mem_mb=get_memory(5000),
         message:
             "Building Natura 2000 raster data"
         script:
@@ -1383,7 +1383,7 @@ if (OSM_BOUNDARIES_DATASET := dataset_version("osm_boundaries"))["source"] in [
         output:
             json=f"{OSM_BOUNDARIES_DATASET['folder']}/{country}_adm1.json",
         log:
-            "logs/retrieve_osm_boundaries_{country}_adm1.log",
+            "logs/retrieve_osm_boundaries/wildcards-{country}.log",
         threads: 1
         message:
             "Retrieving OSM admin boundaries for {wildcards.country}"
@@ -1459,9 +1459,9 @@ if (LAU_REGIONS_DATASET := dataset_version("lau_regions"))["source"] in [
         output:
             seawater_temperature="data/seawater_temperature_{year}.nc",
         log:
-            "logs/retrieve_seawater_temperature_{year}.log",
+            "logs/retrieve_seawater_temperature/wildcards-{year}.log",
         resources:
-            mem_mb=10000,
+            mem_mb=get_memory(10000),
         params:
             default_cutout=config_provider("atlite", "default_cutout"),
             test_data_url=dataset_version("seawater_temperature")["url"],
@@ -1482,7 +1482,7 @@ if (LAU_REGIONS_DATASET := dataset_version("lau_regions"))["source"] in [
             "logs/retrieve_hera_data_test_cutout.log",
         retries: 2
         resources:
-            mem_mb=10000,
+            mem_mb=get_memory(10000),
         params:
             folder="data",
         message:
@@ -1502,10 +1502,10 @@ if (LAU_REGIONS_DATASET := dataset_version("lau_regions"))["source"] in [
             river_discharge="data/hera_{year}/river_discharge_{year}.nc",
             ambient_temperature="data/hera_{year}/ambient_temp_{year}.nc",
         log:
-            "logs/retrieve_hera_data_{year}.log",
+            "logs/retrieve_hera_data/wildcards-{year}.log",
         retries: 2
         resources:
-            mem_mb=10000,
+            mem_mb=get_memory(10000),
         params:
             snapshot_year="{year}",
         message:
@@ -1623,7 +1623,7 @@ if (MOBILITY_PROFILES_DATASET := dataset_version("mobility_profiles"))["source"]
             "benchmarks/retrieve_mobility_profiles"
         threads: 1
         resources:
-            mem_mb=1000,
+            mem_mb=get_memory(2540),
         message:
             "Retrieving mobility profiles data"
         run:

@@ -1,0 +1,39 @@
+# SPDX-FileCopyrightText: Contributors to PyPSA-Eur <https://github.com/pypsa/pypsa-eur>
+#
+# SPDX-License-Identifier: CC0-1.0
+
+run:
+  name: "mga-test"
+
+foresight: perfect
+
+countries:
+- BE
+- DE
+- FR
+- NL
+
+snapshots:
+  start: "2013-03-01"
+  end: "2013-03-08"
+
+clustering:
+  temporal:
+    resolution_sector: 14seg
+
+scenario:
+  clusters:
+  - 6
+  planning_horizons:
+  - 2030
+  - 2040
+  - 2050
+
+solving:
+  solver:
+    name: gurobi
+    options: "gurobi-default"
+  solver_options:
+    "gurobi-default":
+      threads: 12
+

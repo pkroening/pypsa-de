@@ -1,0 +1,73 @@
+# SPDX-FileCopyrightText: Peter Kröning and Contributors to snakemake-infrastructure-profiles <https://github.com/snakemake/snakemake-infrastructure-profiles>
+#
+# SPDX-License-Identifier: MIT
+
+# See https://snakemake.readthedocs.io/en/stable/executing/cli.html#profiles
+
+logger: pypsa
+
+# ---------------------------------------------------------------------------
+# Run
+# ---------------------------------------------------------------------------
+rerun-incomplete: true
+retries: 0
+keep-going: true
+
+# ---------------------------------------------------------------------------
+# Executor
+# ---------------------------------------------------------------------------
+# https://snakemake.github.io/snakemake-plugin-catalog/plugins/executor/slurm.html
+executor: slurm
+
+slurm-jobname-prefix: pypsa-eur
+
+# Maximum number of simultaneously running jobs.
+# https://help.itc.rwth-aachen.de/service/rhr4fjjutttf/article/d99e9f242bdb48eaa1c63c45e84fc32f/
+# jobs: 80  # default
+jobs: 800 # quoted project
+# Maximum number of jobs to submit at once (Slurm queues them, but submitting thousands at once is wasteful and slows down the scheduler).
+max-jobs-per-second: 5
+
+# https://help.itc.rwth-aachen.de/service/rhr4fjjutttf/article/85b21b312bfb48b290043083d2a34b8f/
+slurm-init-seconds-before-status-checks: 120
+max-status-checks-per-second: 0.1
+
+# Wait up to 5 s for output files to appear on the shared file system after a job finishes (takes possible metadata latency into account).
+latency-wait: 5
+
+# ---------------------------------------------------------------------------
+# Slurm-specific submission options
+# ---------------------------------------------------------------------------
+slurm-logdir: "logs/slurm"
+slurm-keep-successful-logs: false
+slurm-efficiency-report: true
+slurm-efficiency-report-path: "logs/slurm_efficiency_reports"
+
+# ---------------------------------------------------------------------------
+# Resources
+# ---------------------------------------------------------------------------
+default-resources:
+  slurm_account: thes2299
+  runtime: 9min
+  threads: 1
+  mem_mb: 2540
+  slurm_extra: "'--mail-type=FAIL --mail-user=peter.kroening@rwth-aachen.de'"
+
+# Partitions of claix
+slurm-partition-config: partitions.yaml
+
+# ---------------------------------------------------------------------------
+# Resources (rulespecific)
+# ---------------------------------------------------------------------------
+prioritize:
+- solve_sector_network_myopic
+- solve_sector_network_myopic_mga
+
+set-resources:
+  # Partitions with higher memory for solving:
+  solve_sector_network_myopic:
+    threads: 32
+    slurm_partition: c23mm
+  solve_sector_network_myopic_mga:
+    threads: 32
+    slurm_partition: c23mm

@@ -5,13 +5,12 @@
 
 rule add_existing_baseyear:
     input:
-        network=lambda w: (
-            resources(
-                "networks/base-extended_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.nc"
-            )
-            if config_provider("sector", "district_heating", "subnodes", "enable")(w)
-            else resources(
-                "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.nc"
+        network=lambda w: (resources(
+            "networks/base"
+            + ("-extended" if config_provider("sector", "district_heating", "subnodes", "enable")(w) else "")
+            + "_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}"
+            + ("_regional" if config_provider("sector", "regionalise_eu_buses")(w) else "")
+            + ".nc"
             )
         ),
         powerplants=resources("powerplants_s_{clusters}.csv"),
@@ -32,15 +31,15 @@ rule add_existing_baseyear:
         german_chps=resources("german_chp_base_s_{clusters}.csv"),
     output:
         resources(
-            "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_brownfield.nc"
+            "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}_brownfield.nc"
         ),
     log:
         logs(
-            "add_existing_baseyear_base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.log"
+            "add_existing_baseyear/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log"
         ),
     benchmark:
         benchmarks(
-            "add_existing_baseyear/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}"
+            "add_existing_baseyear/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
         )
     wildcard_constraints:
         # TODO: The first planning_horizon needs to be aligned across scenarios
@@ -49,7 +48,7 @@ rule add_existing_baseyear:
         planning_horizons=config["scenario"]["planning_horizons"][0],  #only applies to baseyear
     threads: 1
     resources:
-        mem_mb=3000,
+        mem_mb=get_memory(3000),
     params:
         baseyear=config_provider("scenario", "planning_horizons", 0),
         sector=config_provider("sector"),
@@ -62,7 +61,7 @@ rule add_existing_baseyear:
             "sector", "district_heating", "subnodes", "enable"
         ),
     message:
-        "Adding existing infrastructure for base year for {wildcards.clusters} clusters, {wildcards.planning_horizons} planning horizons, {wildcards.opts} electric options and {wildcards.sector_opts} sector options"
+        "Adding existing infrastructure for base year to the network{wildcards.mga} for {wildcards.clusters} clusters, {wildcards.planning_horizons} planning horizons, {wildcards.opts} electric options and {wildcards.sector_opts} sector options"
     script:
         scripts("add_existing_baseyear.py")
 
@@ -78,33 +77,30 @@ def input_profile_tech_brownfield(w):
 rule add_brownfield:
     input:
         unpack(input_profile_tech_brownfield),
-        simplify_busmap=resources("busmap_base_s.csv"),
-        cluster_busmap=resources("busmap_base_s_{clusters}.csv"),
-        network=lambda w: (
-            resources(
-                "networks/base-extended_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.nc"
-            )
-            if config_provider("sector", "district_heating", "subnodes", "enable")(w)
-            else resources(
-                "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.nc"
+        network=lambda w: (resources(
+            "networks/base"
+            + ("-extended" if config_provider("sector", "district_heating", "subnodes", "enable")(w) else "")
+            + "_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}"
+            + ("_regional" if config_provider("sector", "regionalise_eu_buses")(w) else "")
+            + ".nc"
             )
         ),
         network_p=solved_previous_horizon,  #solved network at previous time step
     output:
         resources(
-            "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_brownfield.nc"
+            "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}_brownfield.nc"
         ),
     log:
         logs(
-            "add_brownfield_base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.log"
+            "add_brownfield/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log"
         ),
     benchmark:
         benchmarks(
-            "add_brownfield/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}"
+            "add_brownfield/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
         )
     threads: 4
     resources:
-        mem_mb=10000,
+        mem_mb=get_memory(10000),
     params:
         H2_retrofit=config_provider("sector", "H2_retrofit"),
         H2_retrofit_capacity_per_CH4=config_provider(
@@ -120,7 +116,7 @@ rule add_brownfield:
             "sector", "district_heating", "ptes", "dynamic_capacity"
         ),
     message:
-        "Adding brownfield constraints for existing infrastructure for {wildcards.clusters} clusters, {wildcards.planning_horizons} planning horizons, {wildcards.opts} electric options and {wildcards.sector_opts} sector options"
+        "Adding brownfield constraints for existing infrastructure to the network{wildcards.mga} for {wildcards.clusters} clusters, {wildcards.planning_horizons} planning horizons, {wildcards.opts} electric options and {wildcards.sector_opts} sector options"
     script:
         scripts("add_brownfield.py")
 
@@ -147,22 +143,25 @@ rule solve_sector_network_myopic:
             else []
         ),
     log:
-        solver=RESULTS
-        + "logs/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_solver.log",
-        memory=RESULTS
-        + "logs/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_memory.log",
-        python=RESULTS
-        + "logs/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_python.log",
+        solver=logs(
+            "solve_sector_network_myopic/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_solver.log"
+        ),
+        memory=logs(
+            "solve_sector_network_myopic/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_memory.log"
+        ),
+        python=logs(
+            "solve_sector_network_myopic/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_python.log"
+        ),
     benchmark:
-        (
-            RESULTS
-            + "benchmarks/solve_sector_network/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}"
+        benchmarks(
+            "solve_sector_network_myopic/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}"
         )
+    priority: 100
     shadow:
         shadow_config
     threads: solver_threads
     resources:
-        mem_mb=config_provider("solving", "mem_mb"),
+        mem_mb=get_memory(config_provider("solving", "mem_mb"), "c23mm"),
         runtime=config_provider("solving", "runtime", default="6h"),
     params:
         solving=config_provider("solving"),
@@ -174,5 +173,70 @@ rule solve_sector_network_myopic:
         energy_year=config_provider("energy", "energy_totals_year"),
     message:
         "Solving sector-coupled network with myopic foresight for {wildcards.clusters} clusters, {wildcards.planning_horizons} planning horizons, {wildcards.opts} electric options and {wildcards.sector_opts} sector options"
+    script:
+        scripts("solve_network.py")
+
+
+rule solve_sector_network_myopic_mga:
+    input:
+        network=resources(
+            "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_{alternative_objectives}_{slack}_brownfield.nc"
+        ),
+        network_opt=RESULTS
+        + "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.nc",
+        clustered_pop_layout=resources("pop_layout_base_s_{clusters}.csv"),
+    output:
+        network=RESULTS
+        + "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_{alternative_objectives}_{slack}.nc",
+        config=RESULTS
+        + "configs/config.base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_{alternative_objectives}_{slack}.yaml",
+        model=(
+            RESULTS
+            + "models/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_{alternative_objectives}_{slack}.nc"
+            if config["solving"]["options"]["store_model"]
+            else []
+        ),
+    log:
+        solver=logs(
+            "solve_sector_network_myopic_mga/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_{alternative_objectives}_{slack}_solver.log"
+        ),
+        memory=logs(
+            "solve_sector_network_myopic_mga/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_{alternative_objectives}_{slack}_memory.log"
+        ),
+        python=logs(
+            "solve_sector_network_myopic_mga/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_{alternative_objectives}_{slack}_python.log"
+        ),
+    benchmark:
+        benchmarks(
+            "solve_sector_network_myopic_mga/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_{alternative_objectives}_{slack}"
+        )
+    priority: 50
+    shadow:
+        shadow_config
+    threads: solver_threads
+    resources:
+        mem_mb=get_memory(config_provider("solving", "mem_mb"), "c23mm"),
+        runtime=config_provider("solving", "runtime", default="1d"),
+    params:
+        solving=config_provider("solving"),
+        foresight=config_provider("foresight"),
+        country=config_provider("focus_country"),
+        constraint_factor=config_provider("mga", "constraint_factor"),
+        slack_initial_fraction=config_provider(
+            "mga", "slack_initial_fraction", default=1.0
+        ),
+        slack_foreign=config_provider("mga", "slack_foreign"),
+        cost_base=config_provider("mga", "cost_base", default=None),
+        objective_weights=mga_objective_weights,
+        objective_regularisation=config_provider(
+            "mga", "objective_regularisation", default=None
+        ),
+        planning_horizons=config_provider("scenario", "planning_horizons"),
+        co2_sequestration_potential=config_provider(
+            "sector", "co2_sequestration_potential", default=200
+        ),
+        custom_extra_functionality=scripts("prepare_mga.py"),
+    message:
+        "Solving near cost-optimal mga with alternative objective function {wildcards.alternative_objectives} at slack {wildcards.slack}"
     script:
         scripts("solve_network.py")

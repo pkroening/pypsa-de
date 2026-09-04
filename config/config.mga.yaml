@@ -1,0 +1,460 @@
+# SPDX-FileCopyrightText: Contributors to PyPSA-Eur <https://github.com/pypsa/pypsa-eur>
+#
+# SPDX-License-Identifier: CC0-1.0
+
+# Development started based on <https://github.com/koen-vg/eu-hydrogen>
+
+run:
+  name: "mga"
+  # Collect only the pathways that solved, the infeasible ones written to
+  # `csvs/unsolved.csv`. Off for a first run, which holds nothing yet.
+  skip_unsolved: false
+
+# Pathway study
+foresight: perfect
+
+# The country the study is about, the one the summaries, evaluations and plots are
+# scoped to and the mga searches near optimal designs for
+focus_country: DE
+
+# How the co2 budget is applied:
+#   none     - one limit on the emissions of all countries together
+#   regional - one limit per country, each on the same share of its own 1990 emissions,
+#              so that abatement cannot be shifted abroad
+co2_constraint: regional
+
+clustering:
+  temporal:
+    # Reduction for faster computing
+    resolution_sector: 730seg  # 365*2
+
+solving:
+  # To be queued higher
+  runtime: 3h
+  options:
+    # Would perturb the near-optimal cost rows, and not by the same draw on both
+    # sides: the bound is read off the cost-optimal network, the expression built here
+    noisy_costs: false
+    # For `evaluate_constraints`
+    assign_all_duals: true
+  solver:
+    name: gurobi
+    options: "gurobi-default"
+  solver_options:
+    "gurobi-default":
+      # # For myopic
+      # # fix 'Numerical trouble encountered … Consider BarHomogeneous'
+      # BarHomogeneous: 1
+      # # # fix infeasibilities due to numerical solve tolerance
+      # # # disabled due to increase computational time
+      # # # instead `fix_capacities_with_headroom` is used
+      # # crossover: -1
+      # increase speed by loosening tolerances, costs precision (duals -> el. price)
+      BarConvTol: 1.0e-4
+      # keep default: `reduced_cost_tolerance` clips the cost regularisation by it
+      OptimalityTol: 1.0e-6
+
+sector:
+  # Regional study
+  regional_oil_demand: true
+  regional_coal_demand: true
+  regional_co2_sequestration_potential:
+    enable: true
+  methanol:
+    regional_methanol_demand: true
+  # Custom: Reroute EU-wide commodity pools over one bus per country
+  regionalise_eu_buses: true
+  # # For import:
+  # solid_biomass_import:
+  #   enable: true
+  # imports:
+  #   enable: true
+
+scenario:
+  planning_horizons:
+  - 2025
+  - 2030
+  - 2035
+  - 2040
+  - 2045
+  - 2050
+
+  alternative_objectives:
+  # Costs
+  - min-capex
+  - min-opex
+
+  # CO2 emissions (netto)
+  - min-co2_emissions   # National (Scope 1)
+  - min-co2_emissions_total   # EU (whole network)
+
+  # Capacities (weights -> features)
+  - min-capac_pv
+  - min-capac_wind_on
+  - min-capac_wind_off
+  - min-capac_H2_El
+
+  # Usage (weights -> features)
+  - max-usage_pv
+  - max-usage_wind_on
+  - max-usage_wind_off
+  - max-usage_H2_El
+
+  # Regional equality (weights -> features)
+  #   min-equality_{quantity}_{denominator}[_R{range}]
+  #     quantity     wind | wind_all | solar | investment
+  #     denominator  potential, per the potential the region hosts itself, a
+  #                  share in [0, 1]; absolute, over the regions as it stands;
+  #                  capita, per head; industry, per the electricity industry
+  #                  draws. Investment is per head already and takes none.
+  #     _R{range}    holds the regions within {range} of one another and
+  #                  minimises what that costs; without it the spread itself
+  #                  is minimised under the cost bound.
+  #   The range is in the unit of the share, so its levels differ by
+  #   denominator: a fraction for the potential, megawatts for the others,
+  #   at an average count of people or of industrial demand where they count
+  #   one. The ones below sit near a tenth of a percent, a percent and a tenth
+  #   of the spread of the cost optimum at 6 clusters, where DE has two
+  #   regions -- re-pick them at full resolution.
+  #   Every one is measured on every run as a dispersion, a range and a Gini
+  #   coefficient, whichever it is searched along.
+
+  # Investment per head
+  - min-equality_investment
+
+  # Onshore wind
+  # - min-equality_wind_potential
+  - min-equality_wind_potential_R0.01
+  # - min-equality_wind_capita
+  - min-equality_wind_capita_R1000
+  # - min-equality_wind_industry
+  - min-equality_wind_industry_R1000
+  # - min-equality_solar_potential
+  # - min-equality_solar_potential_R0.01
+
+  # Solar
+  # - potential?
+  # - min-equality_solar_capita
+  # - min-equality_solar_capita_R1000
+  # - min-equality_solar_industry
+  # - min-equality_solar_industry_R1000
+
+  # Imports (weights -> features)
+  #   min-imports_{netting}_{quantity}
+  #     netting  gross, counting every inflow on its own; net_carrier, netting
+  #              the flows of one commodity against one another; net_total,
+  #              netting every commodity against every other. Netting is taken
+  #              within one snapshot and drops what the country only carries
+  #              through, see `scripts/mga/features/imports.py`. net_total is
+  #              meant for the electricity equivalents, whose weights carry
+  #              every commodity into a unit of its own.
+  #   Every quantity is measured under all three nettings on every run,
+  #   whichever one it is searched along.
+
+  # Primary energy (PE)
+  - min-imports_gross_PE
+  - min-imports_net_carrier_PE
+  # - min-imports_net_carrier_PE_fossil
+  # - min-imports_net_carrier_PE_electricity
+  # - min-imports_net_carrier_PE_synfuel
+
+  # Electricity equivalents (ELEQ)
+  # - min-imports_net_carrier_ELEQ
+  # - min-imports_net_total_ELEQ
+  # - min-imports_net_carrier_ELEQ_fossil
+  # - min-imports_net_carrier_ELEQ_synfuel
+
+  slack:
+  - 0.025
+  - 0.050
+  - 0.100
+
+mga:
+  # Linear increase over planning_horizons to prevent strong leaning early designs and infeasibilities
+  # Myopic only: a perfect foresight run is held to one budget over the whole pathway
+  slack_initial_fraction: 0.5
+
+  # What the slack of the focus region is a share of:
+  #   total     - cost of the whole system, the inherited fleet included
+  #   expansion - what this horizon decides: opex and capex of expanded capacities
+  cost_base: expansion
+  # Let degree of freedom for dispatch in foreign countries
+  slack_foreign: 0.025
+
+  # For `focus_country`:
+  # Features to be evaluated in `evaluate_features`
+  # Weights for `alternative_objectives`
+  features:
+    # System costs
+    cost:
+    capex:
+    opex:
+
+    # Emissions 
+    # - scope 1
+    co2_emissions:
+
+    # - electricity
+    co2_electricity_generated:
+    co2_electricity_imported:
+    co2_electricity_exported:
+    co2_electricity_consumed:
+
+    # Electricity price
+    # - what the loads pay, at the grid layer they hang off
+    electricity_price:
+    # - the same energy at the bus that grid is fed from, comparable to a wholesale price
+    electricity_price_transmission:
+    # - share of the demand consumed while the country was a net importer, which is
+    #   where the scale of a neighbour reaches into the price
+    electricity_import_share:
+
+    # Technology focus
+    #   The capacity of a technology and its dispatch name the same carriers, so
+    #   they are written down once
+    capac_pv:
+      unit: MW
+      weights:
+        static:
+          Generator:
+            p_nom: &pv_carriers
+              "solar": 1
+              "solar-hsat": 1
+              "solar rooftop": 1
+    capac_wind_on:
+      unit: MW
+      weights:
+        static:
+          Generator:
+            p_nom: &wind_on_carriers
+              "onwind": 1
+    capac_wind_off:
+      unit: MW
+      weights:
+        static:
+          Generator:
+            p_nom: &wind_off_carriers
+              "offwind-ac": 1
+              "offwind-dc": 1
+              "offwind-float": 1
+    capac_H2_El:
+      unit: MW
+      weights:
+        static:
+          Link:
+            p_nom: &h2_el_carriers
+              "H2 Electrolysis": 1
+
+    usage_pv:
+      unit: MWh
+      weights:
+        dynamic:
+          Generator:
+            p: *pv_carriers
+    usage_wind_on:
+      unit: MWh
+      weights:
+        dynamic:
+          Generator:
+            p: *wind_on_carriers
+    usage_wind_off:
+      unit: MWh
+      weights:
+        dynamic:
+          Generator:
+            p: *wind_off_carriers
+    usage_H2_El:
+      unit: MWh
+      weights:
+        dynamic:
+          Link:
+            # Hydrogen delivered: p1 is negative where the link produces, so -1
+            # counts it positive and `max` looks for more of it
+            p1:
+              "H2 Electrolysis": -1
+
+    # What the expansion of a technology costs, the same decisions the capacities
+    # above count, priced. Named here rather than by the family measuring them, and
+    # borrowing the carriers of the capacity they belong to.
+    invest_pv:
+      investment: *pv_carriers
+    invest_wind_on:
+      investment: *wind_on_carriers
+    invest_wind_off:
+      investment: *wind_off_carriers
+    invest_H2_El:
+      investment: *h2_el_carriers
+
+    # Regional equality
+    #   How far the regions lie apart in what they carry, the sum of the squared
+    #   differences between every pair of them.
+    # - Investment of the horizon per head, in EUR/a per capita
+    equality_investment:
+
+    # - Share of the regional potential taken up, existing and extendable capacity alike
+    equality_wind:
+      weights:
+        static:
+          Generator:
+            p_nom:
+              "onwind": 1
+
+    # Offshore sits at a handful of coastal regions and carries the measure alone
+    equality_wind_all:
+      weights:
+        static:
+          Generator:
+            p_nom:
+              "onwind": 1
+              "offwind-ac": 1
+              "offwind-dc": 1
+              "offwind-float": 1
+
+    equality_solar:
+      weights:
+        static:
+          Generator:
+            p_nom:
+              "solar": 1
+              "solar-hsat": 1
+
+    # Imports (everything entering the country)
+    #   The weights are defined once and read under every netting, which the name
+    #   of the objective spells out rather than the one below
+    # - Primary energy (PE)
+    imports_PE:
+      weights:
+        dynamic:
+          Generator:
+            p:
+              "oil primary": 1
+              "coal": 1
+              "lignite": 1
+              "gas": 1
+              "uranium": 1
+              "import H2": 1
+              "import NH3": 1
+          Link:
+            p:
+              # ignored, every crossing connector and every fuel bought outside
+          Line:
+            s:
+              # ignored
+
+    #   A part of a quantity names the carriers it keeps and borrows what they
+    #   weigh, so that a weight is written down once, see `subset_weights`
+    imports_PE_electricity:
+      subset_of: imports_PE
+      carriers:
+      - AC
+      - DC
+
+    imports_PE_fossil:
+      subset_of: imports_PE
+      carriers: &fossil_carriers
+      - oil primary
+      - coal
+      - lignite
+      - gas
+      - oil interface
+      - gas pipeline
+
+    imports_PE_synfuel:
+      subset_of: imports_PE
+      carriers: &synfuel_carriers
+      - import H2
+      - import NH3
+      - H2 pipeline
+      - H2 pipeline retrofitted
+      - NH3 interface
+      - methanol interface
+      - import oil
+      - import methanol
+      - import gas
+
+    # - Electricity equivalents (ELEQ)
+    #     Weights are the efficiency of each fuel's link into an AC bus
+    #     Read off the 2040 costs halfway along the pathway.
+    imports_ELEQ:
+      weights:
+        dynamic:
+          Generator:
+            p:
+              "uranium": 0.326
+              "oil primary": 0.332  # weighted before refining, 0.350 * 0.949
+              "coal": 0.356
+              "lignite": 0.330
+              "gas": 0.590
+              "import H2": 0.500
+              "import NH3": 0.342
+          Link:
+            p:
+              "oil interface": 0.350
+              "gas pipeline": 0.590
+              "H2 pipeline": 0.500  # fuel cell
+              "H2 pipeline retrofitted": 0.500
+              "NH3 interface": 0.342  # cracker first: 0.6849 * 0.500
+              "methanol interface": 0.420  # OCGT methanol
+              "import oil": 0.350
+              "import methanol": 0.420
+              "import gas": 0.590
+              "DC": 1
+          Line:
+            s:
+              "AC": 1
+
+    imports_ELEQ_fossil:
+      subset_of: imports_ELEQ
+      carriers: *fossil_carriers
+
+    imports_ELEQ_synfuel:
+      subset_of: imports_ELEQ
+      carriers: *synfuel_carriers
+
+  # Spaces the explored near optimal pathways are looked at in, one list of features
+  # each, see `projection_spaces`. A projection and a flexibility indicator are read
+  # within a space, so the features of one carry the same unit: what a width of a
+  # dimension is worth is only comparable to the width of another in the same unit.
+  projections:
+    investment:
+    - invest_pv
+    - invest_wind_on
+    - invest_wind_off
+    - invest_H2_El
+
+    capacity:
+    - capac_pv
+    - capac_wind_on
+    - capac_wind_off
+    - capac_H2_El
+
+    usage:
+    - usage_pv
+    - usage_wind_on
+    - usage_wind_off
+    - usage_H2_El
+
+  # Scales the near-optimal cost rows away from gurobi's `large rhs` warning.
+  constraint_factor: 2.0e-03
+
+  # Share of the objective a whisper of cost is added with, to break the degeneracy of
+  # an objective naming a handful of capacities. Null leaves the objective alone.
+  # Bounded above by `check_objective`, which reads objective and feature apart.
+  # Sets how much of the cost stays above the reduced cost the solver resolves.
+  objective_regularisation: 1.0e-02
+
+
+plotting:
+  # Autoscale, the defaults are meant for the whole EU
+  costs_max:
+  energy_min:
+  energy_max:
+  interactive_bus_balance:
+    bus_name_pattern:
+    - "*DE*"
+    - "EU*"
+    - "co2 atmosphere"
+  tech_colors:
+    oil interface: '#a3a3a3'
+    NH3 interface: '#46caf0'
+    methanol interface: '#FF7B00'

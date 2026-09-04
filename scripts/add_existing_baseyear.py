@@ -31,6 +31,7 @@ from scripts.prepare_sector_network import (
     cluster_heat_buses,
     define_spatial,
 )
+from scripts.regional.buses import national_buses
 
 logger = logging.getLogger(__name__)
 cc = coco.CountryConverter()
@@ -64,10 +65,10 @@ def add_build_year_to_new_assets(n: pypsa.Network, baseyear: int) -> None:
         c.static.rename(index=rename, inplace=True)
 
         # rename time-dependent
-        selection = n.component_attrs[c.name].type.str.contains(
+        selection = n.components[c.name].defaults.type.str.contains(
             "series"
-        ) & n.component_attrs[c.name].status.str.contains("Input")
-        for attr in n.component_attrs[c.name].index[selection]:
+        ) & n.components[c.name].defaults.status.str.contains("Input")
+        for attr in n.components[c.name].defaults.index[selection]:
             c.dynamic[attr] = c.dynamic[attr].rename(columns=rename)
 
 
@@ -418,17 +419,17 @@ def add_power_capacities_installed_before_baseyear(
             bus0 = vars(spatial)[carrier[generator]].nodes
             if "EU" not in vars(spatial)[carrier[generator]].locations:
                 bus0 = bus0.intersection(capacity.index + " " + carrier[generator])
+            else:
+                bus0 = national_buses(n, bus0[0], capacity.index)
 
-            # check for missing bus
+            # A bus added here would carry no supply, silently leaving the capacities
+            # on it unfuelled, so the carrier has to be built further up the workflow
             missing_bus = pd.Index(bus0).difference(n.buses.index)
             if not missing_bus.empty:
-                logger.info(f"add buses {bus0}")
-                n.add(
-                    "Bus",
-                    bus0,
-                    carrier=generator,
-                    location=vars(spatial)[carrier[generator]].locations,
-                    unit="MWh_el",
+                raise ValueError(
+                    f"No bus to draw {carrier[generator]} from for the existing "
+                    f"{generator} capacities: {sorted(set(missing_bus))}. Add the "
+                    "carrier to existing_capacities: conventional_carriers."
                 )
 
             already_build = n.links.index.intersection(asset_i)
@@ -1039,7 +1040,7 @@ def add_heating_capacities_installed_before_baseyear(
                 "Link",
                 nodes,
                 suffix=f" {heat_system} oil boiler-{grouping_year}",
-                bus0=spatial.oil.nodes,
+                bus0=national_buses(n, spatial.oil.nodes[0], nodes),
                 bus1=nodes + " " + heat_system.value + " heat",
                 bus2="co2 atmosphere",
                 carrier=heat_system.value + " oil boiler",

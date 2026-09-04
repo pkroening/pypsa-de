@@ -41,7 +41,6 @@ import xarray as xr
 import yaml
 from linopy.constants import SolverStatus, TerminationCondition
 from linopy.remote.oetc import OetcCredentials, OetcHandler, OetcSettings
-from pypsa.descriptors import get_activity_mask
 
 from scripts._benchmark import memory_logger
 from scripts._helpers import (
@@ -51,6 +50,9 @@ from scripts._helpers import (
     set_scenario_config,
     update_config_from_wildcards,
 )
+from scripts.mga.foreign import fix_foreign_countries
+from scripts.mga.nearoptimal import unscale_constraint_duals
+from scripts.regional.co2 import add_national_co2_limits
 
 logger = logging.getLogger(__name__)
 
@@ -268,8 +270,14 @@ def add_co2_sequestration_limit(
     if not n.investment_periods.empty:
         nyears = n.snapshot_weightings.groupby(level="period").generators.sum() / 8760
         periods = n.investment_periods
+        # the sequestration of a period counts once per year the period stands for,
+        # so does the potential of a year it is limited against
+        years = n.investment_period_weightings.years
         limit = pd.Series(
-            {period: nyears[period] * get(limit_dict, period) for period in periods}
+            {
+                period: nyears[period] * years[period] * get(limit_dict, period)
+                for period in periods
+            }
         )
         limit.index = limit.index.map(lambda s: f"co2_sequestration_limit-{s}")
         names = limit.index
@@ -316,33 +324,6 @@ def add_carbon_constraint(n: pypsa.Network, snapshots: pd.DatetimeIndex) -> None
             n.model.add_constraints(lhs <= rhs, name=f"GlobalConstraint-{name}")
 
 
-def add_carbon_budget_constraint(n: pypsa.Network, snapshots: pd.DatetimeIndex) -> None:
-    glcs = n.global_constraints.query('type == "Co2Budget"')
-    if glcs.empty:
-        return
-    for name, glc in glcs.iterrows():
-        carattr = glc.carrier_attribute
-        emissions = n.carriers.query(f"{carattr} != 0")[carattr]
-
-        if emissions.empty:
-            continue
-
-        # stores
-        bus_carrier = n.stores.bus.map(n.buses.carrier)
-        stores = n.stores[bus_carrier.isin(emissions.index) & ~n.stores.e_cyclic]
-        if not stores.empty:
-            last = n.snapshot_weightings.reset_index().groupby("period").last()
-            last_i = last.set_index([last.index, last.timestep]).index
-            final_e = n.model["Store-e"].loc[last_i, stores.index]
-            time_valid = int(glc.loc["investment_period"])
-            time_i = pd.IndexSlice[time_valid, :]
-            weighting = n.investment_period_weightings.loc[time_valid, "years"]
-            lhs = final_e.loc[time_i, :] * weighting
-
-            rhs = glc.constant
-            n.model.add_constraints(lhs <= rhs, name=f"GlobalConstraint-{name}")
-
-
 def add_max_growth(n: pypsa.Network, opts: dict) -> None:
     """
     Add maximum growth rates for different carriers.
@@ -363,62 +344,6 @@ def add_max_growth(n: pypsa.Network, opts: dict) -> None:
             f"set maximum relative growth per investment period of {carrier} to {max_r_per_period}."
         )
         n.carriers.loc[carrier, "max_relative_growth"] = max_r_per_period
-
-
-def add_retrofit_gas_boiler_constraint(
-    n: pypsa.Network, snapshots: pd.DatetimeIndex
-) -> None:
-    """
-    Allow retrofitting of existing gas boilers to H2 boilers and impose load-following must-run condition on existing gas boilers.
-    Modifies the network in place, no return value.
-
-    n : pypsa.Network
-        The PyPSA network to be modified
-    snapshots : pd.DatetimeIndex
-        The snapshots of the network
-    """
-    c = "Link"
-    logger.info("Add constraint for retrofitting gas boilers to H2 boilers.")
-    # existing gas boilers
-    mask = n.links.carrier.str.contains("gas boiler") & ~n.links.p_nom_extendable
-    gas_i = n.links[mask].index
-    mask = n.links.carrier.str.contains("retrofitted H2 boiler")
-    h2_i = n.links[mask].index
-
-    n.links.loc[gas_i, "p_nom_extendable"] = True
-    p_nom = n.links.loc[gas_i, "p_nom"]
-    n.links.loc[gas_i, "p_nom"] = 0
-
-    # heat profile
-    cols = n.loads_t.p_set.columns[
-        n.loads_t.p_set.columns.str.contains("heat")
-        & ~n.loads_t.p_set.columns.str.contains("industry")
-        & ~n.loads_t.p_set.columns.str.contains("agriculture")
-    ]
-    profile = n.loads_t.p_set[cols].div(
-        n.loads_t.p_set[cols].groupby(level=0).max(), level=0
-    )
-    # to deal if max value is zero
-    profile.fillna(0, inplace=True)
-    profile.rename(columns=n.loads.bus.to_dict(), inplace=True)
-    profile = profile.reindex(columns=n.links.loc[gas_i, "bus1"])
-    profile.columns = gas_i
-
-    rhs = profile.mul(p_nom)
-
-    dispatch = n.model["Link-p"]
-    active = get_activity_mask(n, c, snapshots, gas_i)
-    rhs = rhs[active]
-    if PYPSA_V1:
-        p_gas = dispatch.sel(name=gas_i)
-        p_h2 = dispatch.sel(name=h2_i)
-    else:
-        p_gas = dispatch.sel(Link=gas_i)
-        p_h2 = dispatch.sel(Link=h2_i)
-
-    lhs = p_gas + p_h2
-
-    n.model.add_constraints(lhs == rhs, name="gas_retrofit")
 
 
 def add_load_balance_components(n, config, sign=1):
@@ -1178,9 +1103,10 @@ def add_import_limit_constraint(n: pypsa.Network, sns: pd.DatetimeIndex):
     """
     Add constraint for limiting green energy imports (synthetic and biomass).
     Does not include fossil fuel imports.
-    """
 
-    nyears = n.snapshot_weightings.generators.sum() / 8760
+    A quota is the one of a year, so a pathway holds every investment period to its
+    own rather than letting the horizon shift the imports between them.
+    """
 
     import_links = n.links.loc[n.links.carrier.str.contains("import")].index
     import_gens = n.generators.loc[n.generators.carrier.str.contains("import")].index
@@ -1191,19 +1117,32 @@ def add_import_limit_constraint(n: pypsa.Network, sns: pd.DatetimeIndex):
     if (import_links.empty and import_gens.empty) or not np.isfinite(limit):
         return
 
-    weightings = n.snapshot_weightings.loc[sns, "generators"]
-
     # everything needs to be in MWh_fuel
     eff = n.links.loc[import_links, "efficiency"]
 
-    p_gens = n.model["Generator-p"].loc[sns, import_gens]
-    p_links = n.model["Link-p"].loc[sns, import_links]
+    if n._multi_invest:
+        period_of = sns.get_level_values("period")
+        windows = {
+            f"import_limit-{period}": (
+                sns[period_of == period],
+                n.snapshot_weightings.generators.loc[period].sum() / 8760,
+            )
+            for period in n.investment_periods
+        }
+    else:
+        windows = {"import_limit": (sns, n.snapshot_weightings.generators.sum() / 8760)}
 
-    lhs = (p_gens * weightings).sum() + (p_links * eff * weightings).sum()
+    for name, (window, nyears) in windows.items():
+        weightings = n.snapshot_weightings.loc[window, "generators"]
 
-    rhs = limit * 1e6 * nyears
+        p_gens = n.model["Generator-p"].loc[window, import_gens]
+        p_links = n.model["Link-p"].loc[window, import_links]
 
-    n.model.add_constraints(lhs, limit_sense, rhs, name="import_limit")
+        lhs = (p_gens * weightings).sum() + (p_links * eff * weightings).sum()
+
+        rhs = limit * 1e6 * nyears
+
+        n.model.add_constraints(lhs, limit_sense, rhs, name=name)
 
 
 def add_co2_atmosphere_constraint(n, snapshots):
@@ -1290,10 +1229,11 @@ def extra_functionality(
     add_pipe_retrofit_constraint(n)
     if n._multi_invest:
         add_carbon_constraint(n, snapshots)
-        add_carbon_budget_constraint(n, snapshots)
-        add_retrofit_gas_boiler_constraint(n, snapshots)
     else:
         add_co2_atmosphere_constraint(n, snapshots)
+
+    # No-op unless `add_co2limit` split the budget over the countries
+    add_national_co2_limits(n)
 
     if config["sector"]["enhanced_geothermal"]["enable"]:
         add_flexible_egs_constraint(n)
@@ -1471,7 +1411,10 @@ def create_optimization_model(
 
     # Create optimization model
     logger.info("Creating optimization model...")
-    n.optimize.create_model(**model_kwargs)
+    n.optimize.create_model(
+        include_objective_constant=False,
+        **model_kwargs,
+    )
 
     # Add extra functionality (custom constraints)
     logger.info("Adding extra functionality (custom constraints)...")
@@ -1485,12 +1428,17 @@ if __name__ == "__main__":
         from scripts._helpers import mock_snakemake
 
         snakemake = mock_snakemake(
-            "solve_sector_network",
-            opts="",
+            "solve_sector_network_myopic_mga",
+            configfiles=[
+                "config/config.mga.yaml",
+                "config/test/config.mga.yaml",
+            ],
             clusters="5",
-            configfiles="config/test/config.overnight.yaml",
+            opts="",
             sector_opts="",
-            planning_horizons="2030",
+            planning_horizons="2025",
+            alternative_objectives="min-imports_net_carrier_PE",
+            slack=0.1,
         )
     configure_logging(snakemake)
     set_scenario_config(snakemake)
@@ -1515,6 +1463,10 @@ if __name__ == "__main__":
         limit_max_growth=snakemake.params.get("sector", {}).get("limit_max_growth"),
         rolling_horizon=cf_solving["rolling_horizon"],
     )
+
+    mga = "alternative_objectives" in snakemake.wildcards.keys()
+    if mga and snakemake.params.country:
+        fix_foreign_countries(n, snakemake.input.network_opt, snakemake.params.country)
 
     # Determine solve mode
     rolling_horizon = cf_solving.get("rolling_horizon", False)
@@ -1608,10 +1560,15 @@ if __name__ == "__main__":
         labels = n.model.compute_infeasibilities()
         logger.info(f"Labels:\n{labels}")
         n.model.print_infeasibilities()
-        raise RuntimeError("Solving status 'infeasible'. Infeasibilities computed.")
+        raise RuntimeError(f"Solving status '{status}'. Infeasibilities computed.")
 
-    if status == SolverStatus.warning:
-        raise RuntimeError("Solving status 'warning'. Discarding solution.")
+    if status != SolverStatus.ok:
+        raise RuntimeError(
+            f"Solving status '{status}' with termination condition '{condition}.  Discarding solution."
+        )
+
+    if mga:
+        unscale_constraint_duals(n, snakemake.params.constraint_factor)
 
     n.meta = dict(snakemake.config, **dict(wildcards=dict(snakemake.wildcards)))
     n.export_to_netcdf(snakemake.output.network)

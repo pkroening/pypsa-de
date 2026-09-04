@@ -5,8 +5,14 @@
 
 rule solve_sector_network:
     input:
-        network=resources(
-            "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.nc"
+        network=lambda w: resources(
+            "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}"
+            + (
+                "_regional"
+                if config_provider("sector", "regionalise_eu_buses")(w)
+                else ""
+            )
+            + ".nc"
         ),
     output:
         network=RESULTS
@@ -20,22 +26,24 @@ rule solve_sector_network:
             else []
         ),
     log:
-        solver=RESULTS
-        + "logs/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_solver.log",
-        memory=RESULTS
-        + "logs/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_memory.log",
-        python=RESULTS
-        + "logs/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_python.log",
+        solver=logs(
+            "solve_sector_network/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_solver.log"
+        ),
+        memory=logs(
+            "solve_sector_network/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_memory.log"
+        ),
+        python=logs(
+            "solve_sector_network/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_python.log"
+        ),
     benchmark:
-        (
-            RESULTS
-            + "benchmarks/solve_sector_network/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}"
+        benchmarks(
+            "solve_sector_network/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}"
         )
     shadow:
         shadow_config
     threads: solver_threads
     resources:
-        mem_mb=config_provider("solving", "mem_mb"),
+        mem_mb=get_memory(config_provider("solving", "mem_mb")),
         runtime=config_provider("solving", "runtime", default="6h"),
     params:
         solving=config_provider("solving"),

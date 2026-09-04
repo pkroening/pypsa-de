@@ -3,382 +3,346 @@
 # SPDX-License-Identifier: MIT
 
 
-if config["foresight"] != "perfect":
+rule plot_base_network:
+    input:
+        network=resources("networks/base.nc"),
+        regions_onshore=resources("regions_onshore.geojson"),
+    output:
+        map=resources("maps/power-network.pdf"),
+    benchmark:
+        benchmarks("plot_base_network")
+    threads: 1
+    resources:
+        mem_mb=get_memory(4000),
+    params:
+        plotting=config_provider("plotting"),
+    message:
+        "Plotting base power network"
+    script:
+        scripts("plot_base_network.py")
 
-    rule plot_base_network:
-        input:
-            network=resources("networks/base.nc"),
-            regions_onshore=resources("regions_onshore.geojson"),
-        output:
-            map=resources("maps/power-network.pdf"),
-        benchmark:
-            benchmarks("plot_base_network/base")
-        threads: 1
-        resources:
-            mem_mb=4000,
-        params:
-            plotting=config_provider("plotting"),
-        message:
-            "Plotting base power network"
-        script:
-            scripts("plot_base_network.py")
 
-    rule plot_power_network_clustered:
-        input:
-            network=resources("networks/base_s_{clusters}.nc"),
-            regions_onshore=resources("regions_onshore_base_s_{clusters}.geojson"),
-        output:
-            map=resources("maps/power-network-s-{clusters}.pdf"),
-        benchmark:
-            benchmarks("plot_power_network_clustered/base_s_{clusters}")
-        threads: 1
-        resources:
-            mem_mb=4000,
-        params:
-            plotting=config_provider("plotting"),
-        message:
-            "Plotting clustered power network for {wildcards.clusters} clusters"
-        script:
-            scripts("plot_power_network_clustered.py")
+rule plot_power_network_clustered:
+    input:
+        network=resources("networks/base_s_{clusters}.nc"),
+        regions_onshore=resources("regions_onshore_base_s_{clusters}.geojson"),
+    output:
+        map=resources("maps/power-network-s-{clusters}.pdf"),
+    benchmark:
+        benchmarks("plot_power_network_clustered/wildcards-{clusters}")
+    threads: 1
+    resources:
+        mem_mb=get_memory(4000),
+    params:
+        plotting=config_provider("plotting"),
+    message:
+        "Plotting clustered power network for {wildcards.clusters} clusters"
+    script:
+        scripts("plot_power_network_clustered.py")
 
-    rule plot_power_network:
-        input:
-            network=RESULTS
-            + "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.nc",
-            regions=resources("regions_onshore_base_s_{clusters}.geojson"),
-        output:
-            map=RESULTS
-            + "maps/static/base_s_{clusters}_{opts}_{sector_opts}-costs-all_{planning_horizons}.pdf",
-        log:
-            RESULTS
-            + "logs/plot_power_network/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.log",
-        benchmark:
-            (
-                RESULTS
-                + "benchmarks/plot_power_network/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}"
+
+rule plot_power_network:
+    input:
+        network=RESULTS
+        + "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.nc",
+        regions=resources("regions_onshore_base_s_{clusters}.geojson"),
+    output:
+        map=RESULTS
+        + "figures/networks/power/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.pdf",
+    log:
+        logs(
+            "plot_power_network/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log"
+        ),
+    benchmark:
+        benchmarks(
+            "plot_power_network/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
+        )
+    threads: 2
+    resources:
+        mem_mb=get_memory(10000),
+    params:
+        plotting=config_provider("plotting"),
+        transmission_limit=config_provider("electricity", "transmission_limit"),
+    message:
+        "Plotting power network{wildcards.mga} for {wildcards.clusters} clusters, {wildcards.opts} electric options, {wildcards.sector_opts} sector options and {wildcards.planning_horizons} planning horizons"
+    script:
+        scripts("plot_power_network.py")
+
+
+rule plot_hydrogen_network:
+    input:
+        network=RESULTS
+        + "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.nc",
+        regions=resources("regions_onshore_base_s_{clusters}.geojson"),
+    output:
+        map=RESULTS
+        + "figures/networks/hydrogen/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.pdf",
+    log:
+        logs(
+            "plot_hydrogen_network/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log"
+        ),
+    benchmark:
+        benchmarks(
+            "plot_hydrogen_network/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
+        )
+    threads: 2
+    resources:
+        mem_mb=get_memory(10000),
+    params:
+        plotting=config_provider("plotting"),
+        foresight=config_provider("foresight"),
+    message:
+        "Plotting hydrogen network{wildcards.mga} for {wildcards.clusters} clusters, {wildcards.opts} electric options, {wildcards.sector_opts} sector options and {wildcards.planning_horizons} planning horizons"
+    script:
+        scripts("plot_hydrogen_network.py")
+
+
+rule plot_gas_network:
+    input:
+        network=RESULTS
+        + "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.nc",
+        regions=resources("regions_onshore_base_s_{clusters}.geojson"),
+    output:
+        map=RESULTS
+        + "figures/networks/gas/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.pdf",
+    log:
+        logs(
+            "plot_gas_network/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log"
+        ),
+    benchmark:
+        benchmarks(
+            "plot_gas_network/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
+        )
+    threads: 2
+    resources:
+        mem_mb=get_memory(10000),
+    params:
+        plotting=config_provider("plotting"),
+    message:
+        "Plotting methane network{wildcards.mga} for {wildcards.clusters} clusters, {wildcards.opts} electric options, {wildcards.sector_opts} sector options and {wildcards.planning_horizons} planning horizon"
+    script:
+        scripts("plot_gas_network.py")
+
+
+rule plot_balance_map:
+    input:
+        network=RESULTS
+        + "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.nc",
+        regions=resources("regions_onshore_base_s_{clusters}.geojson"),
+    output:
+        RESULTS
+        + "figures/balances/maps/static/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}_{carrier}.pdf",
+    log:
+        logs(
+            "plot_balance_map/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}_{carrier}.log"
+        ),
+    benchmark:
+        benchmarks(
+            "plot_balance_map/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}_{carrier}"
+        )
+    threads: 1
+    resources:
+        mem_mb=get_memory(8000),
+    params:
+        plotting=config_provider("plotting"),
+        settings=lambda w: config_provider("plotting", "balance_map", w.carrier),
+    message:
+        "Plotting balance map{wildcards.mga} for {wildcards.clusters} clusters, {wildcards.opts} electric options, {wildcards.sector_opts} sector options, {wildcards.planning_horizons} planning horizons and {wildcards.carrier} carrier"
+    script:
+        scripts("plot_balance_map.py")
+
+
+rule plot_balance_map_interactive:
+    input:
+        network=RESULTS
+        + "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.nc",
+        regions=resources("regions_onshore_base_s_{clusters}.geojson"),
+    output:
+        RESULTS
+        + "figures/balances/maps/interactive/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}_{carrier}.html",
+    log:
+        logs(
+            "plot_balance_map_interactive/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}_{carrier}.log"
+        ),
+    benchmark:
+        benchmarks(
+            "plot_balance_map_interactive/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}_{carrier}"
+        )
+    threads: 1
+    resources:
+        mem_mb=get_memory(8000),
+    params:
+        settings=lambda w: config_provider(
+            "plotting", "balance_map_interactive", w.carrier
+        ),
+    script:
+        scripts("plot_balance_map_interactive.py")
+
+
+rule plot_heat_source_map:
+    input:
+        regions=resources("regions_onshore_base_s_{clusters}.geojson"),
+        heat_source_temperature=lambda w: (
+            resources("temp_" + w.carrier + "_base_s_{clusters}_temporal_aggregate.nc")
+            if w.carrier in ["river_water", "sea_water", "ambient_air"]
+            else []
+        ),
+        heat_source_energy=lambda w: (
+            resources(
+                "heat_source_energy_"
+                + w.carrier
+                + "_base_s_{clusters}_temporal_aggregate.nc"
             )
-        threads: 2
-        resources:
-            mem_mb=10000,
-        params:
-            plotting=config_provider("plotting"),
-            transmission_limit=config_provider("electricity", "transmission_limit"),
-        message:
-            "Plotting power network for {wildcards.clusters} clusters, {wildcards.opts} electric options, {wildcards.sector_opts} sector options and {wildcards.planning_horizons} planning horizons"
-        script:
-            scripts("plot_power_network.py")
-
-    rule plot_hydrogen_network:
-        input:
-            network=RESULTS
-            + "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.nc",
-            regions=resources("regions_onshore_base_s_{clusters}.geojson"),
-        output:
-            map=RESULTS
-            + "maps/static/base_s_{clusters}_{opts}_{sector_opts}-h2_network_{planning_horizons}.pdf",
-        log:
-            RESULTS
-            + "logs/plot_hydrogen_network/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.log",
-        benchmark:
-            (
-                RESULTS
-                + "benchmarks/plot_hydrogen_network/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}"
-            )
-        threads: 2
-        resources:
-            mem_mb=10000,
-        params:
-            plotting=config_provider("plotting"),
-            foresight=config_provider("foresight"),
-        message:
-            "Plotting hydrogen network for {wildcards.clusters} clusters, {wildcards.opts} electric options, {wildcards.sector_opts} sector options and {wildcards.planning_horizons} planning horizons"
-        script:
-            scripts("plot_hydrogen_network.py")
-
-    rule plot_gas_network:
-        input:
-            network=RESULTS
-            + "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.nc",
-            regions=resources("regions_onshore_base_s_{clusters}.geojson"),
-        output:
-            map=RESULTS
-            + "maps/static/base_s_{clusters}_{opts}_{sector_opts}-ch4_network_{planning_horizons}.pdf",
-        log:
-            RESULTS
-            + "logs/plot_gas_network/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.log",
-        benchmark:
-            (
-                RESULTS
-                + "benchmarks/plot_gas_network/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}"
-            )
-        threads: 2
-        resources:
-            mem_mb=10000,
-        params:
-            plotting=config_provider("plotting"),
-        message:
-            "Plotting methane network for {wildcards.clusters} clusters, {wildcards.opts} electric options, {wildcards.sector_opts} sector options and {wildcards.planning_horizons} planning horizon"
-        script:
-            scripts("plot_gas_network.py")
-
-    rule plot_balance_map:
-        input:
-            network=RESULTS
-            + "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.nc",
-            regions=resources("regions_onshore_base_s_{clusters}.geojson"),
-        output:
-            RESULTS
-            + "maps/static/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}-balance_map_{carrier}.pdf",
-        log:
-            RESULTS
-            + "logs/plot_balance_map/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_{carrier}.log",
-        benchmark:
-            (
-                RESULTS
-                + "benchmarks/plot_balance_map/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_{carrier}"
-            )
-        threads: 1
-        resources:
-            mem_mb=8000,
-        params:
-            plotting=config_provider("plotting"),
-            settings=lambda w: config_provider("plotting", "balance_map", w.carrier),
-        message:
-            "Plotting balance map for {wildcards.clusters} clusters, {wildcards.opts} electric options, {wildcards.sector_opts} sector options, {wildcards.planning_horizons} planning horizons and {wildcards.carrier} carrier"
-        script:
-            scripts("plot_balance_map.py")
-
-    rule plot_balance_map_interactive:
-        input:
-            network=RESULTS
-            + "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.nc",
-            regions=resources("regions_onshore_base_s_{clusters}.geojson"),
-        output:
-            RESULTS
-            + "maps/interactive/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}-balance_map_{carrier}.html",
-        log:
-            RESULTS
-            + "logs/plot_balance_map_interactive/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_{carrier}.log",
-        benchmark:
-            (
-                RESULTS
-                + "benchmarks/plot_interactive_map/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_{carrier}"
-            )
-        threads: 1
-        resources:
-            mem_mb=8000,
-        params:
-            settings=lambda w: config_provider(
-                "plotting", "balance_map_interactive", w.carrier
-            ),
-        script:
-            scripts("plot_balance_map_interactive.py")
-
-    rule plot_heat_source_map:
-        input:
-            regions=resources("regions_onshore_base_s_{clusters}.geojson"),
-            heat_source_temperature=lambda w: (
-                resources(
-                    "temp_" + w.carrier + "_base_s_{clusters}_temporal_aggregate.nc"
-                )
-                if w.carrier in ["river_water", "sea_water", "ambient_air"]
-                else []
-            ),
-            heat_source_energy=lambda w: (
-                resources(
-                    "heat_source_energy_"
-                    + w.carrier
-                    + "_base_s_{clusters}_temporal_aggregate.nc"
-                )
-                if w.carrier in ["river_water"]
-                else []
-            ),
-        output:
-            temp_map=RESULTS
-            + "maps/static/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}-heat_source_temperature_map_{carrier}.html",
-            energy_map=RESULTS
-            + "maps/static/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}-heat_source_energy_map_{carrier}.html",
-        log:
-            RESULTS
-            + "logs/plot_heat_source_map/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_{carrier}.log",
-        benchmark:
-            (
-                RESULTS
-                + "benchmarks/plot_heat_source_map/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_{carrier}"
-            )
-        threads: 1
-        resources:
-            mem_mb=150000,
-        params:
-            plotting=config_provider("plotting"),
-            heat_sources=config_provider("sector", "heat_pump_sources"),
-        script:
-            scripts("plot_heat_source_map.py")
-
-
-if config["foresight"] == "perfect":
-
-    def output_map_year(w):
-        return {
-            f"map_{year}": RESULTS
-            + "maps/static/base_s_{clusters}_{opts}_{sector_opts}-costs-all_"
-            + f"{year}.pdf"
-            for year in config_provider("scenario", "planning_horizons")(w)
-        }
-
-    rule plot_power_network_perfect:
-        input:
-            network=RESULTS
-            + "networks/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years.nc",
-            regions=resources("regions_onshore_base_s_{clusters}.geojson"),
-        output:
-            unpack(output_map_year),
-        threads: 2
-        resources:
-            mem_mb=10000,
-        params:
-            plotting=config_provider("plotting"),
-        message:
-            "Plotting power network with perfect foresight for {wildcards.clusters} clusters, {wildcards.opts} electric options and {wildcards.sector_opts} sector options"
-        script:
-            scripts("plot_power_network_perfect.py")
+            if w.carrier in ["river_water"]
+            else []
+        ),
+    output:
+        temp_map=RESULTS
+        + "figures/heat_sources/maps/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_{carrier}-temperature.html",
+        energy_map=RESULTS
+        + "figures/heat_sources/maps/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_{carrier}-energy.html",
+    log:
+        logs(
+            "plot_heat_source_map/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_{carrier}.log"
+        ),
+    benchmark:
+        benchmarks(
+            "plot_heat_source_map/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_{carrier}"
+        )
+    threads: 1
+    resources:
+        mem_mb=get_memory(150000),
+    params:
+        plotting=config_provider("plotting"),
+        heat_sources=config_provider("sector", "heat_pump_sources"),
+    script:
+        scripts("plot_heat_source_map.py")
 
 
 rule make_summary:
     input:
         network=RESULTS
-        + "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.nc",
+        + "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.nc",
     output:
         nodal_costs=RESULTS
-        + "csvs/individual/nodal_costs_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
+        + "csvs/individual/nodal_costs/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
         nodal_capacities=RESULTS
-        + "csvs/individual/nodal_capacities_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
+        + "csvs/individual/nodal_capacities/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
         nodal_capacity_factors=RESULTS
-        + "csvs/individual/nodal_capacity_factors_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
+        + "csvs/individual/nodal_capacity_factors/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
         capacity_factors=RESULTS
-        + "csvs/individual/capacity_factors_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
+        + "csvs/individual/capacity_factors/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
         costs=RESULTS
-        + "csvs/individual/costs_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
+        + "csvs/individual/costs/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
         capacities=RESULTS
-        + "csvs/individual/capacities_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
+        + "csvs/individual/capacities/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
         curtailment=RESULTS
-        + "csvs/individual/curtailment_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
+        + "csvs/individual/curtailment/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
         energy=RESULTS
-        + "csvs/individual/energy_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
+        + "csvs/individual/energy/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
         energy_balance=RESULTS
-        + "csvs/individual/energy_balance_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
+        + "csvs/individual/energy_balance/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
         nodal_energy_balance=RESULTS
-        + "csvs/individual/nodal_energy_balance_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
+        + "csvs/individual/nodal_energy_balance/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
         prices=RESULTS
-        + "csvs/individual/prices_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
+        + "csvs/individual/prices/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
         weighted_prices=RESULTS
-        + "csvs/individual/weighted_prices_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
+        + "csvs/individual/weighted_prices/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
         market_values=RESULTS
-        + "csvs/individual/market_values_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
+        + "csvs/individual/market_values/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
         metrics=RESULTS
-        + "csvs/individual/metrics_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
+        + "csvs/individual/metrics/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
     log:
-        RESULTS
-        + "logs/make_summary_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.log",
+        logs(
+            "make_summary/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log"
+        ),
     benchmark:
-        (
-            RESULTS
-            + "benchmarks/make_summary_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}"
+        benchmarks(
+            "make_summary/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
         )
+    priority: 10
     threads: 1
     resources:
-        mem_mb=8000,
+        mem_mb=get_memory(8000),
+    params:
+        country=config_provider("focus_country"),
     message:
-        "Creating optimization results summary statistics"
+        "Creating optimization results summary statistics for {wildcards.planning_horizons}{wildcards.mga}"
     script:
         scripts("make_summary.py")
 
 
 rule make_global_summary:
     input:
-        nodal_costs=expand(
+        nodal_costs=lambda w: study_files(
             RESULTS
-            + "csvs/individual/nodal_costs_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
-            **config["scenario"],
-            allow_missing=True,
+            + "csvs/individual/nodal_costs/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
+            w,
         ),
-        nodal_capacities=expand(
+        nodal_capacities=lambda w: study_files(
             RESULTS
-            + "csvs/individual/nodal_capacities_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
-            **config["scenario"],
-            allow_missing=True,
+            + "csvs/individual/nodal_capacities/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
+            w,
         ),
-        nodal_capacity_factors=expand(
+        nodal_capacity_factors=lambda w: study_files(
             RESULTS
-            + "csvs/individual/nodal_capacity_factors_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
-            **config["scenario"],
-            allow_missing=True,
+            + "csvs/individual/nodal_capacity_factors/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
+            w,
         ),
-        capacity_factors=expand(
+        capacity_factors=lambda w: study_files(
             RESULTS
-            + "csvs/individual/capacity_factors_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
-            **config["scenario"],
-            allow_missing=True,
+            + "csvs/individual/capacity_factors/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
+            w,
         ),
-        costs=expand(
+        costs=lambda w: study_files(
             RESULTS
-            + "csvs/individual/costs_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
-            **config["scenario"],
-            allow_missing=True,
+            + "csvs/individual/costs/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
+            w,
         ),
-        capacities=expand(
+        capacities=lambda w: study_files(
             RESULTS
-            + "csvs/individual/capacities_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
-            **config["scenario"],
-            allow_missing=True,
+            + "csvs/individual/capacities/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
+            w,
         ),
-        curtailment=expand(
+        curtailment=lambda w: study_files(
             RESULTS
-            + "csvs/individual/curtailment_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
-            **config["scenario"],
-            allow_missing=True,
+            + "csvs/individual/curtailment/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
+            w,
         ),
-        energy=expand(
+        energy=lambda w: study_files(
             RESULTS
-            + "csvs/individual/energy_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
-            **config["scenario"],
-            allow_missing=True,
+            + "csvs/individual/energy/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
+            w,
         ),
-        energy_balance=expand(
+        energy_balance=lambda w: study_files(
             RESULTS
-            + "csvs/individual/energy_balance_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
-            **config["scenario"],
-            allow_missing=True,
+            + "csvs/individual/energy_balance/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
+            w,
         ),
-        nodal_energy_balance=expand(
+        nodal_energy_balance=lambda w: study_files(
             RESULTS
-            + "csvs/individual/nodal_energy_balance_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
-            **config["scenario"],
-            allow_missing=True,
+            + "csvs/individual/nodal_energy_balance/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
+            w,
         ),
-        prices=expand(
+        prices=lambda w: study_files(
             RESULTS
-            + "csvs/individual/prices_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
-            **config["scenario"],
-            allow_missing=True,
+            + "csvs/individual/prices/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
+            w,
         ),
-        weighted_prices=expand(
+        weighted_prices=lambda w: study_files(
             RESULTS
-            + "csvs/individual/weighted_prices_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
-            **config["scenario"],
-            allow_missing=True,
+            + "csvs/individual/weighted_prices/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
+            w,
         ),
-        market_values=expand(
+        market_values=lambda w: study_files(
             RESULTS
-            + "csvs/individual/market_values_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
-            **config["scenario"],
-            allow_missing=True,
+            + "csvs/individual/market_values/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
+            w,
         ),
-        metrics=expand(
+        metrics=lambda w: study_files(
             RESULTS
-            + "csvs/individual/metrics_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.csv",
-            **config["scenario"],
-            allow_missing=True,
+            + "csvs/individual/metrics/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
+            w,
         ),
     output:
         costs=RESULTS + "csvs/costs.csv",
@@ -395,15 +359,18 @@ rule make_global_summary:
         nodal_capacities=RESULTS + "csvs/nodal_capacities.csv",
         nodal_energy_balance=RESULTS + "csvs/nodal_energy_balance.csv",
         nodal_capacity_factors=RESULTS + "csvs/nodal_capacity_factors.csv",
+        unsolved=RESULTS + "csvs/unsolved.csv",
     log:
-        RESULTS + "logs/make_global_summary.log",
+        logs("make_global_summary.log"),
     benchmark:
-        RESULTS + "benchmarks/make_global_summary"
+        benchmarks("make_global_summary")
+    priority: 10
     threads: 1
     resources:
-        mem_mb=8000,
+        mem_mb=get_memory(8000),
     params:
         scenario=config_provider("scenario"),
+        mga_wildcards=mga_run_wildcards,
         RDIR=RDIR,
     message:
         "Creating global summary of optimization results for all scenarios"
@@ -411,18 +378,141 @@ rule make_global_summary:
         scripts("make_global_summary.py")
 
 
+rule evaluate_features:
+    input:
+        networks=expand(
+            RESULTS
+            + "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.nc",
+            planning_horizons=config["scenario"]["planning_horizons"],
+            allow_missing=True,
+        ),
+        clustered_pop_layout=resources("pop_layout_base_s_{clusters}.csv"),
+    output:
+        features=RESULTS
+        + "csvs/individual/features/wildcards-{clusters}_{opts}_{sector_opts}{mga}.csv",
+    log:
+        logs("evaluate_features/wildcards-{clusters}_{opts}_{sector_opts}{mga}.log"),
+    benchmark:
+        benchmarks("evaluate_features/wildcards-{clusters}_{opts}_{sector_opts}{mga}")
+    threads: 1
+    resources:
+        mem_mb=get_memory(10000),
+    params:
+        features=config_provider("mga", "features", default={}),
+        country=config_provider("focus_country"),
+        planning_horizons=config_provider("scenario", "planning_horizons"),
+    message:
+        "Measuring the features of the pathway{wildcards.mga} of {wildcards.clusters} clusters, {wildcards.opts} electric options and {wildcards.sector_opts} sector options"
+    script:
+        scripts("evaluate_features.py")
+
+
+rule evaluate_constraints:
+    input:
+        networks=expand(
+            RESULTS
+            + "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.nc",
+            planning_horizons=config["scenario"]["planning_horizons"],
+            allow_missing=True,
+        ),
+    output:
+        constraints=RESULTS
+        + "csvs/individual/constraints/wildcards-{clusters}_{opts}_{sector_opts}{mga}.csv",
+    log:
+        logs("evaluate_constraints/wildcards-{clusters}_{opts}_{sector_opts}{mga}.log"),
+    benchmark:
+        benchmarks(
+            "evaluate_constraints/wildcards-{clusters}_{opts}_{sector_opts}{mga}"
+        )
+    threads: 1
+    resources:
+        mem_mb=get_memory(10000),
+    params:
+        planning_horizons=config_provider("scenario", "planning_horizons"),
+    message:
+        "Ranking the active constraints of the pathway{wildcards.mga} of {wildcards.clusters} clusters, {wildcards.opts} electric options and {wildcards.sector_opts} sector options"
+    script:
+        scripts("evaluate_constraints.py")
+
+
+rule evaluate_cost_recovery:
+    input:
+        networks=expand(
+            RESULTS
+            + "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.nc",
+            planning_horizons=config["scenario"]["planning_horizons"],
+            allow_missing=True,
+        ),
+        clustered_pop_layout=resources("pop_layout_base_s_{clusters}.csv"),
+    output:
+        cost_recovery=RESULTS
+        + "csvs/individual/cost_recovery/wildcards-{clusters}_{opts}_{sector_opts}{mga}.csv",
+    log:
+        logs(
+            "evaluate_cost_recovery/wildcards-{clusters}_{opts}_{sector_opts}{mga}.log"
+        ),
+    benchmark:
+        benchmarks(
+            "evaluate_cost_recovery/wildcards-{clusters}_{opts}_{sector_opts}{mga}"
+        )
+    threads: 1
+    resources:
+        mem_mb=get_memory(10000),
+    params:
+        objective_weights=mga_objective_weights,
+        country=config_provider("focus_country"),
+        planning_horizons=config_provider("scenario", "planning_horizons"),
+    message:
+        "Checking the cost recovery of the pathway{wildcards.mga} of {wildcards.clusters} clusters, {wildcards.opts} electric options and {wildcards.sector_opts} sector options"
+    script:
+        scripts("evaluate_cost_recovery.py")
+
+
+rule make_pathway_summary:
+    input:
+        pathways=lambda w: study_files(
+            RESULTS
+            + f"csvs/individual/{w.kind}/wildcards-{{clusters}}_{{opts}}_{{sector_opts}}{{mga}}.csv",
+            w,
+            per_horizon=False,
+        ),
+    output:
+        summary=RESULTS + "csvs/{kind}.csv",
+    log:
+        logs("make_pathway_summary/{kind}.log"),
+    benchmark:
+        benchmarks("make_pathway_summary/{kind}")
+    wildcard_constraints:
+        kind="features|constraints|cost_recovery",
+    localrule: True
+    threads: 1
+    resources:
+        mem_mb=get_memory(4000),
+    params:
+        scenario=config_provider("scenario"),
+        mga_wildcards=mga_run_wildcards,
+        country=config_provider("focus_country"),
+        projections=config_provider("mga", "projections", default={}),
+        RDIR=RDIR,
+    message:
+        "Collecting the measured {wildcards.kind} of all near optimal pathways"
+    script:
+        scripts("make_pathway_summary.py")
+
+
 rule make_cumulative_costs:
     input:
         costs=RESULTS + "csvs/costs.csv",
     output:
-        cumulative_costs=RESULTS + "csvs/cumulative_costs.csv",
+        cumulative_costs=RESULTS + "csvs/costs_cumulative.csv",
     log:
-        RESULTS + "logs/make_cumulative_costs.log",
+        logs("make_cumulative_costs.log"),
     benchmark:
-        RESULTS + "benchmarks/make_cumulative_costs"
+        benchmarks("make_cumulative_costs")
+    priority: 10
     threads: 1
     resources:
-        mem_mb=4000,
+        mem_mb=get_memory(4000),
     params:
         scenario=config_provider("scenario"),
     message:
@@ -434,19 +524,18 @@ rule make_cumulative_costs:
 rule plot_summary:
     input:
         costs=RESULTS + "csvs/costs.csv",
-        energy=RESULTS + "csvs/energy.csv",
         balances=RESULTS + "csvs/energy_balance.csv",
         eurostat=resources("eurostat_energy_balances.csv"),
         co2=rules.retrieve_ghg_emissions.output["csv"],
     output:
-        costs=RESULTS + "graphs/costs.pdf",
-        energy=RESULTS + "graphs/energy.pdf",
-        balances=RESULTS + "graphs/balances-energy.pdf",
+        costs=RESULTS + "figures/costs/summary.pdf",
+        balances=RESULTS + "figures/balances/summary.pdf",
     log:
-        RESULTS + "logs/plot_summary.log",
+        logs("plot_summary.log"),
+    priority: 11
     threads: 2
     resources:
-        mem_mb=10000,
+        mem_mb=get_memory(10000),
     params:
         countries=config_provider("countries"),
         planning_horizons=config_provider("scenario", "planning_horizons"),
@@ -462,31 +551,125 @@ rule plot_summary:
         scripts("plot_summary.py")
 
 
+rule plot_pathways:
+    input:
+        nodal_costs=RESULTS + "csvs/nodal_costs.csv",
+        nodal_capacities=RESULTS + "csvs/nodal_capacities.csv",
+    output:
+        capacities=directory(RESULTS + "figures/capacities/pathways"),
+        costs=directory(RESULTS + "figures/costs/pathways"),
+    log:
+        logs("plot_pathways.log"),
+    benchmark:
+        benchmarks("plot_pathways")
+    localrule: True
+    threads: 1
+    resources:
+        mem_mb=get_memory(4000),
+    params:
+        country=config_provider("focus_country"),
+    message:
+        "Plotting near optimal capacity and cost pathways"
+    script:
+        scripts("plot_pathways.py")
+
+
+rule plot_features:
+    input:
+        features=RESULTS + "csvs/features.csv",
+    output:
+        features=directory(RESULTS + "figures/features"),
+    log:
+        logs("plot_features.log"),
+    benchmark:
+        benchmarks("plot_features")
+    localrule: True
+    threads: 1
+    resources:
+        mem_mb=get_memory(4000),
+    params:
+        country=config_provider("focus_country"),
+        features=config_provider("mga", "features", default={}),
+    message:
+        "Plotting the measured features of all near optimal pathways"
+    script:
+        scripts("plot_features.py")
+
+
+rule plot_projections:
+    input:
+        features=RESULTS + "csvs/features.csv",
+    output:
+        projections=directory(RESULTS + "figures/projections"),
+    log:
+        logs("plot_projections.log"),
+    benchmark:
+        benchmarks("plot_projections")
+    localrule: True
+    threads: 1
+    resources:
+        mem_mb=get_memory(4000),
+    params:
+        country=config_provider("focus_country"),
+        features=config_provider("mga", "features", default={}),
+        projections=config_provider("mga", "projections", default={}),
+    message:
+        "Projecting the near optimal space the study explored"
+    script:
+        scripts("plot_projections.py")
+
+
+rule plot_flexibility:
+    input:
+        features=RESULTS + "csvs/features.csv",
+    output:
+        flexibility=directory(RESULTS + "figures/flexibility"),
+    log:
+        logs("plot_flexibility.log"),
+    benchmark:
+        benchmarks("plot_flexibility")
+    localrule: True
+    threads: 1
+    resources:
+        mem_mb=get_memory(4000),
+    params:
+        country=config_provider("focus_country"),
+        features=config_provider("mga", "features", default={}),
+        projections=config_provider("mga", "projections", default={}),
+    message:
+        "Measuring what committing to one feature leaves the near optimal space"
+    script:
+        scripts("plot_flexibility.py")
+
+
 rule plot_balance_timeseries:
     input:
         network=RESULTS
-        + "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.nc",
+        + "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.nc",
         rc="matplotlibrc",
     output:
         directory(
             RESULTS
-            + "graphics/balance_timeseries/s_{clusters}_{opts}_{sector_opts}_{planning_horizons}"
+            + f"figures/balances/timeseries/wildcards-{{clusters}}_{{opts}}_{{sector_opts}}_{{planning_horizons}}{{mga}}"
         ),
     log:
-        RESULTS
-        + "logs/plot_balance_timeseries/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.log",
+        logs(
+            "plot_balance_timeseries/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log"
+        ),
     benchmark:
-        RESULTS
-        + "benchmarks/plot_balance_timeseries/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}"
+        benchmarks(
+            "plot_balance_timeseries/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
+        )
     threads: 16
     resources:
-        mem_mb=10000,
+        mem_mb=get_memory(10000),
     params:
         plotting=config_provider("plotting"),
         snapshots=config_provider("snapshots"),
         drop_leap_day=config_provider("enable", "drop_leap_day"),
+        country=config_provider("focus_country"),
     message:
-        "Plotting energy balance time series for {wildcards.clusters} clusters, {wildcards.opts} electric options, {wildcards.sector_opts} sector options and {wildcards.planning_horizons} planning horizons"
+        "Plotting energy balance time series{wildcards.mga} for {wildcards.clusters} clusters, {wildcards.opts} electric options, {wildcards.sector_opts} sector options and {wildcards.planning_horizons} planning horizons"
     script:
         scripts("plot_balance_timeseries.py")
 
@@ -494,28 +677,31 @@ rule plot_balance_timeseries:
 rule plot_heatmap_timeseries:
     input:
         network=RESULTS
-        + "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.nc",
+        + "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.nc",
         rc="matplotlibrc",
     output:
         directory(
             RESULTS
-            + "graphics/heatmap_timeseries/s_{clusters}_{opts}_{sector_opts}_{planning_horizons}"
+            + "figures/heatmaps/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
         ),
     log:
-        RESULTS
-        + "logs/plot_heatmap_timeseries/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.log",
+        logs(
+            "plot_heatmap_timeseries/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log"
+        ),
     benchmark:
-        RESULTS
-        + "benchmarks/plot_heatmap_timeseries/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}"
+        benchmarks(
+            "plot_heatmap_timeseries/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
+        )
     threads: 16
     resources:
-        mem_mb=10000,
+        mem_mb=get_memory(10000),
     params:
         plotting=config_provider("plotting"),
         snapshots=config_provider("snapshots"),
         drop_leap_day=config_provider("enable", "drop_leap_day"),
+        country=config_provider("focus_country"),
     message:
-        "Plotting heatmap time series visualization for {wildcards.clusters} clusters, {wildcards.opts} electric options, {wildcards.sector_opts} sector options and {wildcards.planning_horizons} planning horizons"
+        "Plotting heatmap time series visualization{wildcards.mga} for {wildcards.clusters} clusters, {wildcards.opts} electric options, {wildcards.sector_opts} sector options and {wildcards.planning_horizons} planning horizons"
     script:
         scripts("plot_heatmap_timeseries.py")
 
@@ -634,11 +820,11 @@ rule plot_base_statistics:
     output:
         **{
             f"{plot}_bar": RESULTS
-            + f"figures/statistics_{plot}_bar_base_s_{{clusters}}_elec_{{opts}}.pdf"
+            + f"figures/statistics/{plot}_bar/wildcards-{{clusters}}_elec_{{opts}}.pdf"
             for plot in STATISTICS_BARPLOTS
         },
         barplots_touch=RESULTS
-        + "figures/.statistics_plots_base_s_{clusters}_elec_{opts}",
+        + "figures/statistics/.plots_wildcards-{clusters}_elec_{opts}",
     params:
         plotting=config_provider("plotting"),
         barplots=STATISTICS_BARPLOTS,
@@ -657,15 +843,12 @@ rule build_ambient_air_temperature_yearly_average:
             "temp_ambient_air_base_s_{clusters}_temporal_aggregate.nc"
         ),
     log:
-        RESULTS + "logs/build_ambient_air_temperature_yearly_average/base_s_{clusters}",
+        logs("build_ambient_air_temperature_yearly_average/wildcards-{clusters}.log"),
     benchmark:
-        (
-            RESULTS
-            + "benchmarks/build_ambient_air_temperature_yearly_average/base_s_{clusters}"
-        )
+        benchmarks("build_ambient_air_temperature_yearly_average/wildcards-{clusters}")
     threads: 1
     resources:
-        mem_mb=5000,
+        mem_mb=get_memory(5000),
     script:
         scripts("build_ambient_air_temperature_yearly_average.py")
 
@@ -674,35 +857,38 @@ rule plot_cop_profiles:
     input:
         cop_profiles=resources("cop_profiles_base_s_{clusters}_{planning_horizons}.nc"),
     output:
-        html=RESULTS + "graphs/cop_profiles_s_{clusters}_{planning_horizons}.html",
+        html=RESULTS
+        + "figures/heat_sources/cop_profiles/wildcards-{clusters}_{planning_horizons}.html",
     log:
-        RESULTS + "logs/plot_cop_profiles_s_{clusters}_{planning_horizons}.log",
+        logs("plot_cop_profiles/wildcards-{clusters}_{planning_horizons}.log"),
     benchmark:
-        RESULTS + "benchmarks/plot_cop_profiles/s_{clusters}_{planning_horizons}"
+        benchmarks("plot_cop_profiles/wildcards-{clusters}_{planning_horizons}")
     resources:
-        mem_mb=10000,
+        mem_mb=get_memory(10000),
     script:
-        scripts("plot_cop_profiles/plot_cop_profiles.py")
+        scripts("plot_cop_profiles.py")
 
 
 rule plot_interactive_bus_balance:
     input:
         network=RESULTS
-        + "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.nc",
+        + "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.nc",
         rc="matplotlibrc",
     output:
         directory=directory(
             RESULTS
-            + "graphics/interactive_bus_balance/s_{clusters}_{opts}_{sector_opts}_{planning_horizons}"
+            + "figures/balances/buses/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
         ),
     log:
-        RESULTS
-        + "logs/plot_interactive_bus_balance/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.log",
+        logs(
+            "plot_interactive_bus_balance/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log"
+        ),
     benchmark:
-        RESULTS
-        + "benchmarks/plot_interactive_bus_balance/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}"
+        benchmarks(
+            "plot_interactive_bus_balance/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}"
+        )
     resources:
-        mem_mb=20000,
+        mem_mb=get_memory(20000),
     params:
         plotting=config_provider("plotting"),
         snapshots=config_provider("snapshots"),
@@ -710,5 +896,6 @@ rule plot_interactive_bus_balance:
         bus_name_pattern=config_provider(
             "plotting", "interactive_bus_balance", "bus_name_pattern"
         ),
+        country=config_provider("focus_country"),
     script:
         scripts("plot_interactive_bus_balance.py")

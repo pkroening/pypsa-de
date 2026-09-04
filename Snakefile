@@ -5,8 +5,6 @@
 import copy
 from pathlib import Path
 import yaml
-import sys
-from os.path import normpath, exists, join
 from shutil import copyfile, move, rmtree, unpack_archive
 from dotenv import load_dotenv
 from snakemake.utils import min_version, update_config
@@ -28,6 +26,12 @@ from scripts.lib.validation.config import validate_config
 configfile: "config/config.default.yaml"
 configfile: "config/plotting.default.yaml"
 configfile: "config/config.de.yaml"
+configfile: "config/config.mga.yaml"
+
+
+if Path("config/config.yaml").exists():
+
+    configfile: "config/config.yaml"
 
 
 validate_config(config)
@@ -73,6 +77,9 @@ wildcard_constraints:
     opts=r"[-+a-zA-Z0-9\.]*",
     sector_opts=r"[-+a-zA-Z0-9\.\s]*",
     planning_horizons=r"[0-9]{4}",
+    alternative_objectives=r"(min|max)-[\w\.]+",
+    slack=r"[0-9\.]+",
+    mga=r"(_(min|max)-[\w\.]+_[0-9\.]+)?",
 
 
 include: "rules/common.smk"
@@ -113,8 +120,25 @@ include: "rules/pypsa-de/reporting.smk"
 
 rule all:
     input:
-        expand(RESULTS + "graphs/costs.pdf", run=config["run"]["name"]),
-        expand(resources("maps/power-network.pdf"), run=config["run"]["name"]),
+        # Workflow:
+        RESULTS + "workflow/config.yaml",
+        RESULTS + "workflow/dag_rulegraph.svg",
+        RESULTS + "workflow/dag_filegraph.svg",
+        # Summary:
+        expand(RESULTS + "figures/costs/summary.pdf", run=config["run"]["name"]),
+        lambda w: expand(
+            (
+                RESULTS + "csvs/costs_cumulative.csv"
+                if config_provider("foresight")(w) == "myopic"
+                else []
+            ),
+            run=config["run"]["name"],
+        ),
+        # Networks:
+        expand(
+            resources("maps/power-network.pdf"),
+            run=config["run"]["name"],
+        ),
         expand(
             resources("maps/power-network-s-{clusters}.pdf"),
             run=config["run"]["name"],
@@ -122,61 +146,36 @@ rule all:
         ),
         expand(
             RESULTS
-            + "maps/static/base_s_{clusters}_{opts}_{sector_opts}-costs-all_{planning_horizons}.pdf",
+            + "figures/networks/power/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.pdf",
             run=config["run"]["name"],
-            **config["scenario"],
-        ),
-        # COP profiles plots
-        expand(
-            RESULTS + "graphs/cop_profiles_s_{clusters}_{planning_horizons}.html",
-            run=config["run"]["name"],
-            **config["scenario"],
+            **scenario_wildcards(),
         ),
         lambda w: expand(
             (
                 RESULTS
-                + "maps/static/base_s_{clusters}_{opts}_{sector_opts}-h2_network_{planning_horizons}.pdf"
+                + "figures/networks/hydrogen/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.pdf"
                 if config_provider("sector", "H2_network")(w)
                 else []
             ),
             run=config["run"]["name"],
-            **config["scenario"],
+            **scenario_wildcards(),
         ),
         lambda w: expand(
             (
                 RESULTS
-                + "maps/static/base_s_{clusters}_{opts}_{sector_opts}-ch4_network_{planning_horizons}.pdf"
+                + "figures/networks/gas/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.pdf"
                 if config_provider("sector", "gas_network")(w)
                 else []
             ),
             run=config["run"]["name"],
-            **config["scenario"],
+            **scenario_wildcards(),
         ),
-        lambda w: expand(
-            (
-                RESULTS + "csvs/cumulative_costs.csv"
-                if config_provider("foresight")(w) == "myopic"
-                else []
-            ),
-            run=config["run"]["name"],
-        ),
-        expand(
-            RESULTS
-            + "graphics/balance_timeseries/s_{clusters}_{opts}_{sector_opts}_{planning_horizons}",
-            run=config["run"]["name"],
-            **config["scenario"],
-        ),
-        expand(
-            RESULTS
-            + "graphics/heatmap_timeseries/s_{clusters}_{opts}_{sector_opts}_{planning_horizons}",
-            run=config["run"]["name"],
-            **config["scenario"],
-        ),
+        # Heat sources:
         # Explicitly list heat source types for temperature maps
         lambda w: expand(
             (
                 RESULTS
-                + "maps/static/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}-heat_source_temperature_map_river_water.html"
+                + "figures/heat_sources/maps/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_river_water-temperature.html"
                 if config_provider("plotting", "enable_heat_source_maps")(w)
                 and "river_water"
                 in config_provider("sector", "heat_pump_sources", "urban central")(w)
@@ -188,7 +187,7 @@ rule all:
         lambda w: expand(
             (
                 RESULTS
-                + "maps/static/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}-heat_source_temperature_map_sea_water.html"
+                + "figures/heat_sources/maps/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_sea_water-temperature.html"
                 if config_provider("plotting", "enable_heat_source_maps")(w)
                 and "sea_water"
                 in config_provider("sector", "heat_pump_sources", "urban central")(w)
@@ -200,7 +199,7 @@ rule all:
         lambda w: expand(
             (
                 RESULTS
-                + "maps/static/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}-heat_source_temperature_map_ambient_air.html"
+                + "figures/heat_sources/maps/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_ambient_air-temperature.html"
                 if config_provider("plotting", "enable_heat_source_maps")(w)
                 and "air"
                 in config_provider("sector", "heat_pump_sources", "urban central")(w)
@@ -213,7 +212,7 @@ rule all:
         lambda w: expand(
             (
                 RESULTS
-                + "maps/static/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}-heat_source_energy_map_river_water.html"
+                + "figures/heat_sources/maps/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_river_water-energy.html"
                 if config_provider("plotting", "enable_heat_source_maps")(w)
                 and "river_water"
                 in config_provider("sector", "heat_pump_sources", "urban central")(w)
@@ -222,26 +221,52 @@ rule all:
             **config["scenario"],
             run=config["run"]["name"],
         ),
+        # expand(
+        #     RESULTS
+        #     + "figures/heat_sources/cop_profiles/wildcards-{clusters}_{planning_horizons}.html",
+        #     run=config["run"]["name"],
+        #     **config["scenario"],
+        # ),
+        # Balances:
         expand(
             RESULTS
-            + "graphics/balance_timeseries/s_{clusters}_{opts}_{sector_opts}_{planning_horizons}",
+            + "figures/balances/timeseries/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}",
             run=config["run"]["name"],
-            **config["scenario"],
+            **scenario_wildcards(),
         ),
+        # Every interactive HTML inlines its own multi-MB JS bundle:
+        # expand(
+        #     RESULTS
+        #     + "figures/balances/buses/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}",
+        #     run=config["run"]["name"],
+        #     **scenario_wildcards(),
+        # ),
+        # lambda w: balance_map_paths("static", w),
+        # lambda w: balance_map_paths("interactive", w),
+        # Heat maps:
         expand(
             RESULTS
-            + "graphics/heatmap_timeseries/s_{clusters}_{opts}_{sector_opts}_{planning_horizons}",
+            + "figures/heatmaps/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}",
             run=config["run"]["name"],
-            **config["scenario"],
+            **scenario_wildcards(),
         ),
-        expand(
-            RESULTS
-            + "graphics/interactive_bus_balance/s_{clusters}_{opts}_{sector_opts}_{planning_horizons}",
+        # Thesis additions
+        expand(RESULTS + "csvs/constraints.csv", run=config["run"]["name"]),
+        expand(RESULTS + "csvs/cost_recovery.csv", run=config["run"]["name"]),
+        expand(RESULTS + "figures/costs/pathways", run=config["run"]["name"]),
+        expand(RESULTS + "figures/capacities/pathways", run=config["run"]["name"]),
+        lambda w: expand(
+            (
+                [
+                    RESULTS + "figures/features",
+                    RESULTS + "figures/projections",
+                    RESULTS + "figures/flexibility",
+                ]
+                if config_provider("mga", "features", default={})(w)
+                else []
+            ),
             run=config["run"]["name"],
-            **config["scenario"],
         ),
-        lambda w: balance_map_paths("static", w),
-        lambda w: balance_map_paths("interactive", w),
 
 
 rule create_scenarios:
@@ -280,10 +305,11 @@ rule purge:
             raise Exception(f"Input {do_purge}. Aborting purge.")
 
 
-rule dump_graph_config:
+rule dump_config:
     """Dump the current Snakemake configuration to a YAML file for graph generation."""
     output:
-        config_file=temp(resources("dag_final_config.yaml")),
+        config_file=RESULTS + "workflow/config.yaml",
+    priority: 101
     run:
         import yaml
 
@@ -294,12 +320,13 @@ rule dump_graph_config:
 rule rulegraph:
     """Generates Rule DAG in DOT, PDF, PNG, and SVG formats using the final configuration."""
     input:
-        config_file=rules.dump_graph_config.output.config_file,
+        config_file=rules.dump_config.output.config_file,
     output:
-        dot=resources("dag_rulegraph.dot"),
-        pdf=resources("dag_rulegraph.pdf"),
-        png=resources("dag_rulegraph.png"),
-        svg=resources("dag_rulegraph.svg"),
+        dot=RESULTS + "workflow/dag_rulegraph.dot",
+        pdf=RESULTS + "workflow/dag_rulegraph.pdf",
+        png=RESULTS + "workflow/dag_rulegraph.png",
+        svg=RESULTS + "workflow/dag_rulegraph.svg",
+    priority: 101
     params:
         default_target=workflow.default_target,  # track default target to ensure rule is re-triggered
     message:
@@ -333,12 +360,13 @@ rule rulegraph:
 rule filegraph:
     """Generates File DAG in DOT, PDF, PNG, and SVG formats using the final configuration."""
     input:
-        config_file=rules.dump_graph_config.output.config_file,
+        config_file=rules.dump_config.output.config_file,
     output:
-        dot=resources("dag_filegraph.dot"),
-        pdf=resources("dag_filegraph.pdf"),
-        png=resources("dag_filegraph.png"),
-        svg=resources("dag_filegraph.svg"),
+        dot=RESULTS + "workflow/dag_filegraph.dot",
+        pdf=RESULTS + "workflow/dag_filegraph.pdf",
+        png=RESULTS + "workflow/dag_filegraph.png",
+        svg=RESULTS + "workflow/dag_filegraph.svg",
+    priority: 101
     params:
         default_target=workflow.default_target,  # track default target to ensure rule is re-triggered
     message:

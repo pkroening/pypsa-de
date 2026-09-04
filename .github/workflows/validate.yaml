@@ -54,11 +54,10 @@ jobs:
         # <scenario>/<plot_name>.png
         plots: >
           "
-          KN2045_Mix/ariadne/primary_energy.png
-          KN2045_Mix/ariadne/secondary_energy.png
-          KN2045_Mix/ariadne/final_energy.png
-          ariadne_comparison/Trade-Secondary-Energy-Hydrogen-Volume.png
-          ariadne_comparison/Trade-Secondary-Energy-Liquids-Hydrogen-Volume.png
-          ariadne_comparison/Capacity-Electricity-Solar.png
+          figures/costs/summary.pdf
+          figures/balances/summary.pdf
+          figures/balances/summary_urban_central_heat.pdf
+          figures/balances/summary_urban_decentral_heat.pdf
+          figures/balances/summary_rural_heat.pdf
           "
         validator_key: ${{ secrets.VALIDATOR_KEY }}

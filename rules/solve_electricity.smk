@@ -15,18 +15,16 @@ rule solve_network:
             else []
         ),
     log:
-        solver=normpath(
-            RESULTS + "logs/solve_network/base_s_{clusters}_elec_{opts}_solver.log"
-        ),
-        memory=RESULTS + "logs/solve_network/base_s_{clusters}_elec_{opts}_memory.log",
-        python=RESULTS + "logs/solve_network/base_s_{clusters}_elec_{opts}_python.log",
+        solver=logs("solve_network/wildcards-{clusters}_{opts}_solver.log"),
+        memory=logs("solve_network/wildcards-{clusters}_{opts}_memory.log"),
+        python=logs("solve_network/wildcards-{clusters}_{opts}_python.log"),
     benchmark:
-        (RESULTS + "benchmarks/solve_network/base_s_{clusters}_elec_{opts}")
+        benchmarks("solve_network/wildcards-{clusters}_{opts}")
     shadow:
         shadow_config
     threads: solver_threads
     resources:
-        mem_mb=memory,
+        mem_mb=get_memory(memory),
         runtime=config_provider("solving", "runtime", default="6h"),
     params:
         solving=config_provider("solving"),
@@ -47,19 +45,15 @@ rule solve_operations_network:
     output:
         network=RESULTS + "networks/base_s_{clusters}_elec_{opts}_op.nc",
     log:
-        solver=normpath(
-            RESULTS
-            + "logs/solve_operations_network/base_s_{clusters}_elec_{opts}_op_solver.log"
-        ),
-        python=RESULTS
-        + "logs/solve_operations_network/base_s_{clusters}_elec_{opts}_op_python.log",
+        solver=logs("solve_operations_network/wildcards-{clusters}_{opts}_solver.log"),
+        python=logs("solve_operations_network/wildcards-{clusters}_{opts}_python.log"),
     benchmark:
-        (RESULTS + "benchmarks/solve_operations_network/base_s_{clusters}_elec_{opts}")
+        benchmarks("solve_operations_network/wildcards-{clusters}_{opts}")
     shadow:
         shadow_config
     threads: 4
     resources:
-        mem_mb=memory,
+        mem_mb=get_memory(memory),
         runtime=config_provider("solving", "runtime", default="6h"),
     params:
         options=config_provider("solving", "options"),
