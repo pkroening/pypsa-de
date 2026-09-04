@@ -24,7 +24,7 @@ from scripts.mga.features.equality.naming import (
 )
 from scripts.mga.features.equality.shares import equality_shares
 from scripts.mga.naming import parse_feature
-from scripts.mga.periods import PERIOD
+from scripts.mga.periods import PERIOD, unweigh_periods
 from scripts.regional.components import location_grouper
 from scripts.regional.split import group_expression_by_country
 
@@ -186,7 +186,8 @@ def build_investment_shares(
     than over the pathway as a whole. The annuities are left undiscounted: what is
     compared are the regions of one horizon against each other, and a discount common to
     them all says nothing about that, while carrying it would let evenness late in the
-    pathway count for less than evenness early on.
+    pathway count for less than evenness early on. The measured side is discounted where
+    it is read, so the discount is taken back off it, see `unweigh_periods`.
 
     Parameters
     ----------
@@ -204,8 +205,11 @@ def build_investment_shares(
     capex = group_expression_by_country(
         n.optimize.expressions.capex(groupby=location_grouper), level="location"
     )
-    installed = n.statistics.installed_capex(
-        groupby=location_grouper, aggregate_across_components=True
+    installed = unweigh_periods(
+        n.statistics.installed_capex(
+            groupby=location_grouper, aggregate_across_components=True
+        ),
+        n,
     )
 
     shares = {}

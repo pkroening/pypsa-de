@@ -6,19 +6,22 @@ Reading a perfect foresight network as the one pathway it solves.
 
 A multi period network carries an investment period axis on both sides of the
 optimization: `n.statistics` returns a frame of country by period and
-`n.optimize.expressions` an expression with a `period` dimension. Neither is weighted,
-an asset live in two periods carrying its whole annuity in each, while the objective
-sums them under `investment_period_weightings`, so the two are a discount factor apart.
+`n.optimize.expressions` an expression with a `period` dimension. The two are not on the
+same scale. A statistic is discounted already, every period carrying the weight
+`investment_period_weightings` gives it, while an expression carries the plain annuity
+of the period and is discounted only where the objective sums it. Summing a statistic
+under those weights a second time inflates it by a discount factor, which is how a bound
+read off one side comes to be met by the other at several times the cost.
 
-Summing that axis under the weightings of the network puts a quantity on the scale of
-the whole pathway and leaves the shape a single period network has, which is what the
-rest of the mga machinery is written for. A near optimal run is then held to one budget
-over the whole pathway rather than to one per horizon, which is the near optimality
-perfect foresight is about: a pathway may spend earlier or later than the cost optimum
-as long as the pathway as a whole stays within the slack.
+Summing that axis therefore weights an expression and leaves a statistic alone, and what
+comes out of either is the quantity of the whole pathway in the shape a single period
+network has, which is what the rest of the mga machinery is written for. A near optimal
+run is then held to one budget over the whole pathway rather than to one per horizon,
+which is the near optimality perfect foresight is about: a pathway may spend earlier or
+later than the cost optimum as long as the pathway as a whole stays within the slack.
 
-Which weighting a quantity is summed under is what it is made of. An amount of money is
-summed under `objective`, the discount factor the objective itself carries, so that a
+Which weighting an expression is summed under is what it is made of. An amount of money
+is summed under `objective`, the discount factor the objective itself carries, so that a
 row built from it is on the scale of the objective. A physical quantity is summed under
 `years`, the years a period stands for, which accumulates it over the pathway the way it
 is actually emitted or consumed; discounting it would price the far end of the pathway
@@ -49,13 +52,23 @@ def period_weights(n: pypsa.Network, weighting: str) -> pd.Series:
     return n.investment_period_weightings[weighting]
 
 
+def check_periods(statistic: pd.DataFrame) -> None:
+    """Refuse a frame spread over anything but the investment periods."""
+    if statistic.columns.name != PERIOD:
+        raise ValueError(
+            f"A statistic spread over {statistic.columns.name} rather than over the "
+            "investment periods is no pathway to read."
+        )
+
+
 def sum_over_periods(
-    statistic: pd.DataFrame | pd.Series,
-    n: pypsa.Network,
-    weighting: str = DISCOUNTED,
+    statistic: pd.DataFrame | pd.Series, n: pypsa.Network
 ) -> pd.Series:
     """
     Sum a statistic of a perfect foresight network over its investment periods.
+
+    Taken as it stands: the accessor discounts a period already, so weighting it here
+    would carry the discount factor twice.
 
     Parameters
     ----------
@@ -64,26 +77,50 @@ def sum_over_periods(
         period on a perfect foresight network and a series on a single period one
     n : pypsa.Network
         Network the statistic was measured on
-    weighting : str
-        What the quantity is made of, `DISCOUNTED` or `CUMULATIVE`
 
     Returns
     -------
     pd.Series
-        Value of the whole pathway
+        Value of the whole pathway, discounted
     """
     if statistic.ndim == 1:
         return statistic
 
-    if statistic.columns.name != PERIOD:
-        raise ValueError(
-            f"A statistic spread over {statistic.columns.name} rather than over the "
-            "investment periods is no pathway to sum up."
-        )
+    check_periods(statistic)
 
-    weights = period_weights(n, weighting).reindex(statistic.columns)
+    return statistic.sum(axis="columns")
 
-    return statistic.mul(weights, axis="columns").sum(axis="columns")
+
+def unweigh_periods(
+    statistic: pd.DataFrame | pd.Series, n: pypsa.Network
+) -> pd.DataFrame | pd.Series:
+    """
+    Take the discount factor back off every period of a statistic.
+
+    What puts a measured value on the scale of the expressions the model is built from,
+    which carry the plain annuity of their period, so that the one may be subtracted
+    from the other.
+
+    Parameters
+    ----------
+    statistic : pd.DataFrame | pd.Series
+        Values as the `n.statistics` accessor returns them
+    n : pypsa.Network
+        Network the statistic was measured on
+
+    Returns
+    -------
+    pd.DataFrame | pd.Series
+        Value of every period as the model carries it, undiscounted
+    """
+    if statistic.ndim == 1:
+        return statistic
+
+    check_periods(statistic)
+
+    weights = period_weights(n, DISCOUNTED).reindex(statistic.columns)
+
+    return statistic.div(weights, axis="columns")
 
 
 def sum_expression_over_periods(
