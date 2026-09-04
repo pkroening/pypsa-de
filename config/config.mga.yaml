@@ -171,6 +171,7 @@ scenario:
 
 mga:
   # Linear increase over planning_horizons to prevent strong leaning early designs and infeasibilities
+  # Myopic only: a perfect foresight run is held to one budget over the whole pathway
   slack_initial_fraction: 0.5
 
   # What the slack of the focus region is a share of:
