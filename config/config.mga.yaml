@@ -6,6 +6,9 @@
 
 run:
   name: "mga"
+  # Collect only the pathways that solved, the infeasible ones written to
+  # `csvs/unsolved.csv`. Off for a first run, which holds nothing yet.
+  skip_unsolved: true
 
 # Pathway study
 foresight: myopic
@@ -179,9 +182,6 @@ mga:
   cost_base: expansion
   # Let degree of freedom for dispatch in foreign countries
   slack_foreign: 0.025
-  # Collect only the pathways that solved, the infeasible ones written to
-  # `csvs/unsolved.csv`. Off for a first run, which holds nothing yet.
-  skip_unsolved: true
 
   # For `focus_country`:
   # Features to be evaluated in `evaluate_features`

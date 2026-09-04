@@ -151,7 +151,7 @@ def study_files(pattern: str, w, per_horizon: bool = True) -> list[str]:
         Path per run of the study
     """
     scenario = config_provider("scenario", default={})(w)
-    skip = config_provider("mga", "skip_unsolved", default=False)(w)
+    skip = config_provider("run", "skip_unsolved", default=False)(w)
     horizons = scenario["planning_horizons"]
     run = {"run": w.run} if "run" in w.keys() else {}
 
