@@ -28,6 +28,7 @@ from scripts.mga.nearoptimal import (
     COST_WEIGHT,
     OBJECTIVE_SCALE,
 )
+from scripts.mga.periods import CUMULATIVE, sum_expression_over_periods
 from scripts.mga.registry import CO2_OBJECTIVES, COST_OBJECTIVES
 from scripts.regional.co2 import build_co2_expression
 from scripts.regional.split import split_expression_by_country
@@ -199,6 +200,12 @@ def set_mga_objective(
     `co2_emissions` is therefore the country's own emissions and nothing else: the
     network-wide CO2 limit frees whatever the country saves, so the rest of the model
     may emit it instead, which `co2_constraint: regional` rules out.
+
+    Under perfect foresight an emission is what the pathway emits altogether, its
+    periods summed under the years each stands for rather than under the discount factor
+    the cost carries, see `sum_expression_over_periods`. The budgets bounding those same
+    emissions stay per period, see `add_national_co2_limits`, so the run is free to emit
+    earlier or later within them and is measured on the total.
     `co2_emissions_total` measures the whole network, which has no such leak, but
     rewards the rest of the model for redispatching too, so what it reports is no
     longer the doing of the country alone.
@@ -242,7 +249,7 @@ def set_mga_objective(
     if objective in COST_OBJECTIVES:
         expr = build_cost_expression(n, objective)
     elif objective in CO2_OBJECTIVES:
-        expr = build_co2_expression(n)
+        expr = sum_expression_over_periods(build_co2_expression(n), n, CUMULATIVE)
     elif measures_equality(objective) and objective_range is not None:
         if sense < 0:
             raise NotImplementedError(

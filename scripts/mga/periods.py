@@ -10,12 +10,19 @@ optimization: `n.statistics` returns a frame of country by period and
 an asset live in two periods carrying its whole annuity in each, while the objective
 sums them under `investment_period_weightings`, so the two are a discount factor apart.
 
-Summing that axis under the same weightings puts a quantity on the scale of the
-objective and leaves the shape a single period network has, which is what the rest of
-the mga machinery is written for. A near optimal run is then held to one budget over
-the whole pathway rather than to one per horizon, which is the near optimality perfect
-foresight is about: a pathway may spend earlier or later than the cost optimum as long
-as the pathway as a whole stays within the slack.
+Summing that axis under the weightings of the network puts a quantity on the scale of
+the whole pathway and leaves the shape a single period network has, which is what the
+rest of the mga machinery is written for. A near optimal run is then held to one budget
+over the whole pathway rather than to one per horizon, which is the near optimality
+perfect foresight is about: a pathway may spend earlier or later than the cost optimum
+as long as the pathway as a whole stays within the slack.
+
+Which weighting a quantity is summed under is what it is made of. An amount of money is
+summed under `objective`, the discount factor the objective itself carries, so that a
+row built from it is on the scale of the objective. A physical quantity is summed under
+`years`, the years a period stands for, which accumulates it over the pathway the way it
+is actually emitted or consumed; discounting it would price the far end of the pathway
+below the near one for a reason no physics gives.
 
 A network of a single period is returned untouched, so the same call serves either
 foresight.
@@ -29,13 +36,23 @@ from linopy import LinearExpression
 PERIOD: str = "period"
 
 
-def objective_weights(n: pypsa.Network) -> pd.Series:
-    """The weight every investment period carries in the objective of the network."""
-    return n.investment_period_weightings["objective"]
+DISCOUNTED: str = "objective"
+"""Weighting of an amount of money, the discount factor of the period."""
+
+
+CUMULATIVE: str = "years"
+"""Weighting of a physical quantity, the years the period stands for."""
+
+
+def period_weights(n: pypsa.Network, weighting: str) -> pd.Series:
+    """The weight every investment period carries, `DISCOUNTED` or `CUMULATIVE`."""
+    return n.investment_period_weightings[weighting]
 
 
 def sum_over_periods(
-    statistic: pd.DataFrame | pd.Series, n: pypsa.Network
+    statistic: pd.DataFrame | pd.Series,
+    n: pypsa.Network,
+    weighting: str = DISCOUNTED,
 ) -> pd.Series:
     """
     Sum a statistic of a perfect foresight network over its investment periods.
@@ -47,11 +64,13 @@ def sum_over_periods(
         period on a perfect foresight network and a series on a single period one
     n : pypsa.Network
         Network the statistic was measured on
+    weighting : str
+        What the quantity is made of, `DISCOUNTED` or `CUMULATIVE`
 
     Returns
     -------
     pd.Series
-        Value of the whole pathway, on the scale of the objective
+        Value of the whole pathway
     """
     if statistic.ndim == 1:
         return statistic
@@ -62,13 +81,13 @@ def sum_over_periods(
             "investment periods is no pathway to sum up."
         )
 
-    weights = objective_weights(n).reindex(statistic.columns)
+    weights = period_weights(n, weighting).reindex(statistic.columns)
 
     return statistic.mul(weights, axis="columns").sum(axis="columns")
 
 
 def sum_expression_over_periods(
-    expr: LinearExpression, n: pypsa.Network
+    expr: LinearExpression, n: pypsa.Network, weighting: str = DISCOUNTED
 ) -> LinearExpression:
     """
     Sum an expression of a perfect foresight network over its investment periods.
@@ -84,17 +103,19 @@ def sum_expression_over_periods(
         `period` dimension on a perfect foresight network
     n : pypsa.Network
         Network the expression was built on
+    weighting : str
+        What the quantity is made of, `DISCOUNTED` or `CUMULATIVE`
 
     Returns
     -------
     LinearExpression
-        Expression of the whole pathway, on the scale of the objective
+        Expression of the whole pathway
     """
     if PERIOD not in expr.dims:
         return expr
 
     weights = xr.DataArray(
-        objective_weights(n).reindex(expr.indexes[PERIOD]), dims=[PERIOD]
+        period_weights(n, weighting).reindex(expr.indexes[PERIOD]), dims=[PERIOD]
     )
 
     return (expr * weights).sum(PERIOD)
