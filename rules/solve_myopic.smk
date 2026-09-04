@@ -199,7 +199,7 @@ rule solve_sector_network_myopic_mga:
         benchmarks(
             "solve_sector_network_myopic_mga/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_{alternative_objectives}_{slack}"
         )
-    priority: 10
+    priority: 50
     shadow:
         shadow_config
     threads: solver_threads
