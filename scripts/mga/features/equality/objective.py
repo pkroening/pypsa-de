@@ -23,6 +23,7 @@ from scripts.mga.features.equality.naming import (
 )
 from scripts.mga.features.equality.shares import equality_shares
 from scripts.mga.naming import parse_feature
+from scripts.mga.periods import sum_expression_over_periods, sum_over_periods
 from scripts.regional.components import location_grouper
 from scripts.regional.split import group_expression_by_country
 
@@ -123,6 +124,10 @@ def build_investment_shares(
     left. What is sunk is no decision of the horizon and is not what a region is asked
     to carry its share of.
 
+    Under perfect foresight the horizon is the whole pathway and an investment is the
+    discounted annuity stream it pays, both sides summed over the investment periods
+    the way the cost row is, see `sum_over_periods`.
+
     Parameters
     ----------
     n : pypsa.Network
@@ -137,10 +142,16 @@ def build_investment_shares(
         which is the magnitude an investment is on, see `dispersion_scale`
     """
     capex = group_expression_by_country(
-        n.optimize.expressions.capex(groupby=location_grouper), level="location"
+        sum_expression_over_periods(
+            n.optimize.expressions.capex(groupby=location_grouper), n
+        ),
+        level="location",
     )
-    installed = n.statistics.installed_capex(
-        groupby=location_grouper, aggregate_across_components=True
+    installed = sum_over_periods(
+        n.statistics.installed_capex(
+            groupby=location_grouper, aggregate_across_components=True
+        ),
+        n,
     )
 
     shares = {}
