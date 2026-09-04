@@ -8,12 +8,6 @@ run:
 
 foresight: perfect
 
-countries:
-- BE
-- DE
-- FR
-- NL
-
 snapshots:
   start: "2013-03-01"
   end: "2013-03-08"
