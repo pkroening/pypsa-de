@@ -46,6 +46,36 @@ def flatten_snapshots(n: pypsa.Network) -> None:
     n.investment_period_weightings = n.investment_period_weightings.iloc[:0]
 
 
+def unweigh_duals(m: pypsa.Network, weighting: float) -> None:
+    """
+    Take the discount factor of the period off the multipliers of its constraints.
+
+    A perfect foresight run prices a period in the money of the pathway: relaxing a
+    limit of one period is worth what it saves over every year that period stands for,
+    discounted, which is the weight the objective gives it. Pypsa takes that weight back
+    off a nodal price, see `assign_duals`, but leaves the multiplier of a global
+    constraint as the solver reports it, so the two are a discount factor apart and a
+    horizon reads a shadow price several times the one a myopic run reads.
+
+    Dividing it out leaves what a limit costs in the money of its own period, which is
+    what the myopic pathway reports and what the postprocessing reads either under.
+    The rows of the pathway itself, the near optimal cost bounds, belong to no period
+    and keep their multiplier, see `near_optimal_mu`.
+
+    Parameters
+    ----------
+    m : pypsa.Network
+        Network of one investment period, its foreign periods already dropped
+    weighting : float
+        Weight the objective gives the period, `investment_period_weightings`
+    """
+    if "mu" not in m.global_constraints or not weighting:
+        return
+
+    of_period = m.global_constraints.investment_period.notna()
+    m.global_constraints.loc[of_period, "mu"] /= weighting
+
+
 def extract_horizon(n: pypsa.Network, period: int) -> pypsa.Network:
     """
     Slice the network of one investment period out of a multi period network.
@@ -82,6 +112,7 @@ def extract_horizon(n: pypsa.Network, period: int) -> pypsa.Network:
             & constraints.investment_period.ne(period)
         )
         m.remove("GlobalConstraint", constraints.index[other])
+        unweigh_duals(m, n.investment_period_weightings.objective.get(period, 1.0))
         # the period a constraint was written for is the whole of this network now,
         # and a period no single period network knows how to match
         m.global_constraints["investment_period"] = np.nan
