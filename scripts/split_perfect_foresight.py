@@ -50,6 +50,11 @@ def extract_horizon(n: pypsa.Network, period: int) -> pypsa.Network:
     """
     Slice the network of one investment period out of a multi period network.
 
+    A global constraint is named after the period it was written for, see
+    `prepare_perfect_foresight`, and that period is the whole of this network now, so
+    the suffix comes back off. What is left is the name a myopic horizon carries, which
+    is what the postprocessing looks the constraint up under, see `make_summary`.
+
     Parameters
     ----------
     n : pypsa.Network
@@ -80,6 +85,10 @@ def extract_horizon(n: pypsa.Network, period: int) -> pypsa.Network:
         # the period a constraint was written for is the whole of this network now,
         # and a period no single period network knows how to match
         m.global_constraints["investment_period"] = np.nan
+
+    m.global_constraints.index = m.global_constraints.index.str.removesuffix(
+        f"-{period}"
+    ).rename(m.global_constraints.index.name)
 
     flatten_snapshots(m)
 
