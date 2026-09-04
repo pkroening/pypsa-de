@@ -124,7 +124,7 @@ def study_files(pattern: str, w, per_horizon: bool = True) -> list[str]:
 
     A pathway of the study can turn infeasible, a horizon of it reaching no net zero
     within its cost bound, and a snakemake job runs only once every input it names
-    exists. Asked to, see `mga: skip_unsolved`, the collectors of the study leave what
+    exists. Asked to, see `run: skip_unsolved`, the collectors of the study leave what
     did not solve out of the DAG rather than waiting on it; what they collected is
     written down beside the summary, see `make_global_summary`, so that a study can be
     read for what it holds and the pathways can be named in the config once it is final.
