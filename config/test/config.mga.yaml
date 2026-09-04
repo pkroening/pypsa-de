@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: CC0-1.0
 
 run:
-  name: "myopic-mga-test"
+  name: "mga-test"
 
 foresight: myopic
 
