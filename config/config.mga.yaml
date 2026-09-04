@@ -11,7 +11,7 @@ run:
   skip_unsolved: false
 
 # Pathway study
-foresight: myopic
+foresight: perfect
 
 # The country the study is about, the one the summaries, evaluations and plots are
 # scoped to and the mga searches near optimal designs for
