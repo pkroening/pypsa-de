@@ -8,12 +8,27 @@ This is the main repository for my master's thesis with the title "Informing Dec
 
 Your main task here is to aid me with coding.
 
+## Repositories and branches
+
+The thesis lives in two checkouts side by side:
+
+- `../pypsa-eur`, a fork of PyPSA-Eur, where the thesis features are developed on its
+  `thesis` branch and `master` tracks upstream,
+- this one, a fork of PyPSA-de, which builds the German model on top of PyPSA-Eur.
+  `main` and `eur-master-to-scenarios-2026` track `upstream`, github.com/PyPSA/pypsa-de;
+  `thesis` merges `pypsa-eur/thesis`, the sibling fork as a remote here, into
+  `eur-master-to-scenarios-2026`, first on 2026-09-04.
+
+We will not merge `thesis` into `main`.
+
+A fix to what the two share belongs on `thesis` in `../pypsa-eur` and reaches this
+repository through the next merge, so that the file stays identical in both and the
+merge stays clean. It belongs here only when what it addresses is pypsa-de's own: its
+scenario management, its rules and scripts, or a name only this repository uses.
+
 ## Repository context
 
-This is a fork of PyPSA-Eur.
-I work on the `thesis` branch; `master` tracks upstream and is merged in periodically.
-We will not merge `thesis` into `master`.
-The perfect foresight run of upstream, unmaintained there, was made to work and lives
+The perfect foresight run of PyPSA-Eur, unmaintained there, was made to work and lives
 on `thesis` as of 2026-09-03; the thesis features are being moved over to it one at a
 time, the regionalisation and the national CO2 budgets first.
 
@@ -110,6 +125,26 @@ statistic is discounted per period already and an expression is not, see
 scale of the pathway through. Money is summed under the discount factor and a physical
 quantity under the years a period stands for; a capacity is a decision taken once and is
 summed as it stands. An equality is read per horizon rather than over the pathway.
+
+## What pypsa-de adds
+
+pypsa-de calibrates the German part of the model to the Ariadne leitmodelle and carries
+its own scenario management, both of which the thesis run inherits:
+
+- `run.scenarios.enable` is on, so `run.name` is a list of scenario names, `RDIR`
+  carries a `{run}` wildcard and `config_provider` resolves a lookup against the
+  scenario's overrides. `build_scenarios` writes those overrides to
+  `config/scenarios.automated.yaml` from the Ariadne database, so the file is rebuilt
+  whenever the config changes and every name of `run.name` has to appear in it.
+- The overrides are the German demand trajectories and the national CO2 budget; without
+  them the model falls back to generic PyPSA-Eur assumptions.
+- Since `{run}` rides in `RDIR`, the output, log and benchmark of a rule have to carry
+  the same wildcards. `shared_resources.policy: base` decides per filename in
+  `get_run_path` what is shared across scenarios and therefore not under `{run}`; a rule
+  that writes under `RESULTS` keeps its log and benchmark there too. The mga run turns
+  sharing off.
+- pypsa-de's own files sit in `config/config.de.yaml`, `rules/pypsa-de/` and
+  `scripts/pypsa-de/`.
 
 ## Environment
 
