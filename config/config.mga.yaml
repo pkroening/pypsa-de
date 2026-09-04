@@ -8,7 +8,7 @@ run:
   name: "mga"
   # Collect only the pathways that solved, the infeasible ones written to
   # `csvs/unsolved.csv`. Off for a first run, which holds nothing yet.
-  skip_unsolved: true
+  skip_unsolved: false
 
 # Pathway study
 foresight: myopic
