@@ -1545,24 +1545,24 @@ if __name__ == "__main__":
     # Check results
     if not rolling_horizon:
         if status != SolverStatus.ok:
-            raise RuntimeError(
-                f"Solving status '{status}' with termination condition '{condition}.  Discarding solution."
+            logger.warning(
+                f"Solving status '{status}' with termination condition '{condition}'"
             )
         check_objective_value(n, snakemake.params.solving)
 
-    # if condition in [
-    #     TerminationCondition.infeasible,
-    #     TerminationCondition.infeasible_or_unbounded,
-    # ]:
-    #     labels = n.model.compute_infeasibilities()
-    #     logger.info(f"Labels:\n{labels}")
-    #     n.model.print_infeasibilities()
-    #     raise RuntimeError(f"Solving status '{status}'. Infeasibilities computed.")
+    if condition in [
+        TerminationCondition.infeasible,
+        TerminationCondition.infeasible_or_unbounded,
+    ]:
+        labels = n.model.compute_infeasibilities()
+        logger.info(f"Labels:\n{labels}")
+        n.model.print_infeasibilities()
+        raise RuntimeError(f"Solving status '{status}'. Infeasibilities computed.")
 
-    # if condition not in [TerminationCondition.optimal, TerminationCondition.suboptimal]:
-    #     raise RuntimeError(
-    #         f"Solving status '{status}' with termination condition '{condition}.  Discarding solution."
-    #     )
+    if condition not in [TerminationCondition.optimal, TerminationCondition.suboptimal]:
+        raise RuntimeError(
+            f"Solving status '{status}' with termination condition '{condition}.  Discarding solution."
+        )
 
     if mga:
         unscale_constraint_duals(n, snakemake.params.constraint_factor)
