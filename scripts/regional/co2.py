@@ -47,14 +47,8 @@ def build_co2_expression(n: pypsa.Network) -> LinearExpression:
     """
     Build the net CO2 emissions of the network as a linear expression.
 
-    The counterpart of `n.statistics.energy_balance` on the atmosphere bus, grouped by
-    country in the same way, see `country_grouper`: what the emitting links put into the
-    atmosphere, less what direct air capture and biogenic capture take back out again.
-    Only links reach the bus, the store on it merely accounts for the total.
-
-    The carrier of the bus is grouped by rather than filtered on, which the accessor
-    reads off the leading dimension of the expression and so cannot combine with the
-    grouping by investment period it does of its own accord.
+    What the emitting links put into the atmosphere, less what direct
+    air capture and biogenic capture take back out again.
 
     Parameters
     ----------
@@ -67,9 +61,17 @@ def build_co2_expression(n: pypsa.Network) -> LinearExpression:
         Emissions grouped by component and country, one term per investment period
         where the network spans several
     """
-    balance = n.optimize.expressions.energy_balance(
-        components=["Link"], groupby=[country_grouper, "bus_carrier"]
-    )
+    links = n.components["Link"]
+    static = links.static
+    try:
+        # aligns port efficiencies off the static frame and the active assets
+        links.static = static[static["active"]]
+        balance = n.optimize.expressions.energy_balance(
+            components=["Link"], groupby=[country_grouper, "bus_carrier"]
+        )
+    finally:
+        links.static = static
+
     groups = balance.indexes["group"]
 
     return balance.sel(group=groups[groups.get_level_values("bus_carrier") == "co2"])
