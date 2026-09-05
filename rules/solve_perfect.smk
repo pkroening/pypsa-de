@@ -115,11 +115,11 @@ rule solve_sector_network_perfect:
         solver=logs(
             "solve_sector_network_perfect/wildcards-{clusters}_{opts}_{sector_opts}_solver.log"
         ),
-        python=logs(
-            "solve_sector_network_perfect/wildcards-{clusters}_{opts}_{sector_opts}_python.log"
-        ),
         memory=logs(
             "solve_sector_network_perfect/wildcards-{clusters}_{opts}_{sector_opts}_memory.log"
+        ),
+        python=logs(
+            "solve_sector_network_perfect/wildcards-{clusters}_{opts}_{sector_opts}_python.log"
         ),
     benchmark:
         benchmarks(
@@ -168,11 +168,11 @@ rule solve_sector_network_perfect_mga:
         solver=logs(
             "solve_sector_network_perfect_mga/wildcards-{clusters}_{opts}_{sector_opts}_{alternative_objectives}_{slack}_solver.log"
         ),
-        python=logs(
-            "solve_sector_network_perfect_mga/wildcards-{clusters}_{opts}_{sector_opts}_{alternative_objectives}_{slack}_python.log"
-        ),
         memory=logs(
             "solve_sector_network_perfect_mga/wildcards-{clusters}_{opts}_{sector_opts}_{alternative_objectives}_{slack}_memory.log"
+        ),
+        python=logs(
+            "solve_sector_network_perfect_mga/wildcards-{clusters}_{opts}_{sector_opts}_{alternative_objectives}_{slack}_python.log"
         ),
     benchmark:
         benchmarks(
