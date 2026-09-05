@@ -130,7 +130,8 @@ rule solve_sector_network_perfect:
         shadow_config
     threads: solver_threads
     resources:
-        mem_mb=get_memory(config_provider("solving", "mem_mb")),
+        mem_mb=get_memory(config_provider("solving", "mem_mb"), "c23mm"),
+        runtime=config_provider("solving", "runtime", default="6h"),
     params:
         solving=config_provider("solving"),
         foresight=config_provider("foresight"),
@@ -183,8 +184,8 @@ rule solve_sector_network_perfect_mga:
         shadow_config
     threads: solver_threads
     resources:
-        mem_mb=get_memory(config_provider("solving", "mem_mb")),
-        runtime=config_provider("solving", "runtime", default="2d"),
+        mem_mb=get_memory(config_provider("solving", "mem_mb"), "c23mm"),
+        runtime=config_provider("solving", "runtime", default="6h"),
     params:
         solving=config_provider("solving"),
         foresight=config_provider("foresight"),
