@@ -1549,9 +1549,14 @@ if __name__ == "__main__":
 
     first_technology_occurrence(n)
 
-    unravel_carbonaceous_fuels(n)
+    if snakemake.params.regionalise:
+        # every commodity is drawn from a national chain already,
+        # see `prepare_sector_network_regional`
+        logger.info("Skipping the unraveling of the EU-wide buses")
+    else:
+        unravel_carbonaceous_fuels(n)
 
-    unravel_gasbus(n, costs)
+        unravel_gasbus(n, costs)
 
     if snakemake.params.enable_kernnetz:
         fn = snakemake.input.wkn
