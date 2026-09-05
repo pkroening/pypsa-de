@@ -100,6 +100,8 @@ rule solve_sector_network_perfect:
         network=resources(
             "networks/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years.nc"
         ),
+        co2_totals_name=resources("co2_totals.csv"),
+        energy_totals=resources("energy_totals.csv"),
     output:
         network=RESULTS
         + "networks/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years.nc",
@@ -139,7 +141,7 @@ rule solve_sector_network_perfect:
         co2_sequestration_potential=config_provider(
             "sector", "co2_sequestration_potential", default=200
         ),
-energy_year=config_provider("energy", "energy_totals_year"),
+        energy_year=config_provider("energy", "energy_totals_year"),
         custom_extra_functionality=input_custom_extra_functionality,
     message:
         "Solving sector-coupled network with perfect foresight for {wildcards.clusters} clusters, {wildcards.opts} electric options and {wildcards.sector_opts} sector options"
@@ -152,6 +154,8 @@ rule solve_sector_network_perfect_mga:
         network=resources(
             "networks/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years.nc"
         ),
+        co2_totals_name=resources("co2_totals.csv"),
+        energy_totals=resources("energy_totals.csv"),
         # mga:
         network_opt=RESULTS
         + "networks/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years.nc",
@@ -195,7 +199,7 @@ rule solve_sector_network_perfect_mga:
         co2_sequestration_potential=config_provider(
             "sector", "co2_sequestration_potential", default=200
         ),
-energy_year=config_provider("energy", "energy_totals_year"),
+        energy_year=config_provider("energy", "energy_totals_year"),
         custom_extra_functionality=input_custom_extra_functionality,
         # mga:
         mga_functionality=scripts("prepare_mga.py"),
