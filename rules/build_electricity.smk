@@ -42,9 +42,9 @@ rule build_powerplants:
     output:
         resources("powerplants_s_{clusters}.csv"),
     log:
-        logs("build_powerplants/wildcards-{clusters}.log"),
+        logs("build_powerplants/s_{clusters}.log"),
     benchmark:
-        benchmarks("build_powerplants/wildcards-{clusters}")
+        benchmarks("build_powerplants/s_{clusters}")
     threads: 1
     resources:
         mem_mb=get_memory(7000),
@@ -118,7 +118,7 @@ rule build_osm_boundaries:
     output:
         boundary=f"data/osm_boundaries/build/{OSM_BOUNDARIES_DATASET['version']}/{{country}}_adm1.geojson",
     log:
-        "logs/build_osm_boundaries/wildcards-{country}.log",
+        "logs/build_osm_boundaries/{country}.log",
     threads: 1
     resources:
         mem_mb=get_memory(1500),
@@ -235,9 +235,9 @@ if CUTOUT_DATASET["source"] in ["build"]:
         output:
             cutout=CUTOUT_DATASET["folder"] / "{cutout}.nc",
         log:
-            "logs/build_cutout/wildcards-{cutout}.log",
+            "logs/build_cutout/{cutout}.log",
         benchmark:
-            "benchmarks/build_cutout/wildcards-{cutout}"
+            "benchmarks/build_cutout/{cutout}"
         threads: config["atlite"].get("nprocesses", 4)
         resources:
             mem_mb=get_memory(config["atlite"].get("nprocesses", 4) * 1000),
@@ -307,13 +307,9 @@ rule determine_availability_matrix_MD_UA:
             then=resources("availability_matrix_MD-UA_{clusters}_{technology}.png"),
         ),
     log:
-        logs(
-            "determine_availability_matrix_MD_UA/wildcards-{clusters}_{technology}.log"
-        ),
+        logs("determine_availability_matrix_MD_UA/{clusters}_{technology}.log"),
     benchmark:
-        benchmarks(
-            "determine_availability_matrix_MD_UA/wildcards-{clusters}_{technology}"
-        )
+        benchmarks("determine_availability_matrix_MD_UA/{clusters}_{technology}")
     threads: config["atlite"].get("nprocesses", 4)
     resources:
         mem_mb=get_memory(config["atlite"].get("nprocesses", 4) * 5000),
@@ -384,9 +380,9 @@ rule determine_availability_matrix:
             then=resources("availability_matrix_{clusters}_{technology}.png"),
         ),
     log:
-        logs("determine_availability_matrix/wildcards-{clusters}_{technology}.log"),
+        logs("determine_availability_matrix/{clusters}_{technology}.log"),
     benchmark:
-        benchmarks("determine_availability_matrix/wildcards-{clusters}_{technology}")
+        benchmarks("determine_availability_matrix/{clusters}_{technology}")
     threads: config["atlite"].get("nprocesses", 4)
     resources:
         mem_mb=get_memory(config["atlite"].get("nprocesses", 4) * 5000),
@@ -416,9 +412,9 @@ rule build_renewable_profiles:
         profile=resources("profile_{clusters}_{technology}.nc"),
         class_regions=resources("regions_by_class_{clusters}_{technology}.geojson"),
     log:
-        logs("build_renewable_profiles/wildcards-{clusters}_{technology}.log"),
+        logs("build_renewable_profiles/{clusters}_{technology}.log"),
     benchmark:
-        benchmarks("build_renewable_profiles/wildcards-{clusters}_{technology}")
+        benchmarks("build_renewable_profiles/{clusters}_{technology}")
     wildcard_constraints:
         technology="(?!hydro).*",  # Any technology other than hydro
     threads: config["atlite"].get("nprocesses", 4)
@@ -686,9 +682,9 @@ rule process_cost_data:
     output:
         resources("costs_{planning_horizons}_processed.csv"),
     log:
-        logs("process_cost_data/wildcards-{planning_horizons}.log"),
+        logs("process_cost_data/{planning_horizons}.log"),
     benchmark:
-        benchmarks("process_cost_data/wildcards-{planning_horizons}")
+        benchmarks("process_cost_data/{planning_horizons}")
     threads: 1
     resources:
         mem_mb=get_memory(4000),
@@ -782,9 +778,9 @@ rule cluster_network:
         busmap=resources("busmap_base_s_{clusters}.csv"),
         linemap=resources("linemap_base_s_{clusters}.csv"),
     log:
-        logs("cluster_network/wildcards-{clusters}.log"),
+        logs("cluster_network/base_s_{clusters}.log"),
     benchmark:
-        benchmarks("cluster_network/wildcards-{clusters}")
+        benchmarks("cluster_network/base_s_{clusters}")
     threads: 1
     resources:
         mem_mb=get_memory(10000),
@@ -859,9 +855,9 @@ rule add_electricity:
     output:
         resources("networks/base_s_{clusters}_elec.nc"),
     log:
-        logs("add_electricity/wildcards-{clusters}.log"),
+        logs("add_electricity/base_s_{clusters}.log"),
     benchmark:
-        benchmarks("add_electricity/wildcards-{clusters}")
+        benchmarks("add_electricity/base_s_{clusters}")
     threads: 1
     resources:
         mem_mb=get_memory(10000),
@@ -901,9 +897,9 @@ rule prepare_network:
     output:
         resources("networks/base_s_{clusters}_elec_{opts}.nc"),
     log:
-        logs("prepare_network/wildcards-{clusters}_{opts}.log"),
+        logs("prepare_network/base_s_{clusters}_elec_{opts}.log"),
     benchmark:
-        benchmarks("prepare_network/wildcards-{clusters}_{opts}")
+        benchmarks("prepare_network/base_s_{clusters}_elec_{opts}")
     threads: 1
     resources:
         mem_mb=get_memory(4000),

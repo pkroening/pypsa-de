@@ -28,11 +28,11 @@ rule add_existing_baseyear:
         ),
     log:
         logs(
-            "add_existing_baseyear/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}.log"
+            "add_existing_baseyear/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.log"
         ),
     benchmark:
         benchmarks(
-            "add_existing_baseyear/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}"
+            "add_existing_baseyear/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}"
         )
     wildcard_constraints:
         planning_horizons=config["scenario"]["planning_horizons"][0],  #only applies to baseyear
@@ -79,11 +79,9 @@ rule prepare_perfect_foresight:
             "networks/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years.nc"
         ),
     log:
-        logs("prepare_perfect_foresight/wildcards-{clusters}_{opts}_{sector_opts}.log"),
+        logs("prepare_perfect_foresight/base_s_{clusters}_{opts}_{sector_opts}.log"),
     benchmark:
-        benchmarks(
-            "prepare_perfect_foresight/wildcards-{clusters}_{opts}_{sector_opts}"
-        )
+        benchmarks("prepare_perfect_foresight/base_s_{clusters}_{opts}_{sector_opts}")
     threads: 2
     resources:
         mem_mb=get_memory(10000),
@@ -115,17 +113,17 @@ rule solve_sector_network_perfect:
         ),
     log:
         solver=logs(
-            "solve_sector_network_perfect/wildcards-{clusters}_{opts}_{sector_opts}_solver.log"
+            "solve_sector_network_perfect/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years_solver.log"
         ),
         memory=logs(
-            "solve_sector_network_perfect/wildcards-{clusters}_{opts}_{sector_opts}_memory.log"
+            "solve_sector_network_perfect/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years_memory.log"
         ),
         python=logs(
-            "solve_sector_network_perfect/wildcards-{clusters}_{opts}_{sector_opts}_python.log"
+            "solve_sector_network_perfect/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years_python.log"
         ),
     benchmark:
         benchmarks(
-            "solve_sector_network_perfect/wildcards-{clusters}_{opts}_{sector_opts}"
+            "solve_sector_network_perfect/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years"
         )
     priority: 100
     shadow:
@@ -173,17 +171,17 @@ rule solve_sector_network_perfect_mga:
         ),
     log:
         solver=logs(
-            "solve_sector_network_perfect_mga/wildcards-{clusters}_{opts}_{sector_opts}_{alternative_objectives}_{slack}_solver.log"
+            "solve_sector_network_perfect_mga/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years_{alternative_objectives}_{slack}_solver.log"
         ),
         memory=logs(
-            "solve_sector_network_perfect_mga/wildcards-{clusters}_{opts}_{sector_opts}_{alternative_objectives}_{slack}_memory.log"
+            "solve_sector_network_perfect_mga/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years_{alternative_objectives}_{slack}_memory.log"
         ),
         python=logs(
-            "solve_sector_network_perfect_mga/wildcards-{clusters}_{opts}_{sector_opts}_{alternative_objectives}_{slack}_python.log"
+            "solve_sector_network_perfect_mga/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years_{alternative_objectives}_{slack}_python.log"
         ),
     benchmark:
         benchmarks(
-            "solve_sector_network_perfect_mga/wildcards-{clusters}_{opts}_{sector_opts}_{alternative_objectives}_{slack}"
+            "solve_sector_network_perfect_mga/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years_{alternative_objectives}_{slack}"
         )
     priority: 50
     shadow:
@@ -232,11 +230,11 @@ rule split_perfect_foresight:
         ),
     log:
         logs(
-            "split_perfect_foresight/wildcards-{clusters}_{opts}_{sector_opts}{mga}.log"
+            "split_perfect_foresight/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years{mga}.log"
         ),
     benchmark:
         benchmarks(
-            "split_perfect_foresight/wildcards-{clusters}_{opts}_{sector_opts}{mga}"
+            "split_perfect_foresight/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years{mga}"
         )
     threads: 1
     resources:

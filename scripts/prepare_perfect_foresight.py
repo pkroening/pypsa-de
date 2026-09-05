@@ -23,8 +23,7 @@ from scripts.add_existing_baseyear import add_build_year_to_new_assets
 
 logger = logging.getLogger(__name__)
 
-# statics a horizon reads for itself, a fuel price and an emission factor among them,
-# which belong to the period they were read for rather than to the asset carrying them
+# properties which belong to the period they were read for rather than to the asset carrying them
 PERIODIC = ["marginal_cost", "efficiency2"]
 
 # carriers whose stores accumulate over the whole horizon rather than within a period
