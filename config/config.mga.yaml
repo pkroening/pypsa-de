@@ -86,7 +86,7 @@ scenario:
 
   # CO2 emissions (netto)
   - min-co2_emissions   # National (Scope 1)
-  - min-co2_emissions_total   # EU (whole network)
+  # - min-co2_emissions_total   # EU (whole network)
 
   # Capacities (weights -> features)
   - min-capac_pv
