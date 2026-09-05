@@ -152,6 +152,7 @@ rule solve_sector_network_perfect_mga:
         network=resources(
             "networks/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years.nc"
         ),
+        # mga:
         network_opt=RESULTS
         + "networks/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years.nc",
         clustered_pop_layout=resources("pop_layout_base_s_{clusters}.csv"),

@@ -168,6 +168,7 @@ rule solve_sector_network_myopic_mga:
         network=resources(
             "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_{alternative_objectives}_{slack}_brownfield.nc"
         ),
+        # mga:
         network_opt=RESULTS
         + "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.nc",
         clustered_pop_layout=resources("pop_layout_base_s_{clusters}.csv"),
