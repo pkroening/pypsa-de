@@ -166,17 +166,17 @@ rule solve_sector_network_perfect_mga:
         ),
     log:
         solver=logs(
-            "solve_sector_network_perfect_mga/wildcards-{clusters}_{opts}_{sector_opts}_{alternative_objectives}_{slack}_solver.log"
+            "solve_sector_network_perfect_mga/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years_{alternative_objectives}_{slack}_solver.log"
         ),
         memory=logs(
-            "solve_sector_network_perfect_mga/wildcards-{clusters}_{opts}_{sector_opts}_{alternative_objectives}_{slack}_memory.log"
+            "solve_sector_network_perfect_mga/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years_{alternative_objectives}_{slack}_memory.log"
         ),
         python=logs(
-            "solve_sector_network_perfect_mga/wildcards-{clusters}_{opts}_{sector_opts}_{alternative_objectives}_{slack}_python.log"
+            "solve_sector_network_perfect_mga/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years_{alternative_objectives}_{slack}_python.log"
         ),
     benchmark:
         benchmarks(
-            "solve_sector_network_perfect_mga/wildcards-{clusters}_{opts}_{sector_opts}_{alternative_objectives}_{slack}"
+            "solve_sector_network_perfect_mga/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years_{alternative_objectives}_{slack}"
         )
     priority: 50
     shadow:
@@ -224,11 +224,11 @@ rule split_perfect_foresight:
         ),
     log:
         logs(
-            "split_perfect_foresight/wildcards-{clusters}_{opts}_{sector_opts}{mga}.log"
+            "split_perfect_foresight/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years{mga}.log"
         ),
     benchmark:
         benchmarks(
-            "split_perfect_foresight/wildcards-{clusters}_{opts}_{sector_opts}{mga}"
+            "split_perfect_foresight/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years{mga}"
         )
     threads: 1
     resources:
