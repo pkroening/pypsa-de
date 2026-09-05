@@ -430,17 +430,17 @@ mga:
     - invest_wind_off
     - invest_H2_El
 
-    capacity:
-    - capac_pv
-    - capac_wind_on
-    - capac_wind_off
-    - capac_H2_El
+    # capacity:
+    # - capac_pv
+    # - capac_wind_on
+    # - capac_wind_off
+    # - capac_H2_El
 
-    usage:
-    - usage_pv
-    - usage_wind_on
-    - usage_wind_off
-    - usage_H2_El
+    # usage:
+    # - usage_pv
+    # - usage_wind_on
+    # - usage_wind_off
+    # - usage_H2_El
 
   # Scales the near-optimal cost rows away from gurobi's `large rhs` warning.
   constraint_factor: 2.0e-03

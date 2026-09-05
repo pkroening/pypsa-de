@@ -483,6 +483,10 @@ def prepare_network(
             ) * t.static["length"]
 
     if solve_opts.get("nhours"):
+        assert foresight != "perfect", (
+            "nhours is not implemented for perfect foresight, yet: cutting the "
+            "snapshots drops every investment period but the first"
+        )
         nhours = solve_opts["nhours"]
         n.set_snapshots(n.snapshots[:nhours])
         n.snapshot_weightings[:] = 8760.0 / nhours
@@ -503,6 +507,9 @@ def prepare_network(
 
     # rolling horizon disables cyclic storage
     if rolling_horizon:
+        assert foresight != "perfect", (
+            "rolling_horizon is not implemented for perfect foresight"
+        )
         n.storage_units.cyclic_state_of_charge = False
         n.storage_units.state_of_charge_initial = 0
         n.stores.e_cyclic = False
@@ -644,6 +651,10 @@ def add_EQ_constraints(n, o, scaling=1e-1):
     to produce on average at least 70% of its consumption; EQ0.7 demands
     each node to produce on average at least 70% of its consumption.
     """
+    assert not n.has_investment_periods, (
+        "add_EQ_constraints are not implemented for perfect foresight, yet"
+    )
+
     # TODO: Generalize to cover myopic and other sectors?
     float_regex = r"[0-9]*\.?[0-9]+"
     level = float(re.findall(float_regex, o)[0])
@@ -698,6 +709,10 @@ def add_BAU_constraints(n: pypsa.Network, config: dict) -> None:
     config : dict
         Configuration dictionary containing BAU minimum capacities
     """
+    assert not n.has_investment_periods, (
+        "add_BAU_constraints are not implemented for perfect foresight, yet"
+    )
+
     mincaps = pd.Series(config["electricity"]["BAU_mincapacities"])
     p_nom = n.model["Generator-p_nom"]
     ext_i = n.generators.query("p_nom_extendable")
@@ -732,6 +747,10 @@ def add_SAFE_constraints(n, config):
         SAFE_reservemargin: 0.1
     Which sets a reserve margin of 10% above the peak demand.
     """
+    assert not n.has_investment_periods, (
+        "add_SAFE_constraints are not implemented for perfect foresight, yet"
+    )
+
     peakdemand = n.loads_t.p_set.sum(axis=1).max()
     margin = 1.0 + config["electricity"]["SAFE_reservemargin"]
     reserve_margin = peakdemand * margin
@@ -771,6 +790,10 @@ def add_operational_reserve_margin(n, sns, config):
         epsilon_vres: 0.02 # percentage of VRES at each snapshot
         contingency: 4000 # MW
     """
+    assert not n.has_investment_periods, (
+        "add_operational_reserve_margin is not implemented for perfect foresight, yet"
+    )
+
     reserve_config = config["electricity"]["operational_reserve"]
     EPSILON_LOAD = reserve_config["epsilon_load"]
     EPSILON_VRES = reserve_config["epsilon_vres"]
@@ -1068,6 +1091,10 @@ def add_pipe_retrofit_constraint(n):
 
     if h2_retrofitted_i.empty or gas_pipes_i.empty:
         return
+
+    assert not n.has_investment_periods, (
+        "add_pipe_retrofit_constraint is not implemented for perfect foresight, yet"
+    )
 
     p_nom = n.model["Link-p_nom"]
 

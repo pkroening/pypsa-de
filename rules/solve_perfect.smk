@@ -136,7 +136,6 @@ rule solve_sector_network_perfect:
         solving=config_provider("solving"),
         foresight=config_provider("foresight"),
         sector=config_provider("sector"),
-        planning_horizons=config_provider("scenario", "planning_horizons"),
         co2_sequestration_potential=config_provider(
             "sector", "co2_sequestration_potential", default=200
         ),
@@ -192,20 +191,22 @@ rule solve_sector_network_perfect_mga:
         solving=config_provider("solving"),
         foresight=config_provider("foresight"),
         sector=config_provider("sector"),
-        country=config_provider("focus_country"),
-        constraint_factor=config_provider("mga", "constraint_factor"),
-        slack_foreign=config_provider("mga", "slack_foreign"),
-        cost_base=config_provider("mga", "cost_base", default=None),
-        objective_weights=mga_objective_weights,
-        objective_regularisation=config_provider(
-            "mga", "objective_regularisation", default=None
-        ),
-        planning_horizons=config_provider("scenario", "planning_horizons"),
         co2_sequestration_potential=config_provider(
             "sector", "co2_sequestration_potential", default=200
         ),
         custom_extra_functionality=input_custom_extra_functionality,
+        # mga:
         mga_functionality=scripts("prepare_mga.py"),
+        country=config_provider("focus_country"),
+        # mga-constraint:
+        cost_base=config_provider("mga", "cost_base", default=None),
+        constraint_factor=config_provider("mga", "constraint_factor"),
+        slack_foreign=config_provider("mga", "slack_foreign"),
+        # mga-objective:
+        objective_weights=mga_objective_weights,
+        objective_regularisation=config_provider(
+            "mga", "objective_regularisation", default=None
+        ),
     message:
         "Solving near cost-optimal mga with perfect foresight along the alternative objective function {wildcards.alternative_objectives} at slack {wildcards.slack}"
     script:
