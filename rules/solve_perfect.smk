@@ -100,7 +100,6 @@ rule solve_sector_network_perfect:
         network=resources(
             "networks/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years.nc"
         ),
-        costs=resources("costs_2030_processed.csv"),
     output:
         network=RESULTS
         + "networks/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years.nc",
@@ -116,11 +115,11 @@ rule solve_sector_network_perfect:
         solver=logs(
             "solve_sector_network_perfect/wildcards-{clusters}_{opts}_{sector_opts}_solver.log"
         ),
-        python=logs(
-            "solve_sector_network_perfect/wildcards-{clusters}_{opts}_{sector_opts}_python.log"
-        ),
         memory=logs(
             "solve_sector_network_perfect/wildcards-{clusters}_{opts}_{sector_opts}_memory.log"
+        ),
+        python=logs(
+            "solve_sector_network_perfect/wildcards-{clusters}_{opts}_{sector_opts}_python.log"
         ),
     benchmark:
         benchmarks(
@@ -131,7 +130,8 @@ rule solve_sector_network_perfect:
         shadow_config
     threads: solver_threads
     resources:
-        mem_mb=get_memory(config_provider("solving", "mem_mb")),
+        mem_mb=get_memory(config_provider("solving", "mem_mb"), "c23mm"),
+        runtime=config_provider("solving", "runtime", default="6h"),
     params:
         solving=config_provider("solving"),
         foresight=config_provider("foresight"),
@@ -153,7 +153,6 @@ rule solve_sector_network_perfect_mga:
         ),
         network_opt=RESULTS
         + "networks/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years.nc",
-        costs=resources("costs_2030_processed.csv"),
         clustered_pop_layout=resources("pop_layout_base_s_{clusters}.csv"),
     output:
         network=RESULTS
@@ -170,11 +169,11 @@ rule solve_sector_network_perfect_mga:
         solver=logs(
             "solve_sector_network_perfect_mga/wildcards-{clusters}_{opts}_{sector_opts}_{alternative_objectives}_{slack}_solver.log"
         ),
-        python=logs(
-            "solve_sector_network_perfect_mga/wildcards-{clusters}_{opts}_{sector_opts}_{alternative_objectives}_{slack}_python.log"
-        ),
         memory=logs(
             "solve_sector_network_perfect_mga/wildcards-{clusters}_{opts}_{sector_opts}_{alternative_objectives}_{slack}_memory.log"
+        ),
+        python=logs(
+            "solve_sector_network_perfect_mga/wildcards-{clusters}_{opts}_{sector_opts}_{alternative_objectives}_{slack}_python.log"
         ),
     benchmark:
         benchmarks(
@@ -185,8 +184,8 @@ rule solve_sector_network_perfect_mga:
         shadow_config
     threads: solver_threads
     resources:
-        mem_mb=get_memory(config_provider("solving", "mem_mb")),
-        runtime=config_provider("solving", "runtime", default="2d"),
+        mem_mb=get_memory(config_provider("solving", "mem_mb"), "c23mm"),
+        runtime=config_provider("solving", "runtime", default="6h"),
     params:
         solving=config_provider("solving"),
         foresight=config_provider("foresight"),
