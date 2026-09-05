@@ -1591,9 +1591,7 @@ if __name__ == "__main__":
         TerminationCondition.infeasible,
         TerminationCondition.infeasible_or_unbounded,
     ]:
-        labels = n.model.compute_infeasibilities()
-        logger.info(f"Labels:\n{labels}")
-        n.model.print_infeasibilities()
+        logger.info(f"Infeasibilities:\n{n.model.format_infeasibilities()}")
         raise RuntimeError(f"Solving status '{status}'. Infeasibilities computed.")
 
     if status != SolverStatus.ok:

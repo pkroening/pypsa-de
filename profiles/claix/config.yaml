@@ -47,7 +47,7 @@ slurm-efficiency-report-path: "logs/slurm_efficiency_reports"
 # Resources
 # ---------------------------------------------------------------------------
 default-resources:
-  slurm_account: thes2299
+  slurm_account: rwth1542
   runtime: 9min
   threads: 1
   mem_mb: 2540

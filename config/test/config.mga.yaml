@@ -22,6 +22,10 @@ scenario:
   - 2035
   - 2045
 
+  slack:
+    - 0.025
+    - 0.100
+
 solving:
   solver:
     name: gurobi
