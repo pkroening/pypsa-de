@@ -27,17 +27,17 @@ rule solve_sector_network:
         ),
     log:
         solver=logs(
-            "solve_sector_network/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_solver.log"
+            "solve_sector_network/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_solver.log"
         ),
         memory=logs(
-            "solve_sector_network/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_memory.log"
+            "solve_sector_network/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_memory.log"
         ),
         python=logs(
-            "solve_sector_network/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}_python.log"
+            "solve_sector_network/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_python.log"
         ),
     benchmark:
         benchmarks(
-            "solve_sector_network/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}"
+            "solve_sector_network/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}"
         )
     shadow:
         shadow_config
