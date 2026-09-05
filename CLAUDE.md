@@ -21,6 +21,8 @@ Changes to upstream Python scripts small and localized.
 Adapting existing rules of postprocessing and collection to the mga run is desired.
 Make changes in atomic steps and cycle back with the person.
 
+Perfect foresight is not maintained: be cautious about the implementation.
+
 
 The thesis adds a `{mga}` wildcard (empty for the cost-optimal run,
 `_{min,max}-{alternative_objective}_{slack}` otherwise) that is threaded through both
