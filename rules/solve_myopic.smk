@@ -155,8 +155,8 @@ rule solve_sector_network_myopic:
         co2_sequestration_potential=config_provider(
             "sector", "co2_sequestration_potential", default=200
         ),
-        custom_extra_functionality=input_custom_extra_functionality,
         energy_year=config_provider("energy", "energy_totals_year"),
+        custom_extra_functionality=input_custom_extra_functionality,
     message:
         "Solving sector-coupled network with myopic foresight for {wildcards.clusters} clusters, {wildcards.planning_horizons} planning horizons, {wildcards.opts} electric options and {wildcards.sector_opts} sector options"
     script:
@@ -209,6 +209,7 @@ rule solve_sector_network_myopic_mga:
         co2_sequestration_potential=config_provider(
             "sector", "co2_sequestration_potential", default=200
         ),
+        energy_year=config_provider("energy", "energy_totals_year"),
         custom_extra_functionality=input_custom_extra_functionality,
         # mga:
         mga_functionality=scripts("prepare_mga.py"),
