@@ -53,7 +53,8 @@ def objective_weights(
 
     Components left without a weight, by their carrier or by the region, are dropped
     rather than carried along at zero: they would add nothing but one variable per
-    snapshot to the positive part an import objective is taken over.
+    snapshot to the positive part an import objective is taken over. A component that is
+    switched off is dropped the same way, the model holding no variable of it at all.
 
     Parameters
     ----------
@@ -88,6 +89,7 @@ def objective_weights(
         for component, attrs in (weights_config.get(kind) or {}).items():
             comp = n.components[component]
             static = comp.static
+            active = static.index.isin(comp.active_assets)
             home = in_country(n, component, country, groupers)
             direction = (
                 import_direction(n, component, country, cross_border, groupers)
@@ -106,6 +108,7 @@ def objective_weights(
                     # of an asset is only part of a national objective inside the country
                     w = w.where(home, 0.0)
 
+                w = w.where(active, 0.0)
                 w = w[w != 0]
                 if w.empty:
                     continue

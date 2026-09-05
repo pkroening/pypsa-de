@@ -177,6 +177,10 @@ def get_cross_border_components(
     The sign is relative to `bus0`, so that multiplying it with the flow variable
     yields a positive value for an import and a negative one for an export.
 
+    A connector that is switched off is left at zero, like one that crosses no border:
+    it carries nothing, and the model holds no flow variable of its own for it, see
+    `define_operational_variables`.
+
     Parameters
     ----------
     country : str
@@ -217,7 +221,10 @@ def get_cross_border_components(
         out_of = (inside.lt(inside["bus0"], axis=0) & crossing).any(axis="columns")
 
         cross_border[c] = (
-            pd.Series(0, index=static.index).mask(into, 1).mask(out_of, -1)
+            pd.Series(0, index=static.index)
+            .mask(into, 1)
+            .mask(out_of, -1)
+            .where(static.index.isin(comp.active_assets), 0)
         )
 
     return cross_border
