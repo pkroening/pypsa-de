@@ -456,7 +456,6 @@ plotting:
     oil primary: '#d2d2d2'
     oil refining: '#e6e6e6'
     imported oil: '#a3a3a3'
-    oil interface: '#a3a3a3'
     oil boiler: '#adadad'
     residential rural oil boiler: '#a9a9a9'
     services rural oil boiler: '#a5a5a5'
@@ -660,7 +659,6 @@ plotting:
     H2 electrolysis: '#ff29d9'
     # ammonia
     NH3: '#46caf0'
-    NH3 interface: '#46caf0'
     ammonia: '#46caf0'
     ammonia store: '#00ace0'
     ammonia cracker: '#87d0e6'
@@ -687,8 +685,6 @@ plotting:
     OCGT methanol: '#B98F76'
     methanol: '#FF7B00'
     methanol transport: '#FF7B00'
-    methanol interface: '#FF7B00'
-    methanol interface: '#FF7B00'
     shipping methanol: '#468c8b'
     industry methanol: '#468c8b'
     # co2
