@@ -147,6 +147,28 @@ its own scenario management, both of which the thesis run inherits:
   sharing off.
 - pypsa-de's own files sit in `config/config.de.yaml`, `rules/pypsa-de/` and
   `scripts/pypsa-de/`.
+- The German modifications are split by what they need. `modify_prenetwork` runs on the
+  prepared network, before the existing capacities are added, so every foresight and
+  every mga run inherits it; `modify_brownfield` runs between the brownfield step and
+  the solve and carries what is defined against the existing fleet: the coal and nuclear
+  bans, the must-run, the old boiler profiles, the retrofit, the NEP offshore forcing,
+  `scale_capacity` and the transmission hand-over of the previous horizon.
+  `modify_prenetwork.py` keeps every function so that the file stays close to upstream,
+  `modify_brownfield.py` imports the ones it runs, and `prepared_network` in
+  `rules/common.smk` is where the variants come together, `..._modified.nc`.
+- The perfect chain enters `prepare_perfect_foresight` from the brownfield of its base
+  year alone, so the fleet half does not reach it yet: over a pathway solved at once the
+  coal ban wants a lifetime rather than a removal, the must-run a time series over the
+  period it belongs to, and the transmission hand-over is myopic-only.
+- `unravel_carbonaceous_fuels` and `unravel_gasbus` stand down under
+  `sector.regionalise_eu_buses`, since the regionalisation gives every country the
+  commodity chain they build for Germany. The split of renewable off fossil oil and gas
+  they add on top is then absent, so the efuel export ban, the efuel term of pypsa-de's
+  national CO2 budget and the h2 derivate import ceiling have nothing to read.
+- Germany carries two CO2 budgets, pypsa-de's KSG path `co2_limit-DE-{year}` and the
+  thesis' `CO2Limit_DE`. In the perfect run of 2026-09-05 the first binds in every
+  period, at 278, 1651 and 3869 EUR/t, and the second stays slack behind it while
+  binding for every other country. Which of the two should govern is open.
 
 ## Environment
 
