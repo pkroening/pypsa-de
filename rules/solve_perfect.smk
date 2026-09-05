@@ -139,6 +139,7 @@ rule solve_sector_network_perfect:
         co2_sequestration_potential=config_provider(
             "sector", "co2_sequestration_potential", default=200
         ),
+energy_year=config_provider("energy", "energy_totals_year"),
         custom_extra_functionality=input_custom_extra_functionality,
     message:
         "Solving sector-coupled network with perfect foresight for {wildcards.clusters} clusters, {wildcards.opts} electric options and {wildcards.sector_opts} sector options"
@@ -193,6 +194,7 @@ rule solve_sector_network_perfect_mga:
         co2_sequestration_potential=config_provider(
             "sector", "co2_sequestration_potential", default=200
         ),
+energy_year=config_provider("energy", "energy_totals_year"),
         custom_extra_functionality=input_custom_extra_functionality,
         # mga:
         mga_functionality=scripts("prepare_mga.py"),
