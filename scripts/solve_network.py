@@ -1091,6 +1091,10 @@ def add_pipe_retrofit_constraint(n):
     if h2_retrofitted_i.empty or gas_pipes_i.empty:
         return
 
+    assert not n.has_investment_periods, (
+        "add_pipe_retrofit_constraint is not implemented for perfect foresight, yet"
+    )
+
     p_nom = n.model["Link-p_nom"]
 
     CH4_per_H2 = 1 / n.config["sector"]["H2_retrofit_capacity_per_CH4"]
