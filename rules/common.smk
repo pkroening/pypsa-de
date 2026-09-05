@@ -343,7 +343,13 @@ def solved_previous_horizon(w):
     )
 
 
-def prepared_network(w, regionalise=True):
+def prepared_network(w, regionalise=True, modify=True):
+    # the variants below come together in the modified network
+    if modify:
+        return resources(
+            "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_modified.nc"
+        )
+
     regional = regionalise and config_provider("sector", "regionalise_eu_buses")(w)
     extended = (
         config_provider("sector", "district_heating", "subnodes", "enable")(w)

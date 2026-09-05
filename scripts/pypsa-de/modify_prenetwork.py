@@ -1529,19 +1529,23 @@ if __name__ == "__main__":
 
     costs = load_costs(snakemake.input.costs)
 
+    current_year = int(snakemake.wildcards.planning_horizons)
+
     modify_mobility_demand(n, snakemake.input.modified_mobility_data)
 
     new_boiler_ban(n)
 
     fix_new_boiler_profiles(n)
 
-    remove_old_boiler_profiles(n)
+    # Moved to 'scripts/pypsa-de/modify_brownfield.py'
 
-    coal_generation_ban(n)
+    # remove_old_boiler_profiles(n)
 
-    nuclear_generation_ban(n)
+    # coal_generation_ban(n)
 
-    restrict_nuclear_capacity_factor(n)
+    # nuclear_generation_ban(n)
+
+    # restrict_nuclear_capacity_factor(n)
 
     first_technology_occurrence(n)
 
@@ -1561,28 +1565,28 @@ if __name__ == "__main__":
         snakemake.params.transmission_costs,
     )
 
-    if snakemake.params.must_run is not None:
-        must_run(n, snakemake.params.must_run)
+    # Moved to 'scripts/pypsa-de/modify_brownfield.py'
+    # if snakemake.params.must_run is not None:
+    #     must_run(n, snakemake.params.must_run)
 
     if snakemake.params.H2_plants["enable"]:
-        if snakemake.params.H2_plants["start"] <= int(
-            snakemake.wildcards.planning_horizons
-        ):
+        if snakemake.params.H2_plants["start"] <= current_year:
             add_hydrogen_turbines(n, snakemake.params.H2_plants)
-        if snakemake.params.H2_plants["force"] <= int(
-            snakemake.wildcards.planning_horizons
-        ):
-            force_retrofit(n, snakemake.params.H2_plants)
+        # Moved to 'scripts/pypsa-de/modify_brownfield.py'
+        # if snakemake.params.H2_plants["force"] <= int(
+        #     snakemake.wildcards.planning_horizons
+        # ):
+        #     force_retrofit(n, snakemake.params.H2_plants)
 
-    current_year = int(snakemake.wildcards.planning_horizons)
-
-    enforce_transmission_project_build_years(n, current_year)
+    # Moved to 'scripts/pypsa-de/modify_brownfield.py'
+    # enforce_transmission_project_build_years(n, current_year)
 
     drop_duplicate_transmission_projects(n)
 
-    force_connection_nep_offshore(n, current_year, costs)
+    # Moved to 'scripts/pypsa-de/modify_brownfield.py'
+    # force_connection_nep_offshore(n, current_year, costs)
 
-    scale_capacity(n, snakemake.params.scale_capacity)
+    # scale_capacity(n, snakemake.params.scale_capacity)
 
     sanitize_custom_columns(n)
 

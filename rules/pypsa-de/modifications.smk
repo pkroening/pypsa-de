@@ -181,9 +181,7 @@ rule modify_district_heat_share:
 
 rule modify_prenetwork:
     input:
-        network=resources(
-            "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_brownfield.nc"
-        ),
+        network=lambda w: prepared_network(w, modify=False),
         wkn=lambda w: (
             resources("wasserstoff_kernnetz_base_s_{clusters}.csv")
             if config_provider("wasserstoff_kernnetz", "enable")(w)
@@ -212,13 +210,10 @@ rule modify_prenetwork:
             "pop_weighted_energy_totals_s_{clusters}.csv"
         ),
         shipping_demand=resources("shipping_demand_s_{clusters}.csv"),
-        regions_onshore=resources("regions_onshore_base_s_{clusters}.geojson"),
-        regions_offshore=resources("regions_offshore_base_s_{clusters}.geojson"),
-        offshore_connection_points="data/pypsa-de/offshore_connection_points.csv",
         new_industrial_energy_demand="data/pypsa-de/UBA_Projektionsbericht2025_Abbildung31_MWMS.csv",
     output:
         network=resources(
-            "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_final.nc"
+            "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_modified.nc"
         ),
     log:
         RESULTS
@@ -230,8 +225,6 @@ rule modify_prenetwork:
         enable_kernnetz=config_provider("wasserstoff_kernnetz", "enable"),
         technology_occurrence=config_provider("first_technology_occurrence"),
         fossil_boiler_ban=config_provider("new_decentral_fossil_boiler_ban"),
-        coal_ban=config_provider("coal_generation_ban"),
-        nuclear_ban=config_provider("nuclear_generation_ban"),
         planning_horizons=config_provider("scenario", "planning_horizons"),
         H2_transmission_efficiency=config_provider(
             "sector", "transmission_efficiency", "H2 pipeline"
@@ -241,17 +234,13 @@ rule modify_prenetwork:
             "sector", "H2_retrofit_capacity_per_CH4"
         ),
         transmission_costs=config_provider("costs", "transmission"),
-        must_run=config_provider("must_run"),
         clustering=config_provider("clustering", "temporal", "resolution_sector"),
         H2_plants=config_provider("electricity", "H2_plants"),
-        onshore_nep_force=config_provider("onshore_nep_force"),
-        offshore_nep_force=config_provider("offshore_nep_force"),
         shipping_methanol_efficiency=config_provider(
             "sector", "shipping_methanol_efficiency"
         ),
         shipping_oil_efficiency=config_provider("sector", "shipping_oil_efficiency"),
         shipping_methanol_share=config_provider("sector", "shipping_methanol_share"),
-        scale_capacity=config_provider("scale_capacity"),
         bev_charge_rate=config_provider("sector", "bev_charge_rate"),
         bev_energy=config_provider("sector", "bev_energy"),
         bev_dsm_availability=config_provider("sector", "bev_dsm_availability"),
@@ -271,6 +260,37 @@ rule modify_prenetwork:
         ),
     script:
         scripts("pypsa-de/modify_prenetwork.py")
+
+
+rule modify_brownfield:
+    input:
+        network=resources(
+            "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}_brownfield.nc"
+        ),
+        costs=resources("costs_{planning_horizons}_processed.csv"),
+        regions_onshore=resources("regions_onshore_base_s_{clusters}.geojson"),
+        regions_offshore=resources("regions_offshore_base_s_{clusters}.geojson"),
+        offshore_connection_points="data/pypsa-de/offshore_connection_points.csv",
+    output:
+        network=resources(
+            "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}_final.nc"
+        ),
+    log:
+        RESULTS
+        + "logs/modify_brownfield_base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log",
+    resources:
+        mem_mb=4000,
+    params:
+        planning_horizons=config_provider("scenario", "planning_horizons"),
+        coal_ban=config_provider("coal_generation_ban"),
+        nuclear_ban=config_provider("nuclear_generation_ban"),
+        must_run=config_provider("must_run"),
+        H2_plants=config_provider("electricity", "H2_plants"),
+        onshore_nep_force=config_provider("onshore_nep_force"),
+        offshore_nep_force=config_provider("offshore_nep_force"),
+        scale_capacity=config_provider("scale_capacity"),
+    script:
+        scripts("pypsa-de/modify_brownfield.py")
 
 
 ruleorder: modify_industry_production > build_industrial_production_per_country_tomorrow

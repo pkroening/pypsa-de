@@ -166,7 +166,7 @@ rule solve_sector_network_myopic:
 rule solve_sector_network_myopic_mga:
     input:
         network=resources(
-            "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_{alternative_objectives}_{slack}_brownfield.nc"
+            "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_{alternative_objectives}_{slack}_final.nc"
         ),
         # mga:
         network_opt=RESULTS
