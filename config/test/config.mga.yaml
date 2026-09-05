@@ -30,8 +30,8 @@ scenario:
   - 2050
 
   slack:
-    - 0.025
-    - 0.100
+  - 0.025
+  - 0.100
 
 solving:
   solver:
