@@ -100,7 +100,6 @@ rule solve_sector_network_perfect:
         network=resources(
             "networks/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years.nc"
         ),
-        costs=resources("costs_2030_processed.csv"),
     output:
         network=RESULTS
         + "networks/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years.nc",
@@ -153,7 +152,6 @@ rule solve_sector_network_perfect_mga:
         ),
         network_opt=RESULTS
         + "networks/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years.nc",
-        costs=resources("costs_2030_processed.csv"),
         clustered_pop_layout=resources("pop_layout_base_s_{clusters}.csv"),
     output:
         network=RESULTS
