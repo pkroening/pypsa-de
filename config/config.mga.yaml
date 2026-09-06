@@ -5,9 +5,9 @@
 # Development started based on <https://github.com/koen-vg/eu-hydrogen>
 
 run:
-  prefix: ""
+  prefix: "mga"
   name:
-  - "mga"
+  - "perfect"
   shared_resources:
     policy: false
     exclude: []
