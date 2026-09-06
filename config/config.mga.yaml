@@ -71,8 +71,15 @@ sector:
     enable: true
   methanol:
     regional_methanol_demand: true
+  ammonia: regional
   # Custom: Reroute EU-wide commodity pools over one bus per country
   regionalise_eu_buses: true
+  # Carriers traded straight off the national bus. Every other one is traded off a
+  # layer holding what the country produced itself, so that a supply it buys for
+  # itself cannot leave it. Only a carrier no country buys a supply of belongs here
+  regionalise_unsplit_carriers:
+  - methanol
+  - NH3
   # # For import:
   # solid_biomass_import:
   #   enable: true

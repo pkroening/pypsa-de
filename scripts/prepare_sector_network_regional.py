@@ -86,6 +86,71 @@ def copy_to_country(
     n.add(component, copies.index, **copies)
 
 
+def add_producer_layer(
+    n: pypsa.Network,
+    eu_bus: str,
+    producers: pd.Index,
+    out_ports: list[str],
+    p_nom: float,
+) -> tuple[str, str]:
+    """
+    Split what the countries produce off the pool they draw on.
+
+    A country buys the supply of a commodity for itself, so what it delivers into the
+    pool has to be told apart from what it takes out again. Traded off the bus it
+    consumes from, a country could sell on the supply it just bought and hand the
+    emissions of refining it to whichever neighbour has the cheapest budget left.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Network to be regionalised, modified in place
+    eu_bus : str
+        Name of the bus the pool hangs off
+    producers : pd.Index
+        Links delivering a country's own production into the pool
+    out_ports : list[str]
+        Bus columns a link delivers out of
+    p_nom : float
+        Headroom of the link carrying the production into the pool
+
+    Returns
+    -------
+    tuple[str, str]
+        Name of the bus the production is delivered to, name of that link
+    """
+    carrier = f"renewable {n.buses.at[eu_bus, 'carrier']}"
+    layer = f"EU {carrier}"
+    link = f"{layer} -> {eu_bus}"
+
+    if carrier not in n.carriers.index:
+        n.add("Carrier", carrier)
+
+    n.add(
+        "Bus",
+        layer,
+        country="",
+        location="EU",
+        **bus_attrs(n, eu_bus) | {"carrier": carrier},
+    )
+
+    ports = n.links.loc[producers, out_ports]
+    n.links.loc[producers, out_ports] = ports.mask(ports == eu_bus, layer)
+
+    n.add(
+        "Link",
+        link,
+        bus0=layer,
+        bus1=eu_bus,
+        carrier=carrier,
+        p_nom=p_nom,
+        p_min_pu=0,
+        lifetime=np.inf,
+    )
+
+    return layer, link
+
+
 def eu_pool_buses(n: pypsa.Network) -> list[str]:
     """
     Find the EU-wide buses that a commodity pool hangs off.
@@ -134,7 +199,7 @@ def eu_commodity_buses(n: pypsa.Network) -> pd.Index:
     ]
 
 
-def regionalise_eu_buses(n: pypsa.Network) -> None:
+def regionalise_eu_buses(n: pypsa.Network, unsplit: list[str] | None = None) -> None:
     """
     Give every country its own copy of the EU-wide commodity chains.
 
@@ -150,15 +215,17 @@ def regionalise_eu_buses(n: pypsa.Network) -> None:
     commodity bus.
 
     The EU-wide bus is kept as a trade hub for the commodities that some country
-    produces.For the rest, coal, lignite and uranium, the
-    only source is the supply every country now has, so the pool is dropped rather than
-    left as a way to obscure an import.
+    produces, the supply it buys for itself stays home.
 
     Parameters
     ----------
     n : pypsa.Network
         Network to be regionalised, modified in place
+    unsplit : list[str] | None
+        Carriers traded off the national bus itself rather than off a layer of the
+        country's own production
     """
+    unsplit = unsplit or []
     eu_buses = eu_commodity_buses(n)
     bus_cols = [f"bus{port}" for port in n.components["Link"].ports]
     countries = sorted(c for c in n.buses["country"].dropna().unique() if c)
@@ -209,11 +276,20 @@ def regionalise_eu_buses(n: pypsa.Network) -> None:
         country = country[country != ""]
         orphaned = connected.difference(country.index)
 
-        # The layer of the pool the countries deliver their own production into, where
-        # it holds one. What crosses a border is what a country makes;
-        # a pool without such a layer is traded at its own bus
+        # The layer of the pool the countries deliver their own production into. What
+        # crosses a border is what a country makes, so the pool is split into one where
+        # it holds no such layer yet, unless the carrier is traded whole by config
         produced_into = set(n.links.loc[country.index, out_ports].to_numpy().ravel())
         hub = next((bus for bus in pool_buses[1:] if bus in produced_into), eu_bus)
+
+        if traded and hub == eu_bus and n.buses.at[eu_bus, "carrier"] not in unsplit:
+            producers = country.index[delivers.reindex(country.index).to_numpy()]
+            hub, own_use = add_producer_layer(
+                n, eu_bus, producers, out_ports, TRADE_P_NOM
+            )
+            pool_buses.append(hub)
+            pool_links = pool_links.union([own_use])
+
         traded_carrier = n.buses.at[hub, "carrier"]
 
         if traded and traded_carrier not in n.carriers.index:
@@ -376,7 +452,7 @@ if __name__ == "__main__":
     n = pypsa.Network(snakemake.input.network)
 
     if snakemake.params.regionalise:
-        regionalise_eu_buses(n)
+        regionalise_eu_buses(n, snakemake.params.unsplit)
 
     n.meta = dict(snakemake.config, **dict(wildcards=dict(snakemake.wildcards)))
     n.export_to_netcdf(snakemake.output.network)
