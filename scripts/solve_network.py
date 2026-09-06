@@ -1501,11 +1501,12 @@ if __name__ == "__main__":
     mga = "alternative_objectives" in snakemake.wildcards.keys()
     if snakemake.config["focus_country"]:
         if mga:
-            fix_foreign_countries(n, snakemake.input.network_opt, snakemake.params.country)
+            fix_foreign_countries(
+                n, snakemake.input.network_opt, snakemake.params.country
+            )
         else:
-            # Set crossover
-            sname = snakemake.config["solving"]["solver"]["options"]
-            snakemake.config["solving"]["solver_options"][sname]["crossover"] = -1
+            sname = snakemake.params.solving["solver"]["options"]
+            snakemake.params.solving["solver_options"][sname]["crossover"] = -1
 
     # Determine solve mode
     rolling_horizon = cf_solving.get("rolling_horizon", False)
