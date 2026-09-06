@@ -690,7 +690,11 @@ def add_heating_capacities_installed_before_baseyear(
                 "Link",
                 nodes,
                 suffix=f" {heat_system} gas boiler-{grouping_year}",
-                bus0="EU gas" if "EU gas" in spatial.gas.nodes else nodes + " gas",
+                bus0=(
+                    national_buses(n, spatial.gas.nodes[0], nodes)
+                    if "EU gas" in spatial.gas.nodes
+                    else nodes + " gas"
+                ),
                 bus1=nodes + " " + heat_system.value + " heat",
                 bus2="co2 atmosphere",
                 carrier=heat_system.value + " gas boiler",
