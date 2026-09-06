@@ -1795,6 +1795,7 @@ rule prepare_sector_network_regional:
         mem_mb=get_memory(10000),
     params:
         regionalise=config_provider("sector", "regionalise_eu_buses", default=False),
+        unsplit=config_provider("sector", "regionalise_unsplit_carriers", default=[]),
     message:
         "Nationalising the EU-wide commodity pools for {wildcards.clusters} clusters, {wildcards.planning_horizons} planning horizons, {wildcards.opts} electric options and {wildcards.sector_opts} sector options"
     script:
