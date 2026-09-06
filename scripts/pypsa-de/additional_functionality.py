@@ -700,11 +700,13 @@ def force_boiler_profiles_existing_per_boiler(n):
         "Forcing each existing boiler dispatch to be proportional to the load profile"
     )
 
+    # A boiler already held to a profile per unit, see `fix_new_boiler_profiles`, keeps
+    # the one it has: a second profile of its own would contradict the first.
     decentral_boilers = n.links.index[
         n.links.carrier.str.contains("boiler")
         & ~n.links.carrier.str.contains("urban central")
         & ~n.links.p_nom_extendable
-    ]
+    ].difference(n.links_t.p_min_pu.columns)
 
     if decentral_boilers.empty:
         return
