@@ -13,8 +13,8 @@ a family of rows rather than across all of them.
 
 Only the multipliers pypsa writes back onto the solved network are available here: the
 one of every global constraint, the near optimal and the emission rows among them, and
-the nodal prices. The bounds of the components follow with
-`solving: options: assign_all_duals: true`, at the price of solving every network again.
+the nodal prices. The bounds of the components are not among them, see
+`solving: options: assign_all_duals`.
 
 Every multiplier is reported twice: as the solver left it, on the scale of whatever the
 run optimizes, and divided by the multiplier of the near optimal cost row, which puts it
@@ -86,15 +86,13 @@ def global_constraint_duals(
     }
 
 
-def component_duals(n: pypsa.Network) -> dict[tuple[str, str], dict[str, float]]:
+def nodal_price_duals(n: pypsa.Network) -> dict[tuple[str, str], dict[str, float]]:
     """
-    Read the multipliers pypsa wrote back onto the components, grouped by carrier.
+    Read the nodal prices pypsa wrote back onto the buses, grouped by carrier.
 
-    Every dynamic attribute holding a multiplier is one family of rows, a bound of the
-    component per snapshot: the capacities as `mu_upper` and `mu_lower`, the ramps, the
-    state of charge of the stores, and the nodal balance as `marginal_price`. The latter
-    is the only one pypsa scales back by the snapshot weightings, so it is a price per
-    unit rather than per weighted snapshot.
+    The price of a bus is the multiplier of its balance, the one row pypsa scales back
+    by the snapshot weightings, so it is a price per unit rather than per weighted
+    snapshot.
 
     Parameters
     ----------
@@ -104,31 +102,18 @@ def component_duals(n: pypsa.Network) -> dict[tuple[str, str], dict[str, float]]
     Returns
     -------
     dict[tuple[str, str], dict[str, float]]
-        Summarized multipliers, per constraint and carrier
+        Summarized prices, per constraint and carrier
     """
-    duals = {}
-    for c in n.components:
-        carriers = c.static.get("carrier")
-        for attr, values in c.dynamic.items():
-            if values.empty or not (attr.startswith("mu") or attr == "marginal_price"):
-                continue
+    prices = n.buses_t.marginal_price
+    if prices.empty:
+        return {}
 
-            row = (
-                "nodal_balance"
-                if attr == "marginal_price"
-                else attr.removeprefix("mu_")
-            )
-            if carriers is None:
-                duals[f"{c.name}-{row}", ""] = summarize_duals(values.to_numpy())
-                continue
+    carriers = n.buses["carrier"].reindex(prices.columns).fillna("")
 
-            groups = carriers.reindex(values.columns).fillna("")
-            for carrier, members in values.columns.to_series().groupby(groups):
-                duals[f"{c.name}-{row}", carrier] = summarize_duals(
-                    values[members].to_numpy()
-                )
-
-    return duals
+    return {
+        ("Bus-nodal_balance", carrier): summarize_duals(prices[members].to_numpy())
+        for carrier, members in prices.columns.to_series().groupby(carriers)
+    }
 
 
 def evaluate_constraints(n: pypsa.Network) -> pd.DataFrame:
@@ -146,14 +131,7 @@ def evaluate_constraints(n: pypsa.Network) -> pd.DataFrame:
         Summarized multipliers per constraint and carrier, in the units of the run and
         in currency, the ones binding hardest first
     """
-    components = component_duals(n)
-    if not components:
-        logger.warning(
-            "The network carries no multipliers of its components. Solve with "
-            "`solving: options: assign_all_duals: true` to have pypsa write them back."
-        )
-
-    duals = global_constraint_duals(n) | components
+    duals = global_constraint_duals(n) | nodal_price_duals(n)
     constraints = pd.DataFrame(
         duals.values(),
         index=pd.MultiIndex.from_tuples(duals, names=["constraint", "carrier"]),
