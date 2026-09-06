@@ -274,75 +274,89 @@ rule make_summary:
 
 rule make_global_summary:
     input:
-        nodal_costs=lambda w: study_files(
+        nodal_costs=expand(
             RESULTS
             + "csvs/individual/nodal_costs/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
-            w,
+            **scenario_wildcards(),
+            allow_missing=True,
         ),
-        nodal_capacities=lambda w: study_files(
+        nodal_capacities=expand(
             RESULTS
             + "csvs/individual/nodal_capacities/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
-            w,
+            **scenario_wildcards(),
+            allow_missing=True,
         ),
-        nodal_capacity_factors=lambda w: study_files(
+        nodal_capacity_factors=expand(
             RESULTS
             + "csvs/individual/nodal_capacity_factors/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
-            w,
+            **scenario_wildcards(),
+            allow_missing=True,
         ),
-        capacity_factors=lambda w: study_files(
+        capacity_factors=expand(
             RESULTS
             + "csvs/individual/capacity_factors/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
-            w,
+            **scenario_wildcards(),
+            allow_missing=True,
         ),
-        costs=lambda w: study_files(
+        costs=expand(
             RESULTS
             + "csvs/individual/costs/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
-            w,
+            **scenario_wildcards(),
+            allow_missing=True,
         ),
-        capacities=lambda w: study_files(
+        capacities=expand(
             RESULTS
             + "csvs/individual/capacities/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
-            w,
+            **scenario_wildcards(),
+            allow_missing=True,
         ),
-        curtailment=lambda w: study_files(
+        curtailment=expand(
             RESULTS
             + "csvs/individual/curtailment/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
-            w,
+            **scenario_wildcards(),
+            allow_missing=True,
         ),
-        energy=lambda w: study_files(
+        energy=expand(
             RESULTS
             + "csvs/individual/energy/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
-            w,
+            **scenario_wildcards(),
+            allow_missing=True,
         ),
-        energy_balance=lambda w: study_files(
+        energy_balance=expand(
             RESULTS
             + "csvs/individual/energy_balance/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
-            w,
+            **scenario_wildcards(),
+            allow_missing=True,
         ),
-        nodal_energy_balance=lambda w: study_files(
+        nodal_energy_balance=expand(
             RESULTS
             + "csvs/individual/nodal_energy_balance/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
-            w,
+            **scenario_wildcards(),
+            allow_missing=True,
         ),
-        prices=lambda w: study_files(
+        prices=expand(
             RESULTS
             + "csvs/individual/prices/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
-            w,
+            **scenario_wildcards(),
+            allow_missing=True,
         ),
-        weighted_prices=lambda w: study_files(
+        weighted_prices=expand(
             RESULTS
             + "csvs/individual/weighted_prices/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
-            w,
+            **scenario_wildcards(),
+            allow_missing=True,
         ),
-        market_values=lambda w: study_files(
+        market_values=expand(
             RESULTS
             + "csvs/individual/market_values/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
-            w,
+            **scenario_wildcards(),
+            allow_missing=True,
         ),
-        metrics=lambda w: study_files(
+        metrics=expand(
             RESULTS
             + "csvs/individual/metrics/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.csv",
-            w,
+            **scenario_wildcards(),
+            allow_missing=True,
         ),
     output:
         costs=RESULTS + "csvs/costs.csv",
@@ -359,7 +373,6 @@ rule make_global_summary:
         nodal_capacities=RESULTS + "csvs/nodal_capacities.csv",
         nodal_energy_balance=RESULTS + "csvs/nodal_energy_balance.csv",
         nodal_capacity_factors=RESULTS + "csvs/nodal_capacity_factors.csv",
-        unsolved=RESULTS + "csvs/unsolved.csv",
     log:
         logs("make_global_summary.log"),
     benchmark:
@@ -464,11 +477,11 @@ rule evaluate_cost_recovery:
 
 rule make_pathway_summary:
     input:
-        pathways=lambda w: study_files(
+        pathways=expand(
             RESULTS
-            + f"csvs/individual/{w.kind}/wildcards-{{clusters}}_{{opts}}_{{sector_opts}}{{mga}}.csv",
-            w,
-            per_horizon=False,
+            + "csvs/individual/{kind}/wildcards-{clusters}_{opts}_{sector_opts}{mga}.csv",
+            **scenario_wildcards("planning_horizons"),
+            allow_missing=True,
         ),
     output:
         summary=RESULTS + "csvs/{kind}.csv",

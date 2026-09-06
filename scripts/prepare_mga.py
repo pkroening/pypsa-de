@@ -64,7 +64,6 @@ def prepare_mga(
         slack,
         snakemake.params.slack_foreign,
         snakemake.params.constraint_factor,
-        snakemake.params.cost_base,
     )
     annotations = set_mga_objective(
         n,

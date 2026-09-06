@@ -24,7 +24,7 @@ import logging
 import pandas as pd
 
 from scripts._helpers import configure_logging, set_scenario_config
-from scripts.make_global_summary import LEVELS, collected, individual_files
+from scripts.make_global_summary import LEVELS, individual_files
 from scripts.mga.flexibility import with_flexibility
 from scripts.mga.labels import named_rows
 
@@ -100,8 +100,6 @@ if __name__ == "__main__":
         snakemake.params.RDIR,
         per_horizon=False,
     )
-
-    files = collected(files, snakemake.input.pathways)
 
     pathways = []
     for label, filename in files.items():
