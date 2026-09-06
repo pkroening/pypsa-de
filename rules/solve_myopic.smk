@@ -218,7 +218,6 @@ rule solve_sector_network_myopic_mga:
         mga_functionality=scripts("prepare_mga.py"),
         country=config_provider("focus_country"),
         # mga-constraints:
-        cost_base=config_provider("mga", "cost_base", default=None),
         constraint_factor=config_provider("mga", "constraint_factor"),
         slack_initial_fraction=config_provider(
             "mga", "slack_initial_fraction", default=1.0

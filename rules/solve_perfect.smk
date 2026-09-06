@@ -197,7 +197,6 @@ rule solve_sector_network_perfect_mga:
         mga_functionality=scripts("prepare_mga.py"),
         country=config_provider("focus_country"),
         # mga-constraint:
-        cost_base=config_provider("mga", "cost_base", default=None),
         constraint_factor=config_provider("mga", "constraint_factor"),
         slack_foreign=config_provider("mga", "slack_foreign"),
         # mga-objective:

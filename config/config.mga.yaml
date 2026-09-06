@@ -181,10 +181,6 @@ mga:
   # Myopic only: a perfect foresight run is held to one budget over the whole pathway
   slack_initial_fraction: 0.5
 
-  # What the slack of the focus region is a share of:
-  #   total     - cost of the whole system, the inherited fleet included
-  #   expansion - what this horizon decides: opex and capex of expanded capacities
-  cost_base: expansion
   # Let degree of freedom for dispatch in foreign countries
   slack_foreign: 0.025
 
