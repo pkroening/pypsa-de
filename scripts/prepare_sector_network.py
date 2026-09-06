@@ -1469,12 +1469,7 @@ def add_co2limit(n, options, co2_totals_file, countries, nyears, limit, regional
     limit : float, optional
         CO2 limit as a fraction of 1990 levels
     regional : bool, optional
-        Add one limit per country, each on the same share of its own 1990 emissions,
-        instead of a single limit on their sum. Abatement then has to happen where the
-        emissions are rather than wherever it is cheapest, and what one country saves no
-        longer frees the same amount for its neighbours. Materialised per country by
-        `add_national_co2_limits`, the network-wide limit by
-        `add_co2_atmosphere_constraint`.
+        Add one limit per country, each on the same share of its own 1990 emissions
 
     Returns
     -------
@@ -1513,6 +1508,7 @@ def add_co2limit(n, options, co2_totals_file, countries, nyears, limit, regional
             type=NATIONAL_CO2_LIMIT,
             constant=co2_limit.to_numpy(),
         )
+        return
 
     n.add(
         "GlobalConstraint",
