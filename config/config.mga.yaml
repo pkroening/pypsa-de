@@ -9,8 +9,24 @@ run:
   name:
   - "perfect"
   shared_resources:
-    policy: false
-    exclude: []
+    policy: base #stops recalculating
+    exclude:
+    - existing_heating.csv   # specify files which should not be shared between scenarios
+    - costs
+    - retrieve_cost   # This is necessary to save retrieve_cost_data_{year}.log in the correct folder
+    - industry_sector_ratios
+    - build_industry_sector_ratios   # This is necessary to save build_industry_sector_ratios_data.log in the correct folder
+    - modify_existing_heating
+    # Rules writing under RESULTS whose log and benchmark carry no wildcard:
+    # without this their paths would drop the {run} folder the outputs keep
+    - make_global_summary
+    - make_pathway_summary
+    - make_cumulative_costs
+    - plot_summary
+    - plot_pathways
+    - plot_features
+    - plot_projections
+    - plot_flexibility
   # Collect only the pathways that solved, the infeasible ones written to
   # `csvs/unsolved.csv`. Off for a first run, which holds nothing yet.
   skip_unsolved: false

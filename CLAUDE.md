@@ -142,9 +142,11 @@ its own scenario management, both of which the thesis run inherits:
   them the model falls back to generic PyPSA-Eur assumptions.
 - Since `{run}` rides in `RDIR`, the output, log and benchmark of a rule have to carry
   the same wildcards. `shared_resources.policy: base` decides per filename in
-  `get_run_path` what is shared across scenarios and therefore not under `{run}`; a rule
-  that writes under `RESULTS` keeps its log and benchmark there too. The mga run turns
-  sharing off.
+  `get_run_path` what is shared across scenarios and therefore not under `{run}`. The logs
+  of every rule go through `logs` and `benchmarks`, so a log carrying no wildcard of its
+  own is taken for shared while the outputs of its rule keep `{run}`; a rule that writes
+  under `RESULTS` and logs without a wildcard is therefore listed in
+  `shared_resources.exclude` of `config/config.de.yaml`.
 - pypsa-de's own files sit in `config/config.de.yaml`, `rules/pypsa-de/` and
   `scripts/pypsa-de/`.
 - The German modifications are split by what they need. `modify_prenetwork` runs on the
