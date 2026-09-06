@@ -62,6 +62,7 @@ sector:
     enable: true
   methanol:
     regional_methanol_demand: true
+  ammonia: regional
   # Custom: Reroute EU-wide commodity pools over one bus per country
   regionalise_eu_buses: true
   # Carriers traded straight off the national bus. Every other one is traded off a
