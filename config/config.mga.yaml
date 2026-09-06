@@ -27,9 +27,6 @@ run:
     - plot_features
     - plot_projections
     - plot_flexibility
-  # Collect only the pathways that solved, the infeasible ones written to
-  # `csvs/unsolved.csv`. Off for a first run, which holds nothing yet.
-  skip_unsolved: false
 
 pypsa-de:
   use_internal_db: false
@@ -38,8 +35,7 @@ pypsa-de:
 # Pathway study
 foresight: perfect
 
-# The country the study is about, the one the summaries, evaluations and plots are
-# scoped to and the mga searches near optimal designs for
+# The country the study is about (mga, summaries, evaluations, plots)
 focus_country: DE
 
 # How the co2 budget is applied:
