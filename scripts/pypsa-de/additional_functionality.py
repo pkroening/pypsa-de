@@ -866,13 +866,13 @@ def add_decentral_heat_budgets(n, decentral_heat_budgets, investment_year):
             logger.warning(
                 f"No {asset_type}s found in the network. Skipping decentral {asset_type} budgets."
             )
-            return
+            continue
 
         if investment_year not in budget_dict["DE"].keys():
             logger.warning(
                 f"No decentral {asset_type} budget for {investment_year} found in the config file. Skipping."
             )
-            return
+            continue
 
         logger.info(f"Adding decentral {asset_type} budgets")
 
@@ -887,20 +887,20 @@ def add_decentral_heat_budgets(n, decentral_heat_budgets, investment_year):
             logger.info(
                 f"Limiting decentral {asset_type} electricity consumption in country {ct} to {limit} MWh.",
             )
-            assets = assets[assets.str.startswith(ct)]
+            ct_assets = assets[assets.str.startswith(ct)]
 
             lhs = []
 
-            if set(assets).issubset(n.links_t.efficiency.index):
-                efficiency = n.links_t.efficiency.loc[assets]
+            if set(ct_assets).issubset(n.links_t.efficiency.index):
+                efficiency = n.links_t.efficiency.loc[ct_assets]
             else:
-                efficiency = n.links.loc[assets, "efficiency"]
+                efficiency = n.links.loc[ct_assets, "efficiency"]
 
             # For heatpumps the bus0 is heat and bus1 is electricity -> multiply by efficiency and by -1
             lhs.append(
                 (
                     -1
-                    * n.model["Link-p"].loc[:, assets]
+                    * n.model["Link-p"].loc[:, ct_assets]
                     * efficiency
                     * n.snapshot_weightings.generators
                 ).sum()
