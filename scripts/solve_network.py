@@ -1498,7 +1498,7 @@ if __name__ == "__main__":
     )
 
     mga = "alternative_objectives" in snakemake.wildcards.keys()
-    if snakemake.params.country:
+    if snakemake.config["focus_country"]:
         if mga:
             fix_foreign_countries(n, snakemake.input.network_opt, snakemake.params.country)
         else:
