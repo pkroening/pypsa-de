@@ -4,9 +4,9 @@
 
 run:
   name:
-  - "mga-test"
+  - "mga-test-myopic"
 
-foresight: perfect
+foresight: myopic
 
 snapshots:
   start: "2013-03-01"
