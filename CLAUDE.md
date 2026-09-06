@@ -127,7 +127,7 @@ Before running small `config/test/*.yaml` cases, make sure to reduce the number 
 
 ## Style
 
-Keep comments minimal; prefer readable, self-explanatory code. 
+Keep comments and docstrings minimal; prefer readable, self-explanatory code. 
 Match the surrounding PyPSA-Eur conventions.
 Use ruff for formatting.
 
