@@ -344,24 +344,22 @@ def solved_previous_horizon(w):
 
 
 def prepared_network(w, regionalise=True, modify=True):
-    # the variants below come together in the modified network
-    if modify:
+    if not modify:
+        subnodes = config_provider("sector", "district_heating", "subnodes", "enable")
+
         return resources(
-            "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_modified.nc"
+            "networks/base"
+            + ("-extended" if subnodes(w) else "")
+            + "_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.nc"
         )
 
-    regional = regionalise and config_provider("sector", "regionalise_eu_buses")(w)
-    extended = (
-        config_provider("sector", "district_heating", "subnodes", "enable")(w)
-        and not regional
-    )
+    if regionalise and config_provider("sector", "regionalise_eu_buses")(w):
+        return resources(
+            "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_regional.nc"
+        )
 
     return resources(
-        "networks/base"
-        + ("-extended" if extended else "")
-        + "_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}"
-        + ("_regional" if regional else "")
-        + ".nc"
+        "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_modified.nc"
     )
 
 

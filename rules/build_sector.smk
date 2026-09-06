@@ -1793,7 +1793,7 @@ rule prepare_sector_network:
 
 rule prepare_sector_network_regional:
     input:
-        network=lambda w: prepared_network(w, regionalise=False, modify=False),
+        network=lambda w: prepared_network(w, regionalise=False),
     output:
         network=resources(
             "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}_regional.nc"

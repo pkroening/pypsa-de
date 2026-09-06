@@ -221,7 +221,6 @@ rule modify_prenetwork:
     resources:
         mem_mb=4000,
     params:
-        regionalise=config_provider("sector", "regionalise_eu_buses", default=False),
         efuel_export_ban=config_provider("solving", "constraints", "efuel_export_ban"),
         enable_kernnetz=config_provider("wasserstoff_kernnetz", "enable"),
         technology_occurrence=config_provider("first_technology_occurrence"),
