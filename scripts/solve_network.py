@@ -1476,7 +1476,6 @@ if __name__ == "__main__":
     update_config_from_wildcards(snakemake.config, snakemake.wildcards)
 
     solve_opts = snakemake.params.solving["options"]
-    cf_solving = snakemake.params.solving["options"]
 
     np.random.seed(solve_opts.get("seed", 123))
 
@@ -1487,12 +1486,12 @@ if __name__ == "__main__":
     # Prepare network (settings before solving)
     prepare_network(
         n,
-        solve_opts=snakemake.params.solving["options"],
+        solve_opts=solve_opts,
         foresight=snakemake.params.foresight,
         planning_horizons=planning_horizons,
         co2_sequestration_potential=snakemake.params["co2_sequestration_potential"],
         limit_max_growth=snakemake.params.get("sector", {}).get("limit_max_growth"),
-        rolling_horizon=cf_solving["rolling_horizon"],
+        rolling_horizon=solve_opts["rolling_horizon"],
     )
 
     mga = "alternative_objectives" in snakemake.wildcards.keys()
@@ -1500,8 +1499,8 @@ if __name__ == "__main__":
         fix_foreign_countries(n, snakemake.input.network_opt, snakemake.params.country)
 
     # Determine solve mode
-    rolling_horizon = cf_solving.get("rolling_horizon", False)
-    skip_iterations = cf_solving.get("skip_iterations", False)
+    rolling_horizon = solve_opts.get("rolling_horizon", False)
+    skip_iterations = solve_opts.get("skip_iterations", False)
 
     if not n.lines.s_nom_extendable.any():
         skip_iterations = True
@@ -1519,7 +1518,7 @@ if __name__ == "__main__":
             logger.info("Using rolling horizon optimization...")
             all_kwargs, _ = collect_kwargs(
                 snakemake.config,
-                snakemake.params.solving,
+                solve_opts,
                 planning_horizons,
                 log_fn=snakemake.log.solver,
                 mode="rolling_horizon",
@@ -1537,7 +1536,7 @@ if __name__ == "__main__":
             logger.info("Using single-pass optimization...")
             model_kwargs, solve_kwargs = collect_kwargs(
                 snakemake.config,
-                snakemake.params.solving,
+                solve_opts,
                 planning_horizons,
                 log_fn=snakemake.log.solver,
                 mode="single",
@@ -1559,7 +1558,7 @@ if __name__ == "__main__":
 
             all_kwargs, _ = collect_kwargs(
                 snakemake.config,
-                snakemake.params.solving,
+                solve_opts,
                 planning_horizons,
                 log_fn=snakemake.log.solver,
                 mode="iterative",
@@ -1582,7 +1581,7 @@ if __name__ == "__main__":
             logger.warning(
                 f"Solving status '{status}' with termination condition '{condition}'"
             )
-        check_objective_value(n, snakemake.params.solving)
+        check_objective_value(n, solve_opts)
 
     if condition in [
         TerminationCondition.infeasible,
