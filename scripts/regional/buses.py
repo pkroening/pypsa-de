@@ -9,6 +9,8 @@ An EU-wide bus belongs to no country and carries what every country draws from i
 that what a country buys and what it costs can be told apart from its neighbours'.
 """
 
+import re
+
 import pandas as pd
 import pypsa
 
@@ -57,19 +59,22 @@ def national_name(name: str, country: str) -> str:
     """
     Name of the national copy of an EU-wide bus or asset.
 
+    Every EU-wide name a name is built from is replaced, so that a link named after the
+    two buses it connects comes out naming both copies rather than only the first one.
+
     Parameters
     ----------
     name : str
-        Name of the EU-wide component, e.g. "EU oil primary"
+        Name of the EU-wide component, e.g. "EU renewable oil -> EU oil"
     country : str
         Country the copy belongs to
 
     Returns
     -------
     str
-        Name of the copy, e.g. "DE oil primary"
+        Name of the copy, e.g. "DE renewable oil -> DE oil"
     """
-    return f"{country} {name.removeprefix('EU ')}"
+    return re.sub(r"\bEU ", f"{country} ", name)
 
 
 def national_buses(n: pypsa.Network, bus: str, nodes: pd.Index) -> pd.Series:
