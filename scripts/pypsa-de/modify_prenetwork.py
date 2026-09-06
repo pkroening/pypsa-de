@@ -144,7 +144,8 @@ def restrict_nuclear_capacity_factor(n):
 
 def scale_DE_elec_load_to_AGEB(n):
     idx = n.loads.query("bus.str.contains('DE') and carrier == 'electricity'").index
-    AGEB_2025 = 924144 / 3.6e3
+    fraction_modelyear = n.snapshot_weightings.generators.sum() / 8760
+    AGEB_2025 = 924144 / 3.6e3 * fraction_modelyear
     DE_elec_load_2025 = (
         n.loads_t.p_set[idx].mul(n.snapshot_weightings.generators, axis=0).sum().sum()
         / 1e6
