@@ -35,8 +35,10 @@ solving:
     # Would perturb the near-optimal cost rows, and not by the same draw on both
     # sides: the bound is read off the cost-optimal network, the expression built here
     noisy_costs: false
-    # For `evaluate_constraints`
-    assign_all_duals: true
+    # Set rather than left out: pypsa-de asks for all of them and this file wins.
+    # pypsa cannot write two rows sharing a `mu` attribute but not its coordinates
+    # back onto one component, which the transmission loss rows do under an mga run.
+    assign_all_duals: false
   solver:
     name: gurobi
     options: "gurobi-default"
