@@ -574,7 +574,11 @@ def add_national_co2_budgets(n, snakemake, national_co2_budgets, investment_year
             n.links.index == f"{ct} methanol -> EU methanol"
         ]
 
-        methanol_emissions = n.links.loc["EU industry methanol", "efficiency2"]
+        # the carbon a unit of methanol carries, the same on every industry methanol
+        # link whether the demand is pooled EU-wide or resolved per node
+        methanol_emissions = n.links.loc[
+            n.links.carrier == "industry methanol", "efficiency2"
+        ].iloc[0]
         lhs.append(
             (
                 -1
