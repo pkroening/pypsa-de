@@ -90,11 +90,6 @@ def eu_pool_buses(n: pypsa.Network) -> list[str]:
     """
     Find the EU-wide buses that a commodity pool hangs off.
 
-    Everything the model pools Europe-wide rather than resolving per node sits at the
-    "EU" location. Three of those are no pool: co2 is accounted for globally, the bus
-    standing in for the location itself carries nothing, and a bus feeding another
-    EU-wide bus is part of the pool below it, like the primary energy of a commodity.
-
     Parameters
     ----------
     n : pypsa.Network
@@ -143,35 +138,21 @@ def regionalise_eu_buses(n: pypsa.Network) -> None:
     """
     Give every country its own copy of the EU-wide commodity chains.
 
-    PyPSA-Eur pools commodities like oil or coal on a single EU-wide bus that every
-    consumer draws from directly, and buys the primary energy there on behalf of the
-    whole model. Its cost then belongs to no country, which leaves it outside every
-    country of the mga cost split.
+    A country that already holds the pool's bus keeps the chain it has, along with
+    whatever already wires it to the pool.
 
-    Each country therefore gets its own supply chain: the primary energy generator,
+
+    PyPSA-Eur pools commodities on a single EU-wide bus that every consumer draws from
+    directly, and buys the primary energy there on behalf of the whole model. Its cost
+    then belongs to no country.
+    Therefore, each country gets its own supply chain: the primary energy generator,
     the conversion links above it and the commodity store, all pointing at a national
-    commodity bus. Supply is unlimited at a fixed price and carries no capital cost,
-    so replicating it changes no cost; it only moves each euro to the country that
-    spends it, where `country_grouper` can find it.
+    commodity bus.
 
-    The EU-wide bus is kept as a pure trade hub, reached over one free bidirectional
-    interface link per country, for the commodities that some country produces:
-    synthetic oil, methanol and ammonia have to be able to cross a border. For the
-    rest, coal, lignite and uranium, the only source is the supply every country now
-    has, so the pool is dropped rather than left as a way to obscure an import.
-
-    Runs on the network as prepared, before existing capacities are added. Every
-    country therefore gets a chain, whether or not it consumes the commodity yet:
-    the plants that draw on lignite or uranium only arrive with those capacities.
-
-    Supply reaching the pool from outside the model, the import options among it, is
-    part of that chain: each country buys its own, so the cost of an import belongs
-    to the country making it rather than to the pool it used to arrive on.
-
-    Cost left on an asset without a country afterwards is an error: the mga cost split
-    has no row to catch it, see `set_mga_constraints`. Checked here rather than there
-    because `noisy_costs` perturbs every marginal cost before the split is built, which
-    leaves a bare accounting asset indistinguishable from a cost-bearing one.
+    The EU-wide bus is kept as a trade hub for the commodities that some country
+    produces.For the rest, coal, lignite and uranium, the
+    only source is the supply every country now has, so the pool is dropped rather than
+    left as a way to obscure an import.
 
     Parameters
     ----------
@@ -180,11 +161,22 @@ def regionalise_eu_buses(n: pypsa.Network) -> None:
     """
     eu_buses = eu_commodity_buses(n)
     bus_cols = [f"bus{port}" for port in n.components["Link"].ports]
-    countries = sorted(c for c in n.buses["country"].unique() if c)
+    countries = sorted(c for c in n.buses["country"].dropna().unique() if c)
 
-    # Headroom of the interface links, far above any national commodity flow but
-    # small enough to keep the constraint matrix well scaled
-    INTERFACE_P_NOM = 1e7
+    orphaned_buses = n.buses["country"].isna() | (n.buses["country"] == "")
+    adopted = orphaned_buses & n.buses["location"].isin(countries)
+    if adopted.any():
+        logger.info(
+            f"Reading the country of {n.buses.index[adopted].to_list()} off their location."
+        )
+        n.buses.loc[adopted, "country"] = n.buses.loc[adopted, "location"]
+
+    # Headroom of the trade links:
+    #   - far above any national commodity flow
+    #   - small enough to keep the constraint matrix well scaled
+    TRADE_P_NOM = 1e6
+    # Whisper of a cost keeps a commodity from being shuffled over the hub for free
+    TRADE_MARGINAL_COST = 0.01
 
     for eu_bus in eu_pool_buses(n):
         # Walk up the chain feeding the pool, the primary energy of a commodity and
@@ -202,25 +194,33 @@ def regionalise_eu_buses(n: pypsa.Network) -> None:
             n.links["bus0"].isin(pool_buses) & n.links["bus1"].isin(pool_buses)
         ]
 
-        # Links on the pool, excluding its own supply chain
-        touching = n.links[bus_cols].isin([eu_bus]).any(axis="columns")
+        # Links on any bus of the pool, excluding its own supply chain
+        touching = n.links[bus_cols].isin(pool_buses).any(axis="columns")
         connected = n.links.index[touching].difference(pool_links)
         country = country_grouper(n, "Link")[connected]
 
         # Keep the pool as a trade hub only where a country delivers into it
         out_ports = [col for col in bus_cols if col != "bus0"]
-        delivers = n.links.loc[connected, out_ports].isin([eu_bus]).any(axis="columns")
+        delivers = (
+            n.links.loc[connected, out_ports].isin(pool_buses).any(axis="columns")
+        )
         traded = bool((delivers & (country != "")).any())
-
-        interface = f"{n.buses.at[eu_bus, 'carrier']} interface"
-        if traded and interface not in n.carriers.index:
-            n.add("Carrier", interface, nice_name=interface)
 
         country = country[country != ""]
         orphaned = connected.difference(country.index)
 
+        # The layer of the pool the countries deliver their own production into, where
+        # it holds one. What crosses a border is what a country makes;
+        # a pool without such a layer is traded at its own bus
+        produced_into = set(n.links.loc[country.index, out_ports].to_numpy().ravel())
+        hub = next((bus for bus in pool_buses[1:] if bus in produced_into), eu_bus)
+        traded_carrier = n.buses.at[hub, "carrier"]
+
+        if traded and traded_carrier not in n.carriers.index:
+            n.add("Carrier", traded_carrier)
+
         # A link delivering into the pool from no country of its own comes from outside
-        # the model, like an import: that is supply, so every country gets its own
+        # the model, like an import.
         supply = orphaned[delivers.reindex(orphaned).to_numpy()]
         pool_links = pool_links.union(supply)
 
@@ -249,8 +249,15 @@ def regionalise_eu_buses(n: pypsa.Network) -> None:
             )
 
         for name in countries:
-            group = groups.get(name, pd.Index([]))
             national_bus = national_name(eu_bus, name)
+
+            # A country that was given a chain of its own further up the workflow keeps
+            # it, along with whatever it is already wired to the pool by.
+            if national_bus in n.buses.index:
+                logger.info(f"{eu_bus}: {name} keeps the chain it already holds.")
+                continue
+
+            group = groups.get(name, pd.Index([]))
             n.add(
                 "Bus",
                 national_bus,
@@ -259,24 +266,13 @@ def regionalise_eu_buses(n: pypsa.Network) -> None:
                 **bus_attrs(n, eu_bus),
             )
 
-            if traded:
-                n.add(
-                    "Link",
-                    f"{national_bus} interface",
-                    bus0=eu_bus,
-                    bus1=national_bus,
-                    carrier=interface,
-                    p_nom=INTERFACE_P_NOM,
-                    p_min_pu=-1,
-                    lifetime=np.inf,
-                )
+            bus_map = {b: national_name(b, name) for b in pool_buses}
 
-            # Move the national side of every connected link onto the national bus
+            # Move every port on the pool onto the country's own copy of that bus
             ports = n.links.loc[group, bus_cols]
-            n.links.loc[group, bus_cols] = ports.mask(ports == eu_bus, national_bus)
+            n.links.loc[group, bus_cols] = ports.replace(bus_map)
 
             # Give the country the supply chain that used to serve the whole model
-            bus_map = {b: national_name(b, name) for b in pool_buses}
             copy_to_country(
                 n,
                 "Bus",
@@ -297,19 +293,50 @@ def regionalise_eu_buses(n: pypsa.Network) -> None:
                 )
             copy_to_country(n, "Link", pool_links, name, bus_map)
 
+            # One link each way between the country and the hub, named after the buses
+            # they run between so that a constraint can pick out a single crossing
+            if traded:
+                exported = bus_map[hub]
+                n.add(
+                    "Link",
+                    [f"{hub} -> {national_bus}", f"{exported} -> {eu_bus}"],
+                    bus0=[hub, exported],
+                    bus1=[national_bus, eu_bus],
+                    carrier=traded_carrier,
+                    p_nom=TRADE_P_NOM,
+                    p_min_pu=0,
+                    marginal_cost=TRADE_MARGINAL_COST,
+                    lifetime=np.inf,
+                )
+
+        # What a country exports lands on the pool's own bus and what it imports is
+        # drawn from the layer above, so the two are joined where they differ
+        if traded and hub != eu_bus:
+            n.add(
+                "Link",
+                f"{eu_bus} -> {hub}",
+                bus0=eu_bus,
+                bus1=hub,
+                carrier=traded_carrier,
+                p_nom=TRADE_P_NOM,
+                p_min_pu=0,
+                lifetime=np.inf,
+            )
+
         # Drop the pooled supply now that every country has its own
         n.remove("Link", pool_links)
         for c in ("Generator", "Store"):
             static = n.components[c].static
             n.remove(c, static.index[static["bus"].isin(pool_buses)])
-        n.remove("Bus", pool_buses[1:] if traded else pool_buses)
+        kept = {eu_bus, hub} if traded else set()
+        n.remove("Bus", [bus for bus in pool_buses if bus not in kept])
 
         logger.info(
             f"{eu_bus}: nationalised over {len(countries)} countries, "
             f"{'kept as trade hub' if traded else 'pool dropped'}."
         )
 
-    # The interface links leave pypsa-eur's own link columns unset, and `reversed`
+    # The trade links leave pypsa-eur's own link columns unset, and `reversed`
     # is used as a boolean mask in add_lossy_bidirectional_link_constraints
     sanitize_custom_columns(n)
 
