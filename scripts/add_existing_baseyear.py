@@ -699,7 +699,9 @@ def add_german_chp_plants(
                 # lignite CHPs are not in DEA database - use coal CHP parameters
                 key = keys[generator]
                 if "EU" in vars(spatial)[generator].locations:
-                    bus0 = vars(spatial)[generator].nodes[0]
+                    bus0 = national_buses(
+                        n, vars(spatial)[generator].nodes[0], pd.Index([bus1])
+                    ).iat[0]
                 else:
                     bus0 = vars(spatial)[generator].df.loc[bus, "nodes"]
 
