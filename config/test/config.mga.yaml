@@ -4,9 +4,9 @@
 
 run:
   name:
-  - "myopic-test"
+  - "perfect-test"
 
-foresight: myopic
+foresight: perfect
 
 snapshots:
   start: "2013-03-01"
