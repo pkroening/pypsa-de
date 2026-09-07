@@ -498,16 +498,27 @@ def add_national_co2_budgets(n, snakemake, national_co2_budgets, investment_year
     co2_total_totals = co2_totals[sectors].sum(axis=1) * nyears
 
     for ct in national_co2_budgets:
-        if ct != "DE":
-            logger.error(
-                f"CO2 budget for countries other than `DE` is not yet supported. Found country {ct}. Please check the config file."
-            )
-
+        cname = f"co2_limit-{ct}{suffix}"
         limit = co2_total_totals[ct] * national_co2_budgets[ct][investment_year]
         logger.info(
             f"Limiting emissions in country {ct} to {national_co2_budgets[ct][investment_year]:.1%} of "
             f"1990 levels, i.e. {limit:,.2f} tCO2/a",
         )
+
+        if f"GlobalConstraint-{cname}" in n.model.constraints:
+            n.model.constraints[f"GlobalConstraint-{cname}"].rhs = limit
+            n.global_constraints.loc[cname, "constant"] = limit
+            continue
+
+        raise RuntimeError(
+            f"No CO2 budget of {ct} whose bound could be moved. Set `co2_constraint` "
+            "to `regional`, so that `add_co2limit` writes one per country."
+        )
+
+        if ct != "DE":
+            logger.error(
+                f"CO2 budget for countries other than `DE` is not yet supported. Found country {ct}. Please check the config file."
+            )
 
         lhs = []
 
@@ -647,8 +658,6 @@ def add_national_co2_budgets(n, snakemake, national_co2_budgets, investment_year
         lhs.append((n.model["Link-p"].loc[sns, outgoing_CH4] * 0.198 * weights).sum())
 
         lhs = sum(lhs)
-
-        cname = f"co2_limit-{ct}{suffix}"
 
         n.model.add_constraints(
             lhs <= limit,
