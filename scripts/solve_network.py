@@ -1594,8 +1594,9 @@ if __name__ == "__main__":
         TerminationCondition.infeasible,
         TerminationCondition.infeasible_or_unbounded,
     ]:
-        logger.info(f"Infeasibilities:\n{n.model.format_infeasibilities()}")
-        raise RuntimeError(f"Solving status '{status}'. Infeasibilities computed.")
+        logger.info("Possible infeasible. Skipping IIS calculation to safe time.")
+        # logger.info(f"Infeasibilities:\n{n.model.format_infeasibilities()}")
+        # raise RuntimeError(f"Solving status '{status}'. Infeasibilities computed.")
 
     if status != SolverStatus.ok:
         raise RuntimeError(
