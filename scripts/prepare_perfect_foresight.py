@@ -169,6 +169,9 @@ def concat_networks(
     previous_year = None
     for year, network_path in zip(years, network_paths):
         network = pypsa.Network(network_path)
+        # a grid that is expanded trades its lines for links below, so the rating a
+        # period gives them is read off while they are still lines
+        periodic.setdefault(("Line", "s_max_pu"), {})[year] = network.lines.s_max_pu
         adjust_electricity_grid(network, year, years)
 
         # a potential is the one of a year while `e_sum_max` and `e_sum_min` limit
@@ -263,6 +266,21 @@ def concat_networks(
             n.add("GlobalConstraint", constraints.index, **constraints)
 
         previous_year = year
+
+    # only the base year contributes an asset every period shares, so one it switched
+    # off because it is not built yet would never enter the pathway. Whether it runs in
+    # a period is `get_active_assets`' to say, which holds it out until its build year
+    for component in n.components:
+        static = component.static
+        if not {"active", "build_year"}.issubset(static.columns):
+            continue
+        planned = ~static.active & (static.build_year > years[0])
+        if planned.any():
+            logger.info(
+                f"{planned.sum()} {component.name}s are built over the horizon rather "
+                f"than in {years[0]} and enter the pathway with their build year"
+            )
+            static.loc[planned, "active"] = True
 
     # an asset every period shares keeps the static of the first one, so what changes
     # between the horizons is written as the profile the periods make of it
