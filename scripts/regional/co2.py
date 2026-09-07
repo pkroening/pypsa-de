@@ -23,7 +23,9 @@ logger = logging.getLogger(__name__)
 NATIONAL_CO2_LIMIT: str = "co2_atmosphere_national"
 
 
-CO2_LIMIT_PREFIX: str = "CO2Limit"
+# The name pypsa-de gives the budget it writes for Germany, so that a country
+# whose budget comes from either side is read the same way downstream
+CO2_LIMIT_PREFIX: str = "co2_limit"
 
 
 def national_co2_limit_name(country: str) -> str:
@@ -38,9 +40,9 @@ def national_co2_limit_name(country: str) -> str:
     Returns
     -------
     str
-        Name of its GlobalConstraint, e.g. "CO2Limit_DE"
+        Name of its GlobalConstraint, e.g. "co2_limit-DE"
     """
-    return f"{CO2_LIMIT_PREFIX}_{country}"
+    return f"{CO2_LIMIT_PREFIX}-{country}"
 
 
 def build_co2_expression(n: pypsa.Network) -> LinearExpression:
@@ -117,7 +119,7 @@ def add_national_co2_limits(n: pypsa.Network) -> None:
         )
 
     for name, glc in glcs.iterrows():
-        country = name.removeprefix(f"{CO2_LIMIT_PREFIX}_")
+        country = name.removeprefix(f"{CO2_LIMIT_PREFIX}-")
         period = glc["investment_period"]
         if n.has_investment_periods:
             country = country.removesuffix(f"-{int(period)}")
