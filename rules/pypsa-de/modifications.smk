@@ -29,7 +29,7 @@ rule build_exogenous_mobility_data:
     log:
         logs("build_exogenous_mobility_data_{clusters}_{planning_horizons}.log"),
     resources:
-        mem_mb=1000,
+        mem_mb=get_memory(1000),
     params:
         reference_scenario=config_provider("pypsa-de", "reference_scenario"),
         planning_horizons=config_provider("scenario", "planning_horizons"),
@@ -90,7 +90,7 @@ rule prepare_district_heating_subnodes:
             "regions_onshore_base-restricted_s_{clusters}.geojson"
         ),
     resources:
-        mem_mb=20000,
+        mem_mb=get_memory(20000),
     params:
         district_heating=config_provider("sector", "district_heating"),
         baseyear=config_provider("scenario", "planning_horizons", 0),
@@ -136,7 +136,7 @@ rule add_district_heating_subnodes:
             else []
         ),
     resources:
-        mem_mb=10000,
+        mem_mb=get_memory(10000),
     params:
         district_heating=config_provider("sector", "district_heating"),
         baseyear=config_provider("scenario", "planning_horizons", 0),
@@ -172,7 +172,7 @@ rule modify_district_heat_share:
     log:
         logs("modify_district_heat_share_{clusters}_{planning_horizons}.log"),
     resources:
-        mem_mb=1000,
+        mem_mb=get_memory(1000),
     params:
         district_heating=config_provider("sector", "district_heating"),
     script:
@@ -219,7 +219,7 @@ rule modify_prenetwork:
         RESULTS
         + "logs/modify_prenetwork_base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}.log",
     resources:
-        mem_mb=4000,
+        mem_mb=get_memory(4000),
     params:
         efuel_export_ban=config_provider("solving", "constraints", "efuel_export_ban"),
         enable_kernnetz=config_provider("wasserstoff_kernnetz", "enable"),
@@ -279,7 +279,7 @@ rule modify_brownfield:
         RESULTS
         + "logs/modify_brownfield_base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.log",
     resources:
-        mem_mb=4000,
+        mem_mb=get_memory(4000),
     params:
         planning_horizons=config_provider("scenario", "planning_horizons"),
         coal_ban=config_provider("coal_generation_ban"),
@@ -305,7 +305,7 @@ rule modify_existing_heating:
     log:
         logs("modify_existing_heating.log"),
     resources:
-        mem_mb=1000,
+        mem_mb=get_memory(1000),
     script:
         scripts("pypsa-de/modify_existing_heating.py")
 
@@ -329,7 +329,7 @@ rule build_existing_chp_de:
     log:
         logs("build_existing_chp_de_{clusters}.log"),
     resources:
-        mem_mb=4000,
+        mem_mb=get_memory(4000),
     params:
         district_heating_subnodes=config_provider(
             "sector", "district_heating", "subnodes"
@@ -351,7 +351,7 @@ rule modify_industry_production:
     log:
         logs("modify_industry_production_{planning_horizons}.log"),
     resources:
-        mem_mb=1000,
+        mem_mb=get_memory(1000),
     params:
         reference_scenario=config_provider("pypsa-de", "reference_scenario"),
     script:

@@ -44,7 +44,7 @@ rule export_ariadne_variables:
     log:
         RESULTS + "logs/export_ariadne_variables.log",
     resources:
-        mem_mb=16000,
+        mem_mb=get_memory(16000),
     params:
         planning_horizons=config_provider("scenario", "planning_horizons"),
         hours=config_provider("clustering", "temporal", "resolution_sector"),
@@ -72,7 +72,7 @@ rule export_dynamic_variables:
     log:
         RESULTS + "logs/export_dynamic_variables.log",
     resources:
-        mem_mb=8000,
+        mem_mb=get_memory(8000),
     params:
         planning_horizons=config_provider("scenario", "planning_horizons"),
     script:
@@ -93,7 +93,7 @@ rule export_nuts_variables:
     log:
         RESULTS + "logs/export_nuts_variables.log",
     resources:
-        mem_mb=8000,
+        mem_mb=get_memory(8000),
     params:
         planning_horizons=config_provider("scenario", "planning_horizons"),
     script:
@@ -163,7 +163,7 @@ rule plot_hydrogen_network_incl_kernnetz:
         )
     threads: 2
     resources:
-        mem_mb=10000,
+        mem_mb=get_memory(10000),
     params:
         plotting=config_provider("plotting"),
         foresight=config_provider("foresight"),
@@ -207,7 +207,7 @@ rule plot_ariadne_report:
     log:
         RESULTS + "logs/plot_ariadne_report.log",
     resources:
-        mem_mb=32000,
+        mem_mb=get_memory(32000),
     params:
         planning_horizons=config_provider("scenario", "planning_horizons"),
         plotting=config_provider("plotting"),

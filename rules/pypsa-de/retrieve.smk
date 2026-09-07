@@ -13,7 +13,7 @@ if config["pypsa-de"]["use_internal_db"]:
             log:
                 "logs/retrieve_ariadne_database_internal_primary.log",
             resources:
-                mem_mb=1000,
+                mem_mb=get_memory(1000),
             params:
                 source="internal",
             script:
@@ -30,7 +30,7 @@ else:
             log:
                 "logs/retrieve_ariadne_database_primary.log",
             resources:
-                mem_mb=1000,
+                mem_mb=get_memory(1000),
             params:
                 source="primary",
             script:
@@ -48,7 +48,7 @@ else:
             log:
                 "logs/retrieve_ariadne_database_archive.log",
             resources:
-                mem_mb=1000,
+                mem_mb=get_memory(1000),
             params:
                 source="archive",
                 version=ARIADNE_DATABASE["version"],
