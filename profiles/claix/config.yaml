@@ -68,14 +68,10 @@ prioritize:
 set-resources:
   # Partitions with higher memory for solving:
   solve_sector_network_myopic:
-    threads: 32
     slurm_partition: c23mm
   solve_sector_network_myopic_mga:
-    threads: 32
     slurm_partition: c23mm
   solve_sector_network_perfect:
-    threads: 32
     slurm_partition: c23mm
   solve_sector_network_perfect_mga:
-    threads: 32
     slurm_partition: c23mm
