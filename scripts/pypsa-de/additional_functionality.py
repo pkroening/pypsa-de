@@ -938,25 +938,20 @@ def add_decentral_heat_budgets(n, decentral_heat_budgets, investment_year):
             limit = budget_dict[ct][investment_year] * 1e6
 
             logger.info(
-                f"Limiting decentral {asset_type} electricity consumption in country {ct} to {limit} MWh.",
+                f"Limiting decentral {asset_type} energy consumption in country {ct} to {limit} MWh.",
             )
             ct_assets = assets[assets.str.startswith(ct)]
 
-            lhs = []
-
-            if set(ct_assets).issubset(n.links_t.efficiency.index):
-                efficiency = n.links_t.efficiency.loc[ct_assets]
-            else:
-                efficiency = n.links.loc[ct_assets, "efficiency"]
-
-            # For heatpumps the bus0 is heat and bus1 is electricity -> multiply by efficiency and by -1
-            lhs.append(
-                (
-                    -1 * n.model["Link-p"].loc[sns, ct_assets] * efficiency * weights
-                ).sum()
+            # A heat pump runs from its heat bus to its electricity bus and the other
+            # two run the other way round, so what they draw reads `-p * efficiency`
+            # for the one and `p` for the other
+            heat_at_bus0 = (
+                n.links.bus0[ct_assets].map(n.buses.carrier).str.contains("heat")
             )
+            factor = -n.get_switchable_as_dense("Link", "efficiency", sns, ct_assets)
+            factor.loc[:, ~heat_at_bus0] = 1.0
 
-            lhs = sum(lhs)
+            lhs = (n.model["Link-p"].loc[sns, ct_assets] * factor * weights).sum()
             cname = f"decentral_{asset_type}_limit-{ct}{suffix}"
             if cname in n.global_constraints.index:
                 logger.warning(
