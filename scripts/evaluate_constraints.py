@@ -19,6 +19,12 @@ the nodal prices. The bounds of the components are not among them, see
 Every multiplier is reported twice: as the solver left it, on the scale of whatever the
 run optimizes, and divided by the multiplier of the near optimal cost row, which puts it
 back into currency, see `near_optimal_mu`. The two are the same on a cost optimal run.
+
+A nodal price stands for a whole carrier here, one row per bus and snapshot, so it is
+averaged over the energy its bus carries and the ranking goes by that mean rather than
+by the most extreme row of the group: the balance of a bus that trades nothing is
+degenerate and carries whatever multiplier the solver happened to leave, which used to
+head the ranking. The energy the group is weighed by is reported beside it.
 """
 
 import logging
@@ -35,7 +41,9 @@ logger = logging.getLogger(__name__)
 ACTIVE_TOLERANCE: float = 1e-6
 
 
-def summarize_duals(duals: np.ndarray) -> dict[str, float]:
+def summarize_duals(
+    duals: np.ndarray, weights: np.ndarray | None = None
+) -> dict[str, float]:
     """
     Reduce the multipliers of a group of rows to how hard the group binds.
 
@@ -43,21 +51,34 @@ def summarize_duals(duals: np.ndarray) -> dict[str, float]:
     ----------
     duals : np.ndarray
         Multiplier per row of the group
+    weights : np.ndarray | None
+        What a row is worth to the mean, broadcast against `duals`. Left out, every row
+        counts the same; a group whose weights are all zero has no mean.
 
     Returns
     -------
     dict[str, float]
         Number of rows, number of active ones, the largest multiplier by magnitude and
-        the mean over the active rows
+        the weighted mean over the active rows
     """
-    duals = duals[~np.isnan(duals)]
-    active = duals[np.abs(duals) > ACTIVE_TOLERANCE]
+    duals = np.asarray(duals, dtype=float)
+    if weights is None:
+        weights = np.ones_like(duals)
+    weights = np.broadcast_to(weights, duals.shape)
+
+    known = ~np.isnan(duals)
+    duals, weights = duals[known], weights[known]
+    active = np.abs(duals) > ACTIVE_TOLERANCE
 
     return {
         "constraints": duals.size,
-        "active": active.size,
+        "active": int(active.sum()),
         "mu_max": duals[np.abs(duals).argmax()] if duals.size else np.nan,
-        "mu_mean": active.mean() if active.size else np.nan,
+        "mu_mean": (
+            np.average(duals[active], weights=weights[active])
+            if weights[active].sum()
+            else np.nan
+        ),
     }
 
 
@@ -109,9 +130,19 @@ def nodal_price_duals(n: pypsa.Network) -> dict[tuple[str, str], dict[str, float
         return {}
 
     carriers = n.buses["carrier"].reindex(prices.columns).fillna("")
+    energy = (
+        n.statistics.supply(groupby="bus")
+        .groupby("bus")
+        .sum()
+        .reindex(prices.columns)
+        .fillna(0.0)
+    )
 
     return {
-        ("Bus-nodal_balance", carrier): summarize_duals(prices[members].to_numpy())
+        ("Bus-nodal_balance", carrier): summarize_duals(
+            prices[members].to_numpy(), energy[members].to_numpy()
+        )
+        | {"energy": energy[members].sum()}
         for carrier, members in prices.columns.to_series().groupby(carriers)
     }
 
@@ -143,7 +174,7 @@ def evaluate_constraints(n: pypsa.Network) -> pd.DataFrame:
         ["mu_max", "mu_mean"]
     ].to_numpy() / near_optimal_mu(n)
 
-    return constraints.sort_values("mu_max", key=abs, ascending=False)
+    return constraints.sort_values("mu_mean", key=abs, ascending=False)
 
 
 if __name__ == "__main__":
