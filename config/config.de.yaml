@@ -415,29 +415,29 @@ solving:
   # runtime: 12h
   # mem_mb: 70000 #30000 is OK for 22 nodes, 365H; 140000 for 22 nodes 3H; 400000 for 44 nodes 3H
   options:
-    transmission_losses: true
+    # transmission_losses: true
     custom_extra_functionality: "../scripts/pypsa-de/additional_functionality.py"
     # assign_all_duals: true # clashes with custom constraints in mga
-    skip_iterations: true # settings for post-discretization: false
-    min_iterations: 1 # settings for post-discretization: 1
-    max_iterations: 1 # settings for post-discretization: 1
-    post_discretization:
-      enable: true
-      line_unit_size: 1698
-      line_threshold: 0.25
-      link_unit_size:
-        DC: 1000
-        gas pipeline: 1500
-        gas pipeline new: 1500
-        H2 pipeline: 4700
-        H2 pipeline retrofitted: 4700
-      link_threshold:
-        DC: 0.3
-        gas pipeline: 0.3
-        gas pipeline new: 0.3
-        H2 pipeline: 0.05
-        H2 pipeline retrofitted: 0.05
-      fractional_last_unit_size: true
+    # skip_iterations: true # settings for post-discretization: false
+    # min_iterations: 1 # settings for post-discretization: 1
+    # max_iterations: 1 # settings for post-discretization: 1
+    # post_discretization:
+    #   enable: true
+    #   line_unit_size: 1698
+    #   line_threshold: 0.25
+    #   link_unit_size:
+    #     DC: 1000
+    #     gas pipeline: 1500
+    #     gas pipeline new: 1500
+    #     H2 pipeline: 4700
+    #     H2 pipeline retrofitted: 4700
+    #   link_threshold:
+    #     DC: 0.3
+    #     gas pipeline: 0.3
+    #     gas pipeline new: 0.3
+    #     H2 pipeline: 0.05
+    #     H2 pipeline retrofitted: 0.05
+    #   fractional_last_unit_size: true
   constraints:
     # The default CO2 budget uses the KSG targets, and the non CO2 emissions from the REMIND model in the KN2045_Mix scenario
     co2_budget_national:
