@@ -48,9 +48,16 @@ def fix_new_boiler_profiles(n):
     boiler_loads = n.links.loc[decentral_boilers, "bus1"]
     boiler_loads = boiler_loads[boiler_loads.isin(n.loads_t.p_set.columns)]
     decentral_boilers = boiler_loads.index
-    boiler_profiles_pu = n.loads_t.p_set[boiler_loads].div(
-        n.loads_t.p_set[boiler_loads].max(), axis=1
-    )
+
+    # `cluster_heat_buses` merges the residential and the services side of a decentral
+    # heat system, summing their demand but keeping one of the two profiles, so the
+    # profile is taken from the demand the two will share
+    def merged(bus):
+        return bus.replace("residential ", "").replace("services ", "")
+
+    demand = n.loads_t.p_set[boiler_loads.unique()].T.groupby(merged).sum().T
+    demand = demand[boiler_loads.map(merged)]
+    boiler_profiles_pu = demand.div(demand.max(), axis=1)
     boiler_profiles_pu.columns = decentral_boilers
 
     for attr in ["p_min_pu", "p_max_pu"]:
