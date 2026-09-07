@@ -112,6 +112,11 @@ scenario:
   - 2045
   - 2050
 
+  slack:
+  - 0.025
+  - 0.050
+  - 0.100
+
   alternative_objectives:
   # Costs
   - min-capex
@@ -196,11 +201,6 @@ scenario:
   # - min-imports_net_total_ELEQ
   # - min-imports_net_carrier_ELEQ_fossil
   # - min-imports_net_carrier_ELEQ_synfuel
-
-  slack:
-  - 0.025
-  - 0.050
-  - 0.100
 
 mga:
   # Linear increase over planning_horizons to prevent strong leaning early designs and infeasibilities
