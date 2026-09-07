@@ -13,6 +13,7 @@ import logging
 
 import pypsa
 from linopy import LinearExpression
+from pypsa.optimization.expressions import StatisticExpressionsAccessor
 
 from scripts.regional.components import country_grouper
 from scripts.regional.split import group_expression_by_country
@@ -45,12 +46,39 @@ def national_co2_limit_name(country: str) -> str:
     return f"{CO2_LIMIT_PREFIX}-{country}"
 
 
+class _ExpressionsByName(StatisticExpressionsAccessor):
+    """
+    `n.optimize.expressions` whose `bus_carrier` filter selects by name.
+
+    pypsa selects by position on the first dimension, which is `period` rather than
+    `name` once the snapshots of a perfect foresight network are aggregated.
+    """
+
+    def _filter_bus_carrier(
+        self,
+        n: pypsa.Network,
+        c: str,
+        port: str,
+        bus_carrier: str | None,
+        obj: LinearExpression,
+    ) -> LinearExpression:
+        if bus_carrier is None:
+            return obj
+        buses = n.c[c].static.loc[obj.indexes["name"], f"bus{port}"]
+        mask = buses.map(n.c.buses.static.carrier).eq(bus_carrier)
+        return obj.sel(name=buses.index[mask])
+
+
 def build_co2_expression(n: pypsa.Network) -> LinearExpression:
     """
     Build the net CO2 emissions of the network as a linear expression.
 
     What the emitting links put into the atmosphere, less what direct
     air capture and biogenic capture take back out again.
+
+    Only the ports on a co2 bus enter the grouping: grouping every port of every
+    link first pads each group to the largest one over all snapshots, which is
+    what exhausts the memory of a full-resolution perfect foresight run.
 
     Parameters
     ----------
@@ -68,15 +96,13 @@ def build_co2_expression(n: pypsa.Network) -> LinearExpression:
     try:
         # aligns port efficiencies off the static frame and the active assets
         links.static = static[static["active"]]
-        balance = n.optimize.expressions.energy_balance(
-            components=["Link"], groupby=[country_grouper, "bus_carrier"]
+        return _ExpressionsByName(n).energy_balance(
+            components=["Link"],
+            groupby=[country_grouper, "bus_carrier"],
+            bus_carrier="co2",
         )
     finally:
         links.static = static
-
-    groups = balance.indexes["group"]
-
-    return balance.sel(group=groups[groups.get_level_values("bus_carrier") == "co2"])
 
 
 def add_national_co2_limits(n: pypsa.Network) -> None:
