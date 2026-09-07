@@ -301,6 +301,7 @@ def add_carbon_constraint(n: pypsa.Network, snapshots: pd.DatetimeIndex) -> None
     glcs = n.global_constraints.query('type == "co2_atmosphere"')
     if glcs.empty:
         return
+    logger.info("Adding carbon constraint per investment period")
     for name, glc in glcs.iterrows():
         carattr = glc.carrier_attribute
         emissions = n.carriers.query(f"{carattr} != 0")[carattr]
@@ -876,6 +877,7 @@ def add_TES_energy_to_power_ratio_constraints(n: pypsa.Network) -> None:
     RuntimeError
         If the TES storage and charger indices do not align.
     """
+    logger.info("Adding TES energy-to-power ratio constraints")
     indices_charger_p_nom_extendable = n.links.index[
         n.links.index.str.contains("water tanks charger|water pits charger")
         & n.links.p_nom_extendable
@@ -940,6 +942,7 @@ def add_TES_charger_ratio_constraints(n: pypsa.Network) -> None:
     RuntimeError
         If the charger and discharger indices do not align.
     """
+    logger.info("Adding TES charger ratio constraints")
     indices_charger_p_nom_extendable = n.links.index[
         n.links.index.str.contains(
             "water tanks charger|water pits charger|aquifer thermal energy storage charger"
@@ -992,6 +995,7 @@ def add_battery_constraints(n):
     if not n.links.p_nom_extendable.any():
         return
 
+    logger.info("Adding battery charger-discharger constraints")
     discharger_bool = n.links.index.str.contains("battery discharger")
     charger_bool = n.links.index.str.contains("battery charger")
 
@@ -1011,6 +1015,7 @@ def add_lossy_bidirectional_link_constraints(n):
     if not n.links.p_nom_extendable.any() or not any(n.links.get("reversed", [])):
         return
 
+    logger.info("Adding lossy bidirectional link constraints")
     carriers = n.links.loc[n.links.reversed, "carrier"].unique()  # noqa: F841
     backwards = n.links.query(
         "carrier in @carriers and p_nom_extendable and reversed and active"
@@ -1081,6 +1086,7 @@ def add_pipe_retrofit_constraint(n):
     """
     if "reversed" not in n.links.columns:
         n.links["reversed"] = False
+    logger.info("Adding pipe retrofit constraint")
     gas_pipes_i = n.links.query(
         "carrier == 'gas pipeline' and p_nom_extendable and ~reversed and active"
     ).index
@@ -1111,6 +1117,7 @@ def add_flexible_egs_constraint(n):
     Upper bounds the charging capacity of the geothermal reservoir according to
     the well capacity.
     """
+    logger.info("Adding flexible geothermal constraint")
     well_index = n.links.loc[n.links.carrier == "geothermal heat"].index
     storage_index = n.storage_units.loc[
         n.storage_units.carrier == "geothermal heat"
@@ -1133,7 +1140,7 @@ def add_import_limit_constraint(n: pypsa.Network, sns: pd.DatetimeIndex):
     A quota is the one of a year, so a pathway holds every investment period to its
     own rather than letting the horizon shift the imports between them.
     """
-
+    logger.info("Adding import limit constraint")
     import_links = n.links.loc[n.links.carrier.str.contains("import")].index
     import_gens = n.generators.loc[n.generators.carrier.str.contains("import")].index
 
@@ -1176,6 +1183,7 @@ def add_co2_atmosphere_constraint(n, snapshots):
 
     if glcs.empty:
         return
+    logger.info("Adding CO2 atmosphere constraint")
     for name, glc in glcs.iterrows():
         carattr = glc.carrier_attribute
         emissions = n.carriers.query(f"{carattr} != 0")[carattr]
@@ -1281,6 +1289,7 @@ def extra_functionality(
         module_name = os.path.splitext(os.path.basename(source_path))[0]
         module = importlib.import_module(module_name)
         custom_extra_functionality = getattr(module, module_name)
+        logger.info(f"Adding custom extra functionality {module_name}")
         custom_extra_functionality(n, snapshots, snakemake)  # pylint: disable=E0601
 
 

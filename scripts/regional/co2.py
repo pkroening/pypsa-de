@@ -134,6 +134,7 @@ def add_national_co2_limits(n: pypsa.Network) -> None:
     if glcs.empty:
         return
 
+    logger.info(f"Adding national CO2 limits for {len(glcs)} budgets")
     emissions = group_expression_by_country(build_co2_expression(n))
 
     stranded = emissions.pop("", None)
