@@ -14,8 +14,8 @@ partitions:
     max_mem_mb_per_cpu: 5210
     max_runtime: 00-12:00:00
     max_threads: 96
-  # To few nodes -> long waiting time
-  # c23ml:
-  #   max_mem_mb_per_cpu: 10560
-  #   max_runtime: 30-00:00:00
-  #   max_threads: 96
+  # Few nodes -> long waiting time
+  c23ml:
+    max_mem_mb_per_cpu: 10560
+    max_runtime: 30-00:00:00
+    max_threads: 96

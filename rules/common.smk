@@ -213,7 +213,7 @@ def memory(w):
 
 
 def get_memory(base_memory: int | Callable, partition: str = "c23ms"):
-    mem_per_core = {"c23ms": 2540, "c23mm": 5210}  # MiB
+    mem_per_core = {"c23ms": 2540, "c23mm": 5210, "c23ml": 10560}  # MiB
     if partition not in mem_per_core:
         raise ValueError(f"Partition {partition} is not supported by get_memory().")
     mem_per_core = mem_per_core[partition]
