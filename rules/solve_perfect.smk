@@ -54,6 +54,14 @@ rule add_existing_baseyear:
         scripts("add_existing_baseyear.py")
 
 
+def input_profile_tech_perfect(w):
+    return {
+        f"profile_{tech}": resources("profile_{clusters}_" + tech + ".nc")
+        for tech in config_provider("electricity", "renewable_carriers")(w)
+        if tech != "hydro"
+    }
+
+
 def input_network_year(w):
     regional = (
         "_regional" if config_provider("sector", "regionalise_eu_buses")(w) else ""
@@ -68,6 +76,7 @@ def input_network_year(w):
 rule prepare_perfect_foresight:
     input:
         unpack(input_network_year),
+        unpack(input_profile_tech_perfect),
         brownfield_network=lambda w: (
             resources("networks/base_s_{clusters}_{opts}_{sector_opts}_")
             + "{}_brownfield.nc".format(
@@ -87,6 +96,9 @@ rule prepare_perfect_foresight:
         mem_mb=get_memory(10000),
     params:
         costs=config_provider("costs"),
+        snapshots=config_provider("snapshots"),
+        drop_leap_day=config_provider("enable", "drop_leap_day"),
+        carriers=config_provider("electricity", "renewable_carriers"),
     message:
         "Preparing data for perfect foresight optimization for {wildcards.clusters} clusters, {wildcards.opts} electric options and {wildcards.sector_opts} sector options"
     script:

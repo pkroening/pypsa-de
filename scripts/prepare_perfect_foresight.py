@@ -18,6 +18,7 @@ from scripts._helpers import (
     set_scenario_config,
     update_config_from_wildcards,
 )
+from scripts.add_brownfield import adjust_renewable_profiles
 from scripts.add_electricity import sanitize_carriers
 from scripts.add_existing_baseyear import add_build_year_to_new_assets
 
@@ -138,7 +139,11 @@ def adjust_electricity_grid(n: pypsa.Network, year: int, years: list[int]) -> No
 
 
 def concat_networks(
-    years: list[int], network_paths: list[str], social_discountrate: float
+    years: list[int],
+    network_paths: list[str],
+    social_discountrate: float,
+    profiles: object,
+    profile_params: dict,
 ) -> pypsa.Network:
     """
     Concat given pypsa networks and add build years.
@@ -151,6 +156,11 @@ def concat_networks(
         List of paths to network files for each investment period
     social_discountrate : float
         Social discount rate per unit
+    profiles : object
+        Input files holding one renewable profile per technology and turbine year
+    profile_params : dict
+        `snapshots`, `drop_leap_day` and `carriers`, as `adjust_renewable_profiles`
+        reads them
 
     Returns
     -------
@@ -169,6 +179,12 @@ def concat_networks(
     previous_year = None
     for year, network_path in zip(years, network_paths):
         network = pypsa.Network(network_path)
+        if year != years[0]:
+            # the vintage a period builds runs on the turbine of its own year, which
+            # only `add_brownfield` reads and a perfect run does not pass through. The
+            # base year keeps the earliest one, which `add_electricity` gave it
+            adjust_renewable_profiles(network, profiles, profile_params, year)
+
         # a grid that is expanded trades its lines for links below, so the rating a
         # period gives them is read off while they are still lines
         periodic.setdefault(("Line", "s_max_pu"), {})[year] = network.lines.s_max_pu
@@ -395,7 +411,17 @@ if __name__ == "__main__":
     network_paths = [snakemake.input.brownfield_network] + [
         snakemake.input[f"network_{year}"] for year in years[1:]
     ]
-    n = concat_networks(years, network_paths, social_discountrate)
+    n = concat_networks(
+        years,
+        network_paths,
+        social_discountrate,
+        snakemake.input,
+        {
+            "snapshots": snakemake.params.snapshots,
+            "drop_leap_day": snakemake.params.drop_leap_day,
+            "carriers": snakemake.params.carriers,
+        },
+    )
 
     # adjust stores to multi period investment
     adjust_stores(n)
