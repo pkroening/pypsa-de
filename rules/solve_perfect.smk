@@ -108,7 +108,7 @@ rule prepare_perfect_foresight:
 rule solve_sector_network_perfect:
     input:
         network=resources(
-            "networks/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years.nc"
+            "networks/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years_final.nc"
         ),
         co2_totals_name=resources("co2_totals.csv"),
         energy_totals=resources("energy_totals.csv"),
@@ -162,7 +162,7 @@ rule solve_sector_network_perfect:
 rule solve_sector_network_perfect_mga:
     input:
         network=resources(
-            "networks/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years.nc"
+            "networks/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years_final.nc"
         ),
         co2_totals_name=resources("co2_totals.csv"),
         energy_totals=resources("energy_totals.csv"),

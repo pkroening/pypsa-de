@@ -293,6 +293,31 @@ rule modify_brownfield:
         scripts("pypsa-de/modify_brownfield.py")
 
 
+rule modify_perfect:
+    input:
+        network=resources(
+            "networks/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years.nc"
+        ),
+    output:
+        network=resources(
+            "networks/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years_final.nc"
+        ),
+    log:
+        logs("modify_perfect/base_s_{clusters}_{opts}_{sector_opts}.log"),
+    benchmark:
+        benchmarks("modify_perfect/base_s_{clusters}_{opts}_{sector_opts}")
+    threads: 1
+    resources:
+        mem_mb=get_memory(10000),
+    params:
+        coal_ban=config_provider("coal_generation_ban"),
+        nuclear_ban=config_provider("nuclear_generation_ban"),
+    message:
+        "Adjusting the pathway to PyPSA-DE specifications for {wildcards.clusters} clusters, {wildcards.opts} electric options and {wildcards.sector_opts} sector options"
+    script:
+        scripts("pypsa-de/modify_perfect.py")
+
+
 ruleorder: modify_industry_production > build_industrial_production_per_country_tomorrow
 
 
