@@ -4,6 +4,10 @@
 
 # Development started based on <https://github.com/koen-vg/eu-hydrogen>
 
+# Timestamps, to read the python log against the memory log
+logging:
+  format: "%(asctime)s %(levelname)s:%(name)s:%(message)s"
+
 run:
   prefix: "mga"
   name:
