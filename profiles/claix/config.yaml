@@ -62,6 +62,8 @@ slurm-partition-config: partitions.yaml
 prioritize:
 - solve_sector_network_myopic
 - solve_sector_network_myopic_mga
+- solve_sector_network_perfect
+- solve_sector_network_perfect_mga
 
 set-resources:
   # Partitions with higher memory for solving:
@@ -69,5 +71,11 @@ set-resources:
     threads: 32
     slurm_partition: c23mm
   solve_sector_network_myopic_mga:
+    threads: 32
+    slurm_partition: c23mm
+  solve_sector_network_perfect:
+    threads: 32
+    slurm_partition: c23mm
+  solve_sector_network_perfect_mga:
     threads: 32
     slurm_partition: c23mm
