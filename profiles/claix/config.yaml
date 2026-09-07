@@ -19,7 +19,7 @@ keep-going: true
 # https://snakemake.github.io/snakemake-plugin-catalog/plugins/executor/slurm.html
 executor: slurm
 
-slurm-jobname-prefix: pypsa-eur
+slurm-jobname-prefix: pypsa-de
 
 # Maximum number of simultaneously running jobs.
 # https://help.itc.rwth-aachen.de/service/rhr4fjjutttf/article/d99e9f242bdb48eaa1c63c45e84fc32f/
