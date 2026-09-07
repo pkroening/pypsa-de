@@ -1,6 +1,7 @@
 import logging
 import sys
 
+import numpy as np
 import pandas as pd
 from xarray import DataArray
 
@@ -9,9 +10,53 @@ from scripts.prepare_sector_network import determine_emission_sectors
 logger = logging.getLogger(__name__)
 
 
+def investment_years(n, snakemake):
+    """The years the constraints are read for, one per investment period."""
+    if n.has_investment_periods:
+        return [int(period) for period in n.investment_periods]
+    return [int(snakemake.wildcards.planning_horizons[-4:])]
+
+
+def period_snapshots(n, investment_year):
+    """The snapshots one investment year is measured over."""
+    if not n.has_investment_periods:
+        return n.snapshots
+    sns = n.snapshots[n.snapshots.get_level_values("period") == investment_year]
+    # slicing drops the name, and linopy names the dimension of a variable by it
+    sns.name = n.snapshots.name
+    return sns
+
+
+def period_of(n, investment_year):
+    """
+    The period a constraint belongs to, which `split_perfect_foresight` reads to keep
+    it in the network of its own period and to bring its dual back onto the annual
+    scale. A myopic run holds one period and leaves it unset.
+    """
+    return investment_year if n.has_investment_periods else np.nan
+
+
+def period_suffix(n, investment_year):
+    """
+    Tells the constraint of one period from those of another, where a run holds
+    several. A myopic run holds one and keeps the names it always had.
+    """
+    return f"-{investment_year}" if n.has_investment_periods else ""
+
+
 def add_capacity_limits(n, investment_year, limits_capacity, sense="maximum"):
+    suffix = period_suffix(n, investment_year)
+
     for c in n.iterate_components(limits_capacity):
         logger.info(f"Adding {sense} constraints for {c.list_name}")
+
+        # Every vintage still standing in this period counts towards its limit, and
+        # none that is retired or not yet built
+        active = (
+            c.get_active_assets(investment_year)
+            if n.has_investment_periods
+            else c.static.active
+        )
 
         attr = "e" if c.name == "Store" else "p"
         units = "MWh or tCO2" if c.name == "Store" else "MW"
@@ -34,12 +79,10 @@ def add_capacity_limits(n, investment_year, limits_capacity, sense="maximum"):
                 )  # exclude solar thermal
 
                 existing_index = c.static.index[
-                    valid_components & ~c.static[attr + "_nom_extendable"]
+                    valid_components & ~c.static[attr + "_nom_extendable"] & active
                 ]
                 extendable_index = c.static.index[
-                    valid_components
-                    & c.static[attr + "_nom_extendable"]
-                    & c.static.active
+                    valid_components & c.static[attr + "_nom_extendable"] & active
                 ]
 
                 if extendable_index.empty:
@@ -58,7 +101,7 @@ def add_capacity_limits(n, investment_year, limits_capacity, sense="maximum"):
 
                 lhs = nom.sum()
 
-                cname = f"capacity_{sense}-{ct}-{c.name}-{carrier.replace(' ', '-')}"
+                cname = f"capacity_{sense}-{ct}-{c.name}-{carrier.replace(' ', '-')}{suffix}"
 
                 if cname in n.global_constraints.index:
                     logger.warning(
@@ -86,6 +129,7 @@ def add_capacity_limits(n, investment_year, limits_capacity, sense="maximum"):
                         sense="<=",
                         type="",
                         carrier_attribute="",
+                        investment_period=period_of(n, investment_year),
                     )
 
                 elif sense == "minimum":
@@ -100,6 +144,7 @@ def add_capacity_limits(n, investment_year, limits_capacity, sense="maximum"):
                         sense=">=",
                         type="",
                         carrier_attribute="",
+                        investment_period=period_of(n, investment_year),
                     )
                 else:
                     logger.error("sense {sense} not recognised")
@@ -111,6 +156,10 @@ def add_production_limits(n, investment_year, limits_production, sense="maximum"
     assert limits_production.keys() == {"Link"}, (
         "limits_production only supports Link components"
     )
+
+    sns = period_snapshots(n, investment_year)
+    weights = n.snapshot_weightings.generators.loc[sns]
+    suffix = period_suffix(n, investment_year)
 
     for carrier in limits_production["Link"]:
         for ct in limits_production["Link"][carrier]:
@@ -127,12 +176,10 @@ def add_production_limits(n, investment_year, limits_production, sense="maximum"
             )
             efficiency = n.links.loc[valid_components, "efficiency"]
             lhs = (
-                n.model["Link-p"].loc[:, efficiency.index]
-                * n.snapshot_weightings.generators
-                * efficiency
+                n.model["Link-p"].loc[sns, efficiency.index] * weights * efficiency
             ).sum()
 
-            cname = f"production_{sense}-{ct}-Link-{carrier.replace(' ', '-')}"
+            cname = f"production_{sense}-{ct}-Link-{carrier.replace(' ', '-')}{suffix}"
 
             if cname in n.global_constraints.index:
                 logger.warning(
@@ -152,6 +199,7 @@ def add_production_limits(n, investment_year, limits_production, sense="maximum"
                     sense="<=",
                     type="",
                     carrier_attribute="",
+                    investment_period=period_of(n, investment_year),
                 )
             elif sense == "minimum":
                 n.model.add_constraints(
@@ -165,6 +213,7 @@ def add_production_limits(n, investment_year, limits_production, sense="maximum"
                     sense=">=",
                     type="",
                     carrier_attribute="",
+                    investment_period=period_of(n, investment_year),
                 )
             else:
                 logger.error("sense {sense} not recognised")
@@ -175,6 +224,9 @@ def add_power_limits(n, investment_year, limits_power_max):
     """
     " Restricts the maximum inflow/outflow of electricity from/to a country.
     """
+
+    sns = period_snapshots(n, investment_year)
+    suffix = period_suffix(n, investment_year)
 
     def add_pos_neg_aux_variables(n, idx, var_name, infix):
         """
@@ -189,16 +241,16 @@ def add_power_limits(n, investment_year, limits_power_max):
         infix : str
             A string used to create unique names for the auxiliary variables and constraints.
         """
-        var = n.model[var_name].sel({"name": idx})
+        var = n.model[var_name].loc[sns, idx]
         aux_pos = n.model.add_variables(
             name=f"{var_name}-{infix}-aux-pos",
             lower=0,
-            coords=[n.snapshots, idx],
+            coords=[sns, idx],
         )
         aux_neg = n.model.add_variables(
             name=f"{var_name}-{infix}-aux-neg",
             upper=0,
-            coords=[n.snapshots, idx],
+            coords=[sns, idx],
         )
         n.model.add_constraints(
             aux_pos >= var,
@@ -237,19 +289,19 @@ def add_power_limits(n, investment_year, limits_power_max):
         # define auxiliary variables for positive and negative parts of line and link flows
 
         incoming_lines_aux_pos, incoming_lines_aux_neg = add_pos_neg_aux_variables(
-            n, incoming_lines.index, "Line-s", f"incoming-{ct}"
+            n, incoming_lines.index, "Line-s", f"incoming-{ct}{suffix}"
         )
 
         outgoing_lines_aux_pos, outgoing_lines_aux_neg = add_pos_neg_aux_variables(
-            n, outgoing_lines.index, "Line-s", f"outgoing-{ct}"
+            n, outgoing_lines.index, "Line-s", f"outgoing-{ct}{suffix}"
         )
 
         incoming_links_aux_pos, incoming_links_aux_neg = add_pos_neg_aux_variables(
-            n, incoming_links.index, "Link-p", f"incoming-{ct}"
+            n, incoming_links.index, "Link-p", f"incoming-{ct}{suffix}"
         )
 
         outgoing_links_aux_pos, outgoing_links_aux_neg = add_pos_neg_aux_variables(
-            n, outgoing_links.index, "Link-p", f"outgoing-{ct}"
+            n, outgoing_links.index, "Link-p", f"outgoing-{ct}{suffix}"
         )
         # To constraint the absolute values of imports and exports, we have to sum the
         # corresponding positive and negative flows separately, using the auxiliary variables
@@ -268,11 +320,19 @@ def add_power_limits(n, investment_year, limits_power_max):
             - incoming_lines_aux_neg
         ).sum(dim="name") / 10
 
-        n.model.add_constraints(import_lhs <= lim / 10, name=f"Power-import-limit-{ct}")
-        n.model.add_constraints(export_lhs <= lim / 10, name=f"Power-export-limit-{ct}")
+        n.model.add_constraints(
+            import_lhs <= lim / 10, name=f"Power-import-limit-{ct}{suffix}"
+        )
+        n.model.add_constraints(
+            export_lhs <= lim / 10, name=f"Power-export-limit-{ct}{suffix}"
+        )
 
 
 def h2_import_limits(n, investment_year, limits_volume_max):
+    sns = period_snapshots(n, investment_year)
+    weights = n.snapshot_weightings.generators.loc[sns]
+    suffix = period_suffix(n, investment_year)
+
     for ct in limits_volume_max["h2_import"]:
         limit = limits_volume_max["h2_import"][ct][investment_year] * 1e6
 
@@ -293,16 +353,12 @@ def h2_import_limits(n, investment_year, limits_volume_max):
             & (n.links.bus1.str[:2] != ct)
         ]
 
-        incoming_p = (
-            n.model["Link-p"].loc[:, incoming] * n.snapshot_weightings.generators
-        ).sum()
-        outgoing_p = (
-            n.model["Link-p"].loc[:, outgoing] * n.snapshot_weightings.generators
-        ).sum()
+        incoming_p = (n.model["Link-p"].loc[sns, incoming] * weights).sum()
+        outgoing_p = (n.model["Link-p"].loc[sns, outgoing] * weights).sum()
 
         lhs = incoming_p - outgoing_p
 
-        cname = f"H2_import_limit-{ct}"
+        cname = f"H2_import_limit-{ct}{suffix}"
 
         n.model.add_constraints(lhs <= limit, name=f"GlobalConstraint-{cname}")
 
@@ -319,11 +375,12 @@ def h2_import_limits(n, investment_year, limits_volume_max):
             sense="<=",
             type="",
             carrier_attribute="",
+            investment_period=period_of(n, investment_year),
         )
 
         logger.info("Adding H2 export ban")
 
-        cname = f"H2_export_ban-{ct}"
+        cname = f"H2_export_ban-{ct}{suffix}"
 
         n.model.add_constraints(lhs >= 0, name=f"GlobalConstraint-{cname}")
 
@@ -340,15 +397,20 @@ def h2_import_limits(n, investment_year, limits_volume_max):
             sense=">=",
             type="",
             carrier_attribute="",
+            investment_period=period_of(n, investment_year),
         )
 
 
 def electricity_import_limits(n, investment_year, limits_volume_max):
+    sns = period_snapshots(n, investment_year)
+    weights = n.snapshot_weightings.generators.loc[sns]
+    suffix = period_suffix(n, investment_year)
+
     for ct in limits_volume_max["electricity_import"]:
         limit = limits_volume_max["electricity_import"][ct][investment_year] * 1e6
 
         if limit < 0:
-            limit *= n.snapshot_weightings.generators.sum() / 8760
+            limit *= weights.sum() / 8760
 
         logger.info(f"limiting electricity imports in {ct} to {limit / 1e6} TWh/a")
 
@@ -378,23 +440,15 @@ def electricity_import_limits(n, investment_year, limits_volume_max):
             & n.links.active
         ]
 
-        incoming_line_p = (
-            n.model["Line-s"].loc[:, incoming_line] * n.snapshot_weightings.generators
-        ).sum()
-        outgoing_line_p = (
-            n.model["Line-s"].loc[:, outgoing_line] * n.snapshot_weightings.generators
-        ).sum()
+        incoming_line_p = (n.model["Line-s"].loc[sns, incoming_line] * weights).sum()
+        outgoing_line_p = (n.model["Line-s"].loc[sns, outgoing_line] * weights).sum()
 
-        incoming_link_p = (
-            n.model["Link-p"].loc[:, incoming_link] * n.snapshot_weightings.generators
-        ).sum()
-        outgoing_link_p = (
-            n.model["Link-p"].loc[:, outgoing_link] * n.snapshot_weightings.generators
-        ).sum()
+        incoming_link_p = (n.model["Link-p"].loc[sns, incoming_link] * weights).sum()
+        outgoing_link_p = (n.model["Link-p"].loc[sns, outgoing_link] * weights).sum()
 
         lhs = (incoming_link_p - outgoing_link_p) + (incoming_line_p - outgoing_line_p)
 
-        cname = f"Electricity_import_limit-{ct}"
+        cname = f"Electricity_import_limit-{ct}{suffix}"
 
         n.model.add_constraints(lhs <= limit, name=f"GlobalConstraint-{cname}")
 
@@ -411,6 +465,7 @@ def electricity_import_limits(n, investment_year, limits_volume_max):
             sense="<=",
             type="",
             carrier_attribute="",
+            investment_period=period_of(n, investment_year),
         )
 
 
@@ -429,8 +484,10 @@ def add_national_co2_budgets(n, snakemake, national_co2_budgets, investment_year
 
     """
     logger.info("Adding national CO2 budgets")
-    nhours = n.snapshot_weightings.generators.sum()
-    nyears = nhours / 8760
+    sns = period_snapshots(n, investment_year)
+    weights = n.snapshot_weightings.generators.loc[sns]
+    suffix = period_suffix(n, investment_year)
+    nyears = weights.sum() / 8760
 
     sectors = determine_emission_sectors(n.config["sector"])
     energy_totals = pd.read_csv(snakemake.input.energy_totals, index_col=[0, 1])
@@ -474,13 +531,7 @@ def add_national_co2_budgets(n, snakemake, national_co2_budgets, investment_year
             else:
                 efficiency = n.links.loc[links, f"efficiency{port}"]
 
-            lhs.append(
-                (
-                    n.model["Link-p"].loc[:, links]
-                    * efficiency
-                    * n.snapshot_weightings.generators
-                ).sum()
-            )
+            lhs.append((n.model["Link-p"].loc[sns, links] * efficiency * weights).sum())
 
         # Aviation demand
         domestic_aviation = energy_totals.loc[
@@ -497,9 +548,9 @@ def add_national_co2_budgets(n, snakemake, national_co2_budgets, investment_year
         ]
         lhs.append(
             (
-                n.model["Link-p"].loc[:, aviation_links.index]
+                n.model["Link-p"].loc[sns, aviation_links.index]
                 * aviation_links.efficiency2
-                * n.snapshot_weightings.generators
+                * weights
             ).sum()
             * domestic_aviation_factor
         )
@@ -522,9 +573,9 @@ def add_national_co2_budgets(n, snakemake, national_co2_budgets, investment_year
         ]
         lhs.append(
             (
-                n.model["Link-p"].loc[:, shipping_links.index]
+                n.model["Link-p"].loc[sns, shipping_links.index]
                 * shipping_links.efficiency2
-                * n.snapshot_weightings.generators
+                * weights
             ).sum()
             * domestic_navigation_factor
         )
@@ -536,9 +587,9 @@ def add_national_co2_budgets(n, snakemake, national_co2_budgets, investment_year
         if not shipping_meoh_links.empty:  # no shipping methanol in 2025
             lhs.append(
                 (
-                    n.model["Link-p"].loc[:, shipping_meoh_links.index]
+                    n.model["Link-p"].loc[sns, shipping_meoh_links.index]
                     * shipping_meoh_links.efficiency2
-                    * n.snapshot_weightings.generators
+                    * weights
                 ).sum()
                 * domestic_navigation_factor
             )
@@ -552,20 +603,9 @@ def add_national_co2_budgets(n, snakemake, national_co2_budgets, investment_year
         outgoing_oil = n.links.index[n.links.index == f"{ct} renewable oil -> EU oil"]
 
         lhs.append(
-            (
-                -1
-                * n.model["Link-p"].loc[:, incoming_oil]
-                * 0.2571
-                * n.snapshot_weightings.generators
-            ).sum()
+            (-1 * n.model["Link-p"].loc[sns, incoming_oil] * 0.2571 * weights).sum()
         )
-        lhs.append(
-            (
-                n.model["Link-p"].loc[:, outgoing_oil]
-                * 0.2571
-                * n.snapshot_weightings.generators
-            ).sum()
-        )
+        lhs.append((n.model["Link-p"].loc[sns, outgoing_oil] * 0.2571 * weights).sum())
 
         incoming_methanol = n.links.index[
             n.links.index == f"EU methanol -> {ct} methanol"
@@ -582,17 +622,17 @@ def add_national_co2_budgets(n, snakemake, national_co2_budgets, investment_year
         lhs.append(
             (
                 -1
-                * n.model["Link-p"].loc[:, incoming_methanol]
+                * n.model["Link-p"].loc[sns, incoming_methanol]
                 * methanol_emissions
-                * n.snapshot_weightings.generators
+                * weights
             ).sum()
         )
 
         lhs.append(
             (
-                n.model["Link-p"].loc[:, outgoing_methanol]
+                n.model["Link-p"].loc[sns, outgoing_methanol]
                 * methanol_emissions
-                * n.snapshot_weightings.generators
+                * weights
             ).sum()
         )
 
@@ -601,25 +641,14 @@ def add_national_co2_budgets(n, snakemake, national_co2_budgets, investment_year
         outgoing_CH4 = n.links.index[n.links.index == f"{ct} renewable gas -> EU gas"]
 
         lhs.append(
-            (
-                -1
-                * n.model["Link-p"].loc[:, incoming_CH4]
-                * 0.198
-                * n.snapshot_weightings.generators
-            ).sum()
+            (-1 * n.model["Link-p"].loc[sns, incoming_CH4] * 0.198 * weights).sum()
         )
 
-        lhs.append(
-            (
-                n.model["Link-p"].loc[:, outgoing_CH4]
-                * 0.198
-                * n.snapshot_weightings.generators
-            ).sum()
-        )
+        lhs.append((n.model["Link-p"].loc[sns, outgoing_CH4] * 0.198 * weights).sum())
 
         lhs = sum(lhs)
 
-        cname = f"co2_limit-{ct}"
+        cname = f"co2_limit-{ct}{suffix}"
 
         n.model.add_constraints(
             lhs <= limit,
@@ -639,6 +668,7 @@ def add_national_co2_budgets(n, snakemake, national_co2_budgets, investment_year
             sense="<=",
             type="",
             carrier_attribute="",
+            investment_period=period_of(n, investment_year),
         )
 
 
@@ -691,10 +721,12 @@ def force_boiler_profiles_existing_per_load(n):
     n.loads["profile_factor_opt"] = 0.0
 
 
-def force_boiler_profiles_existing_per_boiler(n):
+def force_boiler_profiles_existing_per_boiler(n, investment_year):
     """
     This scales each boiler dispatch to be proportional to the load profile.
     """
+    sns = period_snapshots(n, investment_year)
+    suffix = period_suffix(n, investment_year)
 
     logger.info(
         "Forcing each existing boiler dispatch to be proportional to the load profile"
@@ -714,32 +746,38 @@ def force_boiler_profiles_existing_per_boiler(n):
     boiler_loads = n.links.loc[decentral_boilers, "bus1"]
     boiler_loads = boiler_loads[boiler_loads.isin(n.loads_t.p_set.columns)]
     decentral_boilers = boiler_loads.index
-    boiler_profiles_pu = n.loads_t.p_set[boiler_loads].div(
-        n.loads_t.p_set[boiler_loads].max(), axis=1
-    )
+    boiler_loads_t = n.loads_t.p_set.loc[sns, boiler_loads]
+    boiler_profiles_pu = boiler_loads_t.div(boiler_loads_t.max(), axis=1)
     boiler_profiles_pu.columns = decentral_boilers
     boiler_profiles = DataArray(
         boiler_profiles_pu.multiply(n.links.loc[decentral_boilers, "p_nom"], axis=1)
     )
 
-    # will be per unit
-    n.model.add_variables(coords=[decentral_boilers], name="Link-fixed_profile_scaling")
+    # will be per unit, and one scaling per period: a boiler retired halfway along a
+    # perfect foresight pathway is held to zero there, and sharing one scaling with the
+    # periods it does run in would carry that zero back over the whole pathway
+    name = f"Link-fixed_profile_scaling{suffix}"
+    n.model.add_variables(coords=[decentral_boilers], name=name)
 
     lhs = (
-        (1, n.model["Link-p"].loc[:, decentral_boilers]),
+        (1, n.model["Link-p"].loc[sns, decentral_boilers]),
         (
             -boiler_profiles,
-            n.model["Link-fixed_profile_scaling"],
+            n.model[name],
         ),
     )
 
-    n.model.add_constraints(lhs, "=", 0, "Link-fixed_profile_scaling")
+    n.model.add_constraints(lhs, "=", 0, name)
 
     # hack so that PyPSA doesn't complain there is nowhere to store the variable
-    n.links["fixed_profile_scaling_opt"] = 0.0
+    n.links[f"fixed_profile_scaling{suffix}_opt"] = 0.0
 
 
 def add_h2_derivate_limit(n, investment_year, limits_volume_max):
+    sns = period_snapshots(n, investment_year)
+    weights = n.snapshot_weightings.generators.loc[sns]
+    suffix = period_suffix(n, investment_year)
+
     for ct in limits_volume_max["h2_derivate_import"]:
         limit = limits_volume_max["h2_derivate_import"][ct][investment_year] * 1e6
 
@@ -773,16 +811,10 @@ def add_h2_derivate_limit(n, investment_year, limits_volume_max):
             "H2_derivate_oil_meoh_gas": [0, 1, 2],
         }
         for carrier, idx in carrier_idx_dict.items():
-            cname = f"{carrier}_import_limit-{ct}"
+            cname = f"{carrier}_import_limit-{ct}{suffix}"
 
-            incoming_p = (
-                n.model["Link-p"].loc[:, incoming[idx]]
-                * n.snapshot_weightings.generators
-            ).sum()
-            outgoing_p = (
-                n.model["Link-p"].loc[:, outgoing[idx]]
-                * n.snapshot_weightings.generators
-            ).sum()
+            incoming_p = (n.model["Link-p"].loc[sns, incoming[idx]] * weights).sum()
+            outgoing_p = (n.model["Link-p"].loc[sns, outgoing[idx]] * weights).sum()
 
             lhs = incoming_p - outgoing_p
 
@@ -801,12 +833,17 @@ def add_h2_derivate_limit(n, investment_year, limits_volume_max):
                 sense="<=",
                 type="",
                 carrier_attribute="",
+                investment_period=period_of(n, investment_year),
             )
 
     # Export bans on efuels are implemented in modify_prenetwork by restricting p_max_pu of the DE -> EU links
 
 
-def adapt_nuclear_output(n):
+def adapt_nuclear_output(n, investment_year):
+    sns = period_snapshots(n, investment_year)
+    weights = n.snapshot_weightings.generators.loc[sns]
+    suffix = period_suffix(n, investment_year)
+
     logger.info(
         "limiting german electricity generation from nuclear to 2020 value of 61 TWh"
     )
@@ -817,14 +854,14 @@ def adapt_nuclear_output(n):
     ]
 
     nuclear_gen = (
-        n.model["Link-p"].loc[:, nuclear_de_index]
+        n.model["Link-p"].loc[sns, nuclear_de_index]
         * n.links.loc[nuclear_de_index, "efficiency"]
-        * n.snapshot_weightings.generators
+        * weights
     ).sum()
 
     lhs = nuclear_gen
 
-    cname = "Nuclear_generation_limit-DE"
+    cname = f"Nuclear_generation_limit-DE{suffix}"
 
     n.model.add_constraints(lhs <= limit, name=f"GlobalConstraint-{cname}")
 
@@ -841,10 +878,15 @@ def adapt_nuclear_output(n):
         sense="<=",
         type="",
         carrier_attribute="",
+        investment_period=period_of(n, investment_year),
     )
 
 
 def add_decentral_heat_budgets(n, decentral_heat_budgets, investment_year):
+    sns = period_snapshots(n, investment_year)
+    weights = n.snapshot_weightings.generators.loc[sns]
+    suffix = period_suffix(n, investment_year)
+
     carrier_dict = {
         "heat_pump": [
             "rural air heat pump",
@@ -901,15 +943,12 @@ def add_decentral_heat_budgets(n, decentral_heat_budgets, investment_year):
             # For heatpumps the bus0 is heat and bus1 is electricity -> multiply by efficiency and by -1
             lhs.append(
                 (
-                    -1
-                    * n.model["Link-p"].loc[:, ct_assets]
-                    * efficiency
-                    * n.snapshot_weightings.generators
+                    -1 * n.model["Link-p"].loc[sns, ct_assets] * efficiency * weights
                 ).sum()
             )
 
             lhs = sum(lhs)
-            cname = f"decentral_{asset_type}_limit-{ct}"
+            cname = f"decentral_{asset_type}_limit-{ct}{suffix}"
             if cname in n.global_constraints.index:
                 logger.warning(
                     f"Global constraint {cname} already exists. Dropping and adding it again."
@@ -927,59 +966,67 @@ def add_decentral_heat_budgets(n, decentral_heat_budgets, investment_year):
                 sense="<=",
                 type="",
                 carrier_attribute="",
+                investment_period=period_of(n, investment_year),
             )
 
 
 def additional_functionality(n, snapshots, snakemake):
     logger.info("Adding Ariadne-specific functionality")
 
-    investment_year = int(snakemake.wildcards.planning_horizons[-4:])
     constraints = snakemake.params.solving["constraints"]
 
-    add_capacity_limits(
-        n, investment_year, constraints["limits_capacity_min"], "minimum"
-    )
+    # Every one of these bounds a year. A myopic solve holds the one its wildcard
+    # names; a perfect foresight solve holds them all at once, and each is read for
+    # the period it belongs to and bounds the snapshots of that period alone.
+    for investment_year in investment_years(n, snakemake):
+        logger.info(f"Adding constraints for {investment_year}")
 
-    add_capacity_limits(
-        n, investment_year, constraints["limits_capacity_max"], "maximum"
-    )
-
-    add_production_limits(
-        n, investment_year, constraints["limits_production_min"], "minimum"
-    )
-
-    add_production_limits(
-        n, investment_year, constraints["limits_production_max"], "maximum"
-    )
-
-    add_power_limits(n, investment_year, constraints["limits_power_max"])
-
-    if snakemake.wildcards.clusters != "1":
-        h2_import_limits(n, investment_year, constraints["limits_volume_max"])
-
-        electricity_import_limits(n, investment_year, constraints["limits_volume_max"])
-
-    add_h2_derivate_limit(n, investment_year, constraints["limits_volume_max"])
-
-    # force_boiler_profiles_existing_per_load(n)
-    force_boiler_profiles_existing_per_boiler(n)
-
-    if isinstance(constraints["co2_budget_national"], dict):
-        add_national_co2_budgets(
-            n,
-            snakemake,
-            constraints["co2_budget_national"],
-            investment_year,
-        )
-    else:
-        logger.warning("No national CO2 budget specified!")
-
-    if isinstance(constraints.get("decentral_heat_budgets"), dict):
-        add_decentral_heat_budgets(
-            n,
-            constraints["decentral_heat_budgets"],
-            investment_year,
+        add_capacity_limits(
+            n, investment_year, constraints["limits_capacity_min"], "minimum"
         )
 
-    if investment_year == 2020:
-        adapt_nuclear_output(n)
+        add_capacity_limits(
+            n, investment_year, constraints["limits_capacity_max"], "maximum"
+        )
+
+        add_production_limits(
+            n, investment_year, constraints["limits_production_min"], "minimum"
+        )
+
+        add_production_limits(
+            n, investment_year, constraints["limits_production_max"], "maximum"
+        )
+
+        add_power_limits(n, investment_year, constraints["limits_power_max"])
+
+        if snakemake.wildcards.clusters != "1":
+            h2_import_limits(n, investment_year, constraints["limits_volume_max"])
+
+            electricity_import_limits(
+                n, investment_year, constraints["limits_volume_max"]
+            )
+
+        add_h2_derivate_limit(n, investment_year, constraints["limits_volume_max"])
+
+        # force_boiler_profiles_existing_per_load(n)
+        force_boiler_profiles_existing_per_boiler(n, investment_year)
+
+        if isinstance(constraints["co2_budget_national"], dict):
+            add_national_co2_budgets(
+                n,
+                snakemake,
+                constraints["co2_budget_national"],
+                investment_year,
+            )
+        else:
+            logger.warning("No national CO2 budget specified!")
+
+        if isinstance(constraints.get("decentral_heat_budgets"), dict):
+            add_decentral_heat_budgets(
+                n,
+                constraints["decentral_heat_budgets"],
+                investment_year,
+            )
+
+        if investment_year == 2020:
+            adapt_nuclear_output(n, investment_year)
