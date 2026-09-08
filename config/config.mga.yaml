@@ -115,6 +115,9 @@ scenario:
   - max-usage_wind_off
   - max-usage_H2_El
 
+  # Land (weights -> features)
+  - min-land
+
   # Regional inequality (weights -> features)
   #   min-inequality_{quantity}_{denominator}_{quadratic|difference|R{range}}
   #     quantity     wind | wind_all | solar | land | investment
@@ -234,6 +237,24 @@ mga:
     #   where the scale of a neighbour reaches into the price
     electricity_import_share:
 
+    # Land claimed by wind and solar, in km²: the reciprocal of what a square kilometre
+    #   hosts, `renewable: <carrier>: capacity_per_sqkm`, restated here (pypsa-de sets
+    #   onshore wind to 1.4 MW/km², 0.7143). Rooftop PV claims roofs. Counts what the
+    #   run decides on, not what stands, like the capacities below.
+    land:
+      unit: km²
+      weights:
+        static:
+          Generator:
+            p_nom: &land_carriers
+              "onwind": 0.3333  # 3 MW/km²
+              # "offwind-ac" -> claims sea
+              # "offwind-dc"
+              # "offwind-float"
+              "solar": 0.1961  # 5.1 MW/km²
+              "solar-hsat": 0.2257  # 4.43 MW/km²
+              # "solar rooftop" -> claims roofs
+
     # Technology focus
     #   The capacity of a technology and its dispatch name the same carriers, so
     #   they are written down once
@@ -343,21 +364,11 @@ mga:
               "solar": 1
               "solar-hsat": 1
 
-    # - Land claimed by wind and solar, in km² per MW:
-    #   The potentials of the carriers overlap on the same land, so the share of its
-    #   potential a region claims is understated.
     inequality_land:
       weights:
         static:
           Generator:
-            p_nom:
-              "onwind": 0.3333  # 3 MW/km²
-              # "offwind-ac" -> claims sea
-              # "offwind-dc"
-              # "offwind-float"
-              "solar": 0.1961  # 5.1 MW/km²
-              "solar-hsat": 0.2257  # 4.43 MW/km²
-              # "solar rooftop" -> claims roofs
+            p_nom: *land_carriers
 
     # Imports (everything entering the country)
     #   The weights are defined once and read under every netting, which the name

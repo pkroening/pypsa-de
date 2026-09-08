@@ -22,6 +22,9 @@ from scripts.mga.units import magnitude, scale_label
         (6, None, "10⁶"),
         # Further than the prefixes reach, so the unit keeps its own magnitude
         (15, "MWh", "10¹⁵ MWh"),
+        # An area takes no prefix, the one it carries being squared
+        (3, "km²", "10³ km²"),
+        (0, "km²", "km²"),
     ],
 )
 def test_scale_label_states_one_magnitude(exponent, unit, expected):
