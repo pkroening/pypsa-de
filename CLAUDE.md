@@ -20,6 +20,11 @@ time, the regionalisation and the national CO2 budgets first.
 Changes to upstream Python scripts small and localized.
 Adapting existing rules of postprocessing and collection to the mga run is desired.
 Make changes in atomic steps and cycle back with the person.
+Check that an instruction makes sense and verify the intent behind it before acting on
+it. A question or a tentative thought ("I think we can probably reformulate this
+into ...?") asks for an assessment of the idea, not for the change: answer it, name
+what speaks against it, and implement only once the person has decided. Never start
+a large change straight after a question.
 
 Perfect foresight is not maintained: be cautious about the implementation.
 
