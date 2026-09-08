@@ -150,7 +150,7 @@ scenario:
   # - min-inequality_investment_industry_difference
 
   # Onshore wind
-  - min-inequality_wind_potential_quadratic # potential understated
+  # - min-inequality_wind_potential_quadratic # potential understated
   - min-inequality_wind_yield_quadratic
   - min-inequality_wind_capita_quadratic
   - min-inequality_wind_industry_quadratic
@@ -176,7 +176,7 @@ scenario:
   # - min-inequality_solar_industry_R1000   # not tuned
 
   # Land claimed by wind and solar
-  - min-inequality_land_potential_quadratic
+  # - min-inequality_land_potential_quadratic
   - min-inequality_land_yield_quadratic
   - min-inequality_land_capita_quadratic
   - min-inequality_land_industry_quadratic
