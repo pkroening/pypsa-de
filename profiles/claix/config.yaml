@@ -74,6 +74,6 @@ set-resources:
   solve_sector_network_myopic_mga:
     slurm_partition: c23mm
   solve_sector_network_perfect:
-    slurm_partition: c23ml
+    slurm_partition: c23mm
   solve_sector_network_perfect_mga:
     slurm_partition: c23ml

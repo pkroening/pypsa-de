@@ -58,10 +58,10 @@ clustering:
 
 solving:
   # High to not get killed, low to be queued higher and accounted fewer
-  # A full c23ml node for one measurement of the perfect solve: its factorisation passes
-  # 300 GB, the `Factor NZ` line of the solver log sizes the study
-  mem_mb: 950000
-  runtime: 59min
+  # A full c23mm node for one measurement of the perfect solve: the `Factor NZ` line of
+  # the solver log prints before the factorisation and sizes the study either way
+  mem_mb: 500000
+  runtime: 3h
   options:
     # Would perturb the near-optimal cost rows, and not by the same draw on both
     # sides: the bound is read off the cost-optimal network, the expression built here
