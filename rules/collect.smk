@@ -94,6 +94,18 @@ rule solve_sector_networks:
         "Collecting solved sector-coupled network files"
 
 
+rule solve_sector_networks_perfect:
+    input:
+        expand(
+            RESULTS
+            + "networks/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years{mga}.nc",
+            **scenario_wildcards("planning_horizons"),
+            run=config["run"]["name"],
+        ),
+    message:
+        "Collecting the solved perfect foresight networks, all years at once"
+
+
 def balance_map_paths(kind, w):
     """
     kind = "static" or "interactive"
