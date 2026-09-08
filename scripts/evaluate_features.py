@@ -242,7 +242,7 @@ if __name__ == "__main__":
             clusters="6",
             opts="",
             sector_opts="",
-            mga="_min-imports_net_carrier_PE_0.05",
+            mga="",
             configfiles=[
                 "config/config.mga.yaml",
                 "config/test/config.mga.yaml",
