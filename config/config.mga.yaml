@@ -54,8 +54,10 @@ clustering:
     resolution_sector: 730seg  # 365*2
 
 solving:
-  # High to not get killed, low to be queued higher
-  runtime: 12h
+  # A full c23ml node for one measurement of the perfect solve: its factorisation passes
+  # 300 GB, the `Factor NZ` line of the solver log sizes the study
+  mem_mb: 950000
+  runtime: 59min
   options:
     # Would perturb the near-optimal cost rows, and not by the same draw on both
     # sides: the bound is read off the cost-optimal network, the expression built here
