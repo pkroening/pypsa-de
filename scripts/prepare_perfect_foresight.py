@@ -144,6 +144,7 @@ def concat_networks(
     social_discountrate: float,
     profiles: object,
     profile_params: dict,
+    end_year: int | None = None,
 ) -> pypsa.Network:
     """
     Concat given pypsa networks and add build years.
@@ -161,6 +162,9 @@ def concat_networks(
     profile_params : dict
         `snapshots`, `drop_leap_day` and `carriers`, as `adjust_renewable_profiles`
         reads them
+    end_year : int | None
+        Year the pathway ends in, which the last period stands for the years up to;
+        without one it stands for as many years as the period before it
 
     Returns
     -------
@@ -172,8 +176,13 @@ def concat_networks(
     )
     n = pypsa.Network()
 
-    # the years a period stands for, the last one as many as the one before it
-    period_years = pd.Series(years, index=years).diff().shift(-1).ffill()
+    # the years a period stands for, the last one up to `end_year`
+    period_years = pd.Series(years, index=years).diff().shift(-1)
+    if end_year is not None:
+        if end_year <= years[-1]:
+            raise ValueError(f"The pathway ends in {end_year}, before {years[-1]}.")
+        period_years.iloc[-1] = end_year - years[-1]
+    period_years = period_years.ffill()
 
     periodic: dict[tuple[str, str], dict[int, pd.Series]] = {}
     previous_year = None
@@ -421,6 +430,7 @@ if __name__ == "__main__":
             "drop_leap_day": snakemake.params.drop_leap_day,
             "carriers": snakemake.params.carriers,
         },
+        end_year=snakemake.params.end_year,
     )
 
     # adjust stores to multi period investment
