@@ -27,6 +27,12 @@ logger = logging.getLogger(__name__)
 # What a share is taken per where its feature names none, see
 # `INEQUALITY_DENOMINATORS`
 POTENTIAL: str = "potential"
+# The energy that potential yields, the availability of every asset folded in on
+# both sides of the share, see `resource_hosted`
+RESOURCE: str = "resource"
+# The denominators a region hosts of the quantity itself, which a quantity hosting no
+# potential cannot be taken per, see `spread_against`
+HOSTED: tuple[str, ...] = (POTENTIAL, RESOURCE)
 
 
 def inequality_shares(
@@ -120,6 +126,7 @@ def inequality_shares(
                 .duplicated(subset=["bus", "carrier"])
                 .reindex(assets.index, fill_value=False)
             )
+            availability = mean_availability(n, component, attr, assets.index)
             if not np.isfinite(potential).all():
                 unlimited = list(potential.index[~np.isfinite(potential)])
                 raise ValueError(
@@ -139,6 +146,10 @@ def inequality_shares(
                         .values,
                         "weight": w.values,
                         "potential": (w * potential).where(~shared, 0.0).values,
+                        "yield": availability.values,
+                        "resource": (w * potential * availability)
+                        .where(~shared, 0.0)
+                        .values,
                         "extendable": extendable,
                     }
                 )
@@ -152,6 +163,9 @@ def inequality_shares(
 
     # A region measured against nothing carries no share and would only divide by zero
     shares = shares[shares["region"].map(against) > 0].copy()
+    if per == RESOURCE:
+        # What a capacity yields over what the region could, see `resource_hosted`
+        shares["weight"] *= shares["yield"]
     shares["weight"] /= shares["region"].map(against)
 
     return shares.set_index(["component", "attr", "name"])[columns]
@@ -227,6 +241,64 @@ def industrial_electricity(n: pypsa.Network) -> pd.Series:
     return drawn.groupby(regions.values).sum()
 
 
+def mean_availability(
+    n: pypsa.Network, component: str, attr: str, names: pd.Index
+) -> pd.Series:
+    """
+    What a unit of nominal capacity yields on average, per asset.
+
+    The per-unit availability over the snapshots, each weighted by what it stands for:
+    the capacity factor of a generator, one for a capacity that is always there. Read
+    off `p_max_pu` for `p_nom`, `e_max_pu` for `e_nom` and so on.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Network the assets belong to
+    component : str
+        Component class of the assets
+    attr : str
+        Nominal attribute the weights apply to
+    names : pd.Index
+        Assets to read
+
+    Returns
+    -------
+    pd.Series
+        Mean availability per unit of capacity, per asset
+    """
+    pu_attr = attr.replace("nom", "max_pu")
+    if pu_attr not in n.components[component].static:
+        return pd.Series(1.0, index=names)
+
+    pu = n.get_switchable_as_dense(component, pu_attr, inds=names)
+    weightings = pd.DataFrame(
+        {name: n.snapshot_weightings.generators for name in names}
+    )
+    if n.has_investment_periods:
+        # A vintage is read over the periods it stands in alone
+        standing = pd.DataFrame(
+            {
+                period: n.get_active_assets(component, period).reindex(
+                    names, fill_value=False
+                )
+                for period in n.investment_periods
+            }
+        ).T
+        weightings = weightings.where(
+            standing.reindex(pu.index.get_level_values(0)).set_axis(pu.index), 0.0
+        )
+
+    return (pu * weightings).sum() / weightings.sum()
+
+
+def resource_hosted(
+    n: pypsa.Network, population: pd.Series | None, shares: pd.DataFrame
+) -> pd.Series:
+    """The energy the potential a region hosts would yield, per region."""
+    return shares.groupby("region")["resource"].sum()
+
+
 def potential_hosted(
     n: pypsa.Network, population: pd.Series | None, shares: pd.DataFrame
 ) -> pd.Series:
@@ -261,6 +333,7 @@ INEQUALITY_DENOMINATORS: dict[
     str, Callable[[pypsa.Network, pd.Series | None, pd.DataFrame], pd.Series]
 ] = {
     POTENTIAL: potential_hosted,
+    RESOURCE: resource_hosted,
     "absolute": one_per_region,
     "capita": people_of_region,
     "industry": industry_of_region,
@@ -270,7 +343,13 @@ INEQUALITY_DENOMINATORS: dict[
 A feature is defined once and named once per denominator: `inequality_wind` carries the
 weights and `inequality_wind_potential`, `inequality_wind_capita` and the rest spread
 them over one of these, see `base_feature`. A feature naming none is measured against
-`POTENTIAL`, the potential of the region itself, a share of which is a share already."""
+`POTENTIAL`, the potential of the region itself, a share of which is a share already.
+`RESOURCE` is that potential with the availability of every asset folded in on both
+sides, the energy a region could yield rather than the capacity it could host, so that
+a megawatt counts by what it produces where the region is. The land the vintages of an
+asset share is valued at the yield of the one carrying its potential, the first, on
+either side of the optimization alike, so a region rebuilt with better turbines than
+its first vintage may read a share above one."""
 
 
 def spread_against(
@@ -300,10 +379,10 @@ def spread_against(
     pd.Series
         What the region is measured against, per region carrying a share
     """
-    if per == POTENTIAL:
+    if per in HOSTED:
         raise ValueError(
             f"The regions {list(regions)} host no potential of what is spread over "
-            "them, so it cannot be taken per potential."
+            f"them, so it cannot be taken per {per}."
         )
 
     against = INEQUALITY_DENOMINATORS[per](

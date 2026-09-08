@@ -9,7 +9,11 @@ feature says which: `inequality_wind_capita` is the weights of `inequality_wind`
 per head. Read here so that the objective and the measurement split a name alike.
 """
 
-from scripts.mga.features.inequality.shares import INEQUALITY_DENOMINATORS, POTENTIAL
+from scripts.mga.features.inequality.shares import (
+    HOSTED,
+    INEQUALITY_DENOMINATORS,
+    POTENTIAL,
+)
 
 INEQUALITY: str = "inequality"
 
@@ -86,8 +90,8 @@ def inequality_denominators(feature: str) -> list[str]:
 
     A quantity the mga config weights is spread over every denominator and named after
     each, see `INEQUALITY_DENOMINATORS`. The investment of a horizon hosts no potential
-    to be measured against, see `build_investment_shares`, and is spread over the
-    others.
+    to be measured against, nor the resource one yields, see `build_investment_shares`,
+    and is spread over the others.
 
     Parameters
     ----------
@@ -100,6 +104,6 @@ def inequality_denominators(feature: str) -> list[str]:
         Denominators the feature is spread over
     """
     if feature == INEQUALITY_INVESTMENT:
-        return [per for per in INEQUALITY_DENOMINATORS if per != POTENTIAL]
+        return [per for per in INEQUALITY_DENOMINATORS if per not in HOSTED]
 
     return list(INEQUALITY_DENOMINATORS)

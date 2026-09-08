@@ -122,9 +122,11 @@ scenario:
   #   min-inequality_{quantity}_{denominator}_{quadratic|difference|R{range}}
   #     quantity     wind | wind_all | solar | land | investment
   #     denominator  potential, per the potential the region hosts itself, a
-  #                  share in [0, 1]; absolute, over the regions as it stands;
+  #                  share in [0, 1]; resource, per the energy that potential
+  #                  yields, every asset counted by its capacity factor, a share
+  #                  in [0, 1] as well; absolute, over the regions as it stands;
   #                  capita, per head; industry, per the electricity industry
-  #                  draws. Investment hosts no potential and takes the others.
+  #                  draws. Investment hosts neither and takes the other three.
   #     _quadratic   minimises the sum of the squared differences between
   #                  the regions under the cost bound, a QP
   #     _difference  the sum of the absolute differences instead, an LP
@@ -148,9 +150,11 @@ scenario:
 
   # Onshore wind
   - min-inequality_wind_potential_quadratic # potential understated
+  - min-inequality_wind_resource_quadratic
   - min-inequality_wind_capita_quadratic
   - min-inequality_wind_industry_quadratic
   # - min-inequality_wind_potential_difference
+  # - min-inequality_wind_resource_difference
   # - min-inequality_wind_capita_difference
   # - min-inequality_wind_industry_difference
   # - min-inequality_wind_potential_R0.01 # not tuned
@@ -159,9 +163,11 @@ scenario:
 
   # # Solar
   # - min-inequality_solar_potential_quadratic
+  # - min-inequality_solar_resource_quadratic
   # - min-inequality_solar_capita_quadratic
   # - min-inequality_solar_industry_quadratic
   # - min-inequality_solar_potential_difference
+  # - min-inequality_solar_resource_difference
   # - min-inequality_solar_capita_difference
   # - min-inequality_solar_industry_difference
   # - min-inequality_solar_potential_R0.01  # not tuned
