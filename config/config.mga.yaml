@@ -145,7 +145,7 @@ scenario:
 
   # Investment
   - min-inequality_investment_capita_quadratic
-  - min-inequality_investment_industry_quadratic
+  # - min-inequality_investment_industry_quadratic
   # - min-inequality_investment_capita_difference
   # - min-inequality_investment_industry_difference
 
