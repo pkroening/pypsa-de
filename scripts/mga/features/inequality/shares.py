@@ -41,6 +41,7 @@ def inequality_shares(
     groupers: dict[str, pd.Series] | None = None,
     per: str = POTENTIAL,
     population: pd.Series | None = None,
+    period: int | None = None,
 ) -> pd.DataFrame:
     """
     Spread the carrier weights of the mga config over the regions a quantity is shared
@@ -85,6 +86,11 @@ def inequality_shares(
         Name of what a region is measured against, see `INEQUALITY_DENOMINATORS`
     population : pd.Series | None
         People per region, what the denominator spreading a quantity per head counts
+    period : int | None
+        Investment period the shares are read in, or None for the one horizon of the
+        network. A perfect foresight network holds every vintage of the pathway, and
+        only the ones standing in the period carry a share or the potential, so that
+        the objective is normalised the way the horizon is measured back
 
     Returns
     -------
@@ -114,6 +120,9 @@ def inequality_shares(
         for attr, carriers in (attrs or {}).items():
             w = carrier_weights(static, carriers).where(home, 0.0)
             w = w[w != 0]
+            if period is not None:
+                standing = n.get_active_assets(component, period)
+                w = w[standing.reindex(w.index, fill_value=False)]
             if w.empty:
                 continue
 
@@ -158,7 +167,7 @@ def inequality_shares(
         return pd.DataFrame(columns=columns)
 
     shares = pd.concat(entries, ignore_index=True)
-    against = INEQUALITY_DENOMINATORS[per](n, population, shares)
+    against = INEQUALITY_DENOMINATORS[per](n, population, shares, period)
 
     # A region measured against nothing carries no share and would only divide by zero
     shares = shares[shares["region"].map(against) > 0].copy()
@@ -207,7 +216,7 @@ def on_average_region(
     return against / against[against > 0].mean()
 
 
-def industrial_electricity(n: pypsa.Network) -> pd.Series:
+def industrial_electricity(n: pypsa.Network, period: int | None = None) -> pd.Series:
     """
     What industry draws from the grid in a year, per region.
 
@@ -220,6 +229,9 @@ def industrial_electricity(n: pypsa.Network) -> pd.Series:
     ----------
     n : pypsa.Network
         Network, solved or not
+    period : int | None
+        Investment period to read, or None for the one horizon of the network; what
+        industry draws moves along the pathway, so a horizon is measured against its own
 
     Returns
     -------
@@ -231,14 +243,20 @@ def industrial_electricity(n: pypsa.Network) -> pd.Series:
         return pd.Series(dtype=float)
 
     drawn = n.get_switchable_as_dense("Load", "p_set")[loads.index]
-    drawn = drawn.mul(n.snapshot_weightings.objective, axis=0).sum()
+    weightings = n.snapshot_weightings.objective
+    if period is not None:
+        drawn, weightings = drawn.loc[period], weightings.loc[period]
+    drawn = drawn.mul(weightings, axis=0).sum()
     regions = n.buses["location"].reindex(loads["bus"]).fillna(loads["bus"])
 
     return drawn.groupby(regions.values).sum()
 
 
 def yield_hosted(
-    n: pypsa.Network, population: pd.Series | None, shares: pd.DataFrame
+    n: pypsa.Network,
+    population: pd.Series | None,
+    shares: pd.DataFrame,
+    period: int | None = None,
 ) -> pd.Series:
     """
     The energy the potential a region hosts would yield a year, per region.
@@ -253,37 +271,52 @@ def yield_hosted(
 
 
 def potential_hosted(
-    n: pypsa.Network, population: pd.Series | None, shares: pd.DataFrame
+    n: pypsa.Network,
+    population: pd.Series | None,
+    shares: pd.DataFrame,
+    period: int | None = None,
 ) -> pd.Series:
     """The potential a region hosts of the carriers a feature weighs, per region."""
     return shares.groupby("region")["potential"].sum()
 
 
 def one_per_region(
-    n: pypsa.Network, population: pd.Series | None, shares: pd.DataFrame
+    n: pypsa.Network,
+    population: pd.Series | None,
+    shares: pd.DataFrame,
+    period: int | None = None,
 ) -> pd.Series:
     """One, which leaves a quantity spread over the regions as it stands, per region."""
     return pd.Series(1.0, index=pd.Index(shares["region"].unique(), name="region"))
 
 
 def people_of_region(
-    n: pypsa.Network, population: pd.Series | None, shares: pd.DataFrame
+    n: pypsa.Network,
+    population: pd.Series | None,
+    shares: pd.DataFrame,
+    period: int | None = None,
 ) -> pd.Series:
     """The people living in a region, over those of the average one, per region."""
     return on_average_region(population, shares["region"].unique(), "people")
 
 
 def industry_of_region(
-    n: pypsa.Network, population: pd.Series | None, shares: pd.DataFrame
+    n: pypsa.Network,
+    population: pd.Series | None,
+    shares: pd.DataFrame,
+    period: int | None = None,
 ) -> pd.Series:
     """What industry draws in a region, over that of the average one, per region."""
     return on_average_region(
-        industrial_electricity(n), shares["region"].unique(), "industrial demand"
+        industrial_electricity(n, period),
+        shares["region"].unique(),
+        "industrial demand",
     )
 
 
 INEQUALITY_DENOMINATORS: dict[
-    str, Callable[[pypsa.Network, pd.Series | None, pd.DataFrame], pd.Series]
+    str,
+    Callable[[pypsa.Network, pd.Series | None, pd.DataFrame, int | None], pd.Series],
 ] = {
     POTENTIAL: potential_hosted,
     YIELD: yield_hosted,
@@ -301,7 +334,11 @@ them over one of these, see `base_feature`. A feature naming none is measured ag
 
 
 def spread_against(
-    n: pypsa.Network, per: str, population: pd.Series | None, regions: pd.Index
+    n: pypsa.Network,
+    per: str,
+    population: pd.Series | None,
+    regions: pd.Index,
+    period: int | None = None,
 ) -> pd.Series:
     """
     What a quantity hosting no potential is measured against, per region.
@@ -321,6 +358,8 @@ def spread_against(
         People per region, what the quantity is taken per head by
     regions : pd.Index
         Regions the quantity is spread over
+    period : int | None
+        Investment period the quantity is read in, see `inequality_shares`
 
     Returns
     -------
@@ -334,7 +373,10 @@ def spread_against(
         )
 
     against = INEQUALITY_DENOMINATORS[per](
-        n, population, pd.DataFrame({"region": pd.Index(regions, name="region")})
+        n,
+        population,
+        pd.DataFrame({"region": pd.Index(regions, name="region")}),
+        period,
     )
 
     return against[against > 0]

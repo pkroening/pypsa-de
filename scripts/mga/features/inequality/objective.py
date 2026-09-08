@@ -40,18 +40,6 @@ def horizons_of(n: pypsa.Network) -> list:
     return list(n.investment_periods) if n.has_investment_periods else [None]
 
 
-def standing_in(
-    n: pypsa.Network, component: str, names: pd.Index, period
-) -> np.ndarray:
-    """Which of `names` stand in `period`, all of them where the network spans one."""
-    if period is None:
-        return np.ones(len(names), dtype=bool)
-
-    active = n.get_active_assets(component, period)
-
-    return active.reindex(names, fill_value=False).to_numpy()
-
-
 def over_horizons(by_horizon: list[LinearExpression], n: pypsa.Network):
     """Lay one expression per horizon out over the period dimension, see `horizons_of`."""
     if not n.has_investment_periods:
@@ -82,7 +70,8 @@ def build_weighted_shares(
     enters as a constant rather than being left out of the mean.
 
     A share is what a region carries in one horizon, so a perfect foresight run builds
-    one per investment period out of the assets standing in it, see `standing_in`. Read
+    one per investment period out of the assets standing in it, see
+    `inequality_shares`. Read
     over the pathway at once it would be neither: the vintages of an asset would add up
     as though they stood side by side, a retired one among them, and a region far ahead
     early would pass for even against one that catches up late.
@@ -107,14 +96,15 @@ def build_weighted_shares(
         decision of the horizon moves, see `dispersion_scale`
     """
     m = n.model
-    weights = inequality_shares(
-        n,
-        weights_config,
-        country,
-        per=parse_denominator(parse_feature(alternative_objective)),
-        population=population,
-    )
-    if weights.empty:
+    per = parse_denominator(parse_feature(alternative_objective))
+    frames = {
+        period: inequality_shares(
+            n, weights_config, country, per=per, population=population, period=period
+        )
+        for period in horizons_of(n)
+    }
+    regions = list(dict.fromkeys(r for f in frames.values() for r in f["region"]))
+    if not regions:
         raise ValueError(
             f"None of the weights of {alternative_objective} apply to a component "
             "of the network inside the country, or its regions hold none of what the "
@@ -122,18 +112,14 @@ def build_weighted_shares(
         )
 
     shares = {}
-    for region, group in weights.groupby("region"):
+    for region in regions:
         by_horizon = []
-        for period in horizons_of(n):
+        for period, weights in frames.items():
             expr = []
             const = 0.0
+            group = weights[weights["region"] == region]
             for (component, attr), assets in group.groupby(level=["component", "attr"]):
                 names = assets.index.get_level_values("name")
-                standing = standing_in(n, component, names, period)
-                if not standing.any():
-                    continue
-
-                names, assets = names[standing], assets[standing]
                 w = pd.Series(assets["weight"].values, index=names)
                 built = ~assets["extendable"].values
                 if built.any():
@@ -224,7 +210,22 @@ def build_investment_shares(
         ),
         n,
     )
-    against = spread_against(n, per, population, population.index)
+    # A horizon is measured against what its regions hold in it, and a region holding
+    # nothing in one of them carries no share
+    if n.has_investment_periods:
+        against = pd.DataFrame(
+            {
+                period: spread_against(n, per, population, population.index, period)
+                for period in n.investment_periods
+            }
+        ).dropna()
+        divisors = {
+            region: xr.DataArray(row.to_numpy(), dims=[PERIOD])
+            for region, row in against.iterrows()
+        }
+    else:
+        against = spread_against(n, per, population, population.index)
+        divisors = against.to_dict()
     if against.empty:
         raise ValueError(
             f"None of the regions {list(population.index)} holds what the investment "
@@ -232,16 +233,11 @@ def build_investment_shares(
         )
 
     shares = {}
-    for region, divisor in against.items():
+    for region, divisor in divisors.items():
         expr = capex.get(region, LinearExpression(None, n.model))
         shares[region] = (expr - installed_of(installed, region, n)) / divisor
 
-    carried = installed.reindex(against.index).fillna(0.0)
-    carried = (
-        carried.div(against, axis="index")
-        if carried.ndim == 2
-        else carried.div(against)
-    )
+    carried = installed.reindex(against.index).fillna(0.0).div(against)
 
     return shares, float(np.abs(carried.to_numpy()).mean())
 
