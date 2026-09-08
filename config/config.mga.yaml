@@ -139,26 +139,29 @@ scenario:
 
   # Investment per head
   - min-inequality_investment_quadratic
+  # - min-inequality_investment_difference
 
   # Onshore wind
   - min-inequality_wind_potential_quadratic
   - min-inequality_wind_capita_quadratic
-  # - min-inequality_wind_capita_difference
   - min-inequality_wind_industry_quadratic
+  # - min-inequality_wind_potential_difference
+  # - min-inequality_wind_capita_difference
+  # - min-inequality_wind_industry_difference
   # - min-inequality_wind_potential_R0.01 # not tuned
   # - min-inequality_wind_capita_R1000    # not tuned
   # - min-inequality_wind_industry_R1000  # not tuned
 
-  # Solar
+  # # Solar
   # - min-inequality_solar_potential_quadratic
-  # - min-inequality_solar_potential_R0.01  # not tuned
-
-  # Solar
-  # - potential?
   # - min-inequality_solar_capita_quadratic
-  # - min-inequality_solar_capita_R1000
   # - min-inequality_solar_industry_quadratic
-  # - min-inequality_solar_industry_R1000
+  # - min-inequality_solar_potential_difference
+  # - min-inequality_solar_capita_difference
+  # - min-inequality_solar_industry_difference
+  # - min-inequality_solar_potential_R0.01  # not tuned
+  # - min-inequality_solar_capita_R1000     # not tuned
+  # - min-inequality_solar_industry_R1000   # not tuned
 
   # Imports (weights -> features)
   #   min-imports_{netting}_{quantity}
