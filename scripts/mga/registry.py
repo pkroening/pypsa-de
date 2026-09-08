@@ -23,6 +23,8 @@ from scripts.mga.features.cost import cost_features
 from scripts.mga.features.imports import (
     IMPORT_NETTINGS,
     base_import_feature,
+    carries_imports,
+    import_weights_config,
     measures_imports,
     netted_feature,
 )
@@ -47,10 +49,6 @@ from scripts.mga.features.price import price_features
 from scripts.mga.features.weighted import weighted_contributions
 from scripts.mga.naming import parse_feature
 
-# A feature naming a part of another one, and the carriers it keeps of it
-SUBSET: str = "subset_of"
-CARRIERS: str = "carriers"
-
 COST_OBJECTIVES: tuple[str, ...] = cost.OBJECTIVES
 """The objectives read off the cost of the network, as the cost family names them."""
 
@@ -66,7 +64,7 @@ def defining_feature(features_config: dict, feature: str) -> str:
 
     One quantity is read several ways and named after the way it is read, so the
     weights are defined once and borrowed by every variant: `inequality_wind_capita`
-    and `imports_net_carrier_PE` carry the weights of `inequality_wind` and of
+    and `imports_PE_net_carrier` carry the weights of `inequality_wind` and of
     `imports_PE`. A name defined in its own right keeps them, so a variant may always
     override what it would otherwise borrow.
 
@@ -75,7 +73,7 @@ def defining_feature(features_config: dict, feature: str) -> str:
     features_config : dict
         Features of the mga config
     feature : str
-        Name of the feature, e.g. "imports_net_carrier_PE"
+        Name of the feature, e.g. "imports_PE_net_carrier"
 
     Returns
     -------
@@ -95,9 +93,9 @@ def carries_weights(spec: dict | None) -> bool:
     """
     Whether a feature of the mga config is defined by carrier weights.
 
-    A feature carries them itself or names the part of another one it keeps, see
-    `subset_weights`; one that carries neither is measured by a function reserving its
-    name, see `built_in_features`.
+    A feature carries them under `weights`, or names what enters the country, see
+    `carries_imports`; one that carries neither is measured by a function reserving
+    its name, see `built_in_features`.
 
     Parameters
     ----------
@@ -109,50 +107,7 @@ def carries_weights(spec: dict | None) -> bool:
     bool
         Whether the feature is measured from carrier weights
     """
-    spec = spec or {}
-
-    return "weights" in spec or SUBSET in spec
-
-
-def subset_weights(weights: dict, carriers: list[str]) -> dict:
-    """
-    Keep the carriers a feature names out of the weights it takes them from.
-
-    A feature measuring a part of a quantity writes down no number of its own: it names
-    the carriers it keeps and borrows what they weigh, so that a weight is written once
-    and every part of it stays worth the same. Where the feature it borrows from weights
-    a whole class rather than carriers of it, as an import feature weights every
-    connector crossing the border, the named carriers are what is left of that. A
-    carrier no component of a class carries falls away when the weights are spread, see
-    `carrier_weights`, so the names need not be told apart by the class holding them.
-
-    Parameters
-    ----------
-    weights : dict
-        Weights per component the subset is taken of
-    carriers : list[str]
-        Carriers the feature keeps
-
-    Returns
-    -------
-    dict
-        Weights per component, holding the named carriers alone
-    """
-    subset: dict = {}
-    for kind, components in (weights or {}).items():
-        for component, attrs in (components or {}).items():
-            for attr, named in (attrs or {}).items():
-                kept = (
-                    {c: w for c, w in named.items() if c in carriers}
-                    if named
-                    else dict.fromkeys(carriers, 1)
-                )
-                # An attribute left without a carrier is dropped rather than emptied,
-                # an empty one weighting the whole class the feature borrows from
-                if kept:
-                    subset.setdefault(kind, {}).setdefault(component, {})[attr] = kept
-
-    return subset
+    return "weights" in (spec or {}) or carries_imports(spec)
 
 
 def get_feature_weights(features_config: dict, feature: str) -> dict:
@@ -164,7 +119,7 @@ def get_feature_weights(features_config: dict, feature: str) -> dict:
     features_config : dict
         Features of the mga config
     feature : str
-        Name of the feature, e.g. "imports_net_carrier_PE"
+        Name of the feature, e.g. "imports_PE_net_carrier"
 
     Returns
     -------
@@ -179,10 +134,8 @@ def get_feature_weights(features_config: dict, feature: str) -> dict:
         )
 
     spec = features[name] or {}
-    if SUBSET in spec:
-        return subset_weights(
-            get_feature_weights(features, spec[SUBSET]), spec[CARRIERS]
-        )
+    if carries_imports(spec):
+        return import_weights_config(spec)
 
     return spec["weights"]
 
@@ -203,7 +156,7 @@ def get_objective_weights(mga_config: dict, alternative_objective: str) -> dict:
     mga_config : dict
         Configuration for mga study
     alternative_objective : str
-        Name of the alternate objective function, e.g. "min-imports_net_carrier_PE"
+        Name of the alternate objective function, e.g. "min-imports_PE_net_carrier"
 
     Returns
     -------

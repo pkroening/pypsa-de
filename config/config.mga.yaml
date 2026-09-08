@@ -177,7 +177,7 @@ scenario:
   # - min-inequality_land_industry_difference
 
   # Imports (weights -> features)
-  #   min-imports_{netting}_{quantity}
+  #   min-imports_{quantity}_{netting}
   #     netting  gross, counting every inflow on its own; net_carrier, netting
   #              the flows of one commodity against one another; net_total,
   #              netting every commodity against every other. Netting is taken
@@ -189,17 +189,17 @@ scenario:
   #   whichever one it is searched along.
 
   # Primary energy (PE)
-  # - min-imports_gross_PE
-  - min-imports_net_carrier_PE
-  # - min-imports_net_carrier_PE_fossil
-  # - min-imports_net_carrier_PE_electricity
-  # - min-imports_net_carrier_PE_synfuel
+  # - min-imports_PE_gross
+  - min-imports_PE_net_carrier
+  # - min-imports_PE_fossil_net_carrier
+  # - min-imports_PE_electricity_net_carrier
+  # - min-imports_PE_synfuel_net_carrier
 
   # Electricity equivalents (ELEQ)
-  # - min-imports_net_carrier_ELEQ
-  # - min-imports_net_total_ELEQ
-  # - min-imports_net_carrier_ELEQ_fossil
-  # - min-imports_net_carrier_ELEQ_synfuel
+  # - min-imports_ELEQ_net_carrier
+  # - min-imports_ELEQ_net_total
+  # - min-imports_ELEQ_fossil_net_carrier
+  # - min-imports_ELEQ_synfuel_net_carrier
 
 mga:
   # Linear increase over planning_horizons to prevent strong leaning early designs and infeasibilities
@@ -371,97 +371,87 @@ mga:
             p_nom: *land_carriers
 
     # Imports (everything entering the country)
-    #   The weights are defined once and read under every netting, which the name
-    #   of the objective spells out rather than the one below
+    #   `imports` counts what crosses the border, per commodity it arrives as, the
+    #   carrier of the bus a connector joins: AC takes the lines and the DC links, H2
+    #   every pipeline. `bought_outside` counts what the model buys outside, per
+    #   carrier of the generator or link standing for the world market. The parts are
+    #   defined first and the whole merges them, so a number is written down once, and
+    #   every quantity is measured under every netting, see `netting_groups`.
     # - Primary energy (PE)
-    imports_PE:
-      weights:
-        dynamic:
-          Generator:
-            p:
-              "oil primary": 1
-              "coal": 1
-              "lignite": 1
-              "gas": 1
-              "uranium": 1
-              "import H2": 1
-              "import NH3": 1
-          Link:
-            p:
-              # ignored, every crossing connector and every fuel bought outside
-          Line:
-            s:
-              # ignored
-
-    #   A part of a quantity names the carriers it keeps and borrows what they
-    #   weigh, so that a weight is written down once, see `subset_weights`
     imports_PE_electricity:
-      subset_of: imports_PE
-      carriers:
-      - AC
-      - DC
+      imports: &pe_electricity
+        "AC": 1
 
     imports_PE_fossil:
-      subset_of: imports_PE
-      carriers: &fossil_carriers
-      - oil primary
-      - coal
-      - lignite
-      - gas
-      - oil interface
-      - gas pipeline
+      imports: &pe_fossil_crossing
+        "gas": 1
+        "oil": 1
+      bought_outside: &pe_fossil_outside
+        "gas": 1
+        "gas primary": 1
+        "oil primary": 1
+        "coal": 1
+        "lignite": 1
+        "uranium": 1
 
     imports_PE_synfuel:
-      subset_of: imports_PE
-      carriers: &synfuel_carriers
-      - import H2
-      - import NH3
-      - H2 pipeline
-      - H2 pipeline retrofitted
-      - NH3 interface
-      - methanol interface
-      - import oil
-      - import methanol
-      - import gas
+      imports: &pe_synfuel_crossing
+        "H2": 1
+        "NH3": 1
+        "methanol": 1
+        "renewable gas": 1
+        "renewable oil": 1
+      bought_outside: &pe_synfuel_outside
+        "import H2": 1
+        "import NH3": 1
+        "import gas": 1
+        "import oil": 1
+        "import methanol": 1
+
+    imports_PE:
+      imports:
+        <<: [*pe_electricity, *pe_fossil_crossing, *pe_synfuel_crossing]
+      bought_outside:
+        <<: [*pe_fossil_outside, *pe_synfuel_outside]
 
     # - Electricity equivalents (ELEQ)
     #     Weights are the efficiency of each fuel's link into an AC bus
     #     Read off the 2040 costs halfway along the pathway.
-    imports_ELEQ:
-      weights:
-        dynamic:
-          Generator:
-            p:
-              "uranium": 0.326
-              "oil primary": 0.332  # weighted before refining, 0.350 * 0.949
-              "coal": 0.356
-              "lignite": 0.330
-              "gas": 0.590
-              "import H2": 0.500
-              "import NH3": 0.342
-          Link:
-            p:
-              "oil interface": 0.350
-              "gas pipeline": 0.590
-              "H2 pipeline": 0.500  # fuel cell
-              "H2 pipeline retrofitted": 0.500
-              "NH3 interface": 0.342  # cracker first: 0.6849 * 0.500
-              "methanol interface": 0.420  # OCGT methanol
-              "import oil": 0.350
-              "import methanol": 0.420
-              "import gas": 0.590
-              "DC": 1
-          Line:
-            s:
-              "AC": 1
+    imports_ELEQ_electricity:
+      imports: &eleq_electricity
+        "AC": 1
 
     imports_ELEQ_fossil:
-      subset_of: imports_ELEQ
-      carriers: *fossil_carriers
+      imports: &eleq_fossil_crossing
+        "gas": 0.590
+        "oil": 0.350
+      bought_outside: &eleq_fossil_outside
+        "gas": 0.590
+        "gas primary": 0.590
+        "oil primary": 0.332  # weighted before refining, 0.350 * 0.949
+        "coal": 0.356
+        "lignite": 0.330
+        "uranium": 0.326
 
     imports_ELEQ_synfuel:
-      subset_of: imports_ELEQ
-      carriers: *synfuel_carriers
+      imports: &eleq_synfuel_crossing
+        "H2": 0.500  # fuel cell
+        "NH3": 0.342  # cracker first: 0.6849 * 0.500
+        "methanol": 0.420  # OCGT methanol
+        "renewable gas": 0.590
+        "renewable oil": 0.350
+      bought_outside: &eleq_synfuel_outside
+        "import H2": 0.500
+        "import NH3": 0.342
+        "import gas": 0.590
+        "import oil": 0.350
+        "import methanol": 0.420
+
+    imports_ELEQ:
+      imports:
+        <<: [*eleq_electricity, *eleq_fossil_crossing, *eleq_synfuel_crossing]
+      bought_outside:
+        <<: [*eleq_fossil_outside, *eleq_synfuel_outside]
 
   # Spaces the explored near optimal pathways are looked at in, one list of features
   # each, see `projection_spaces`. A projection and a flexibility indicator are read

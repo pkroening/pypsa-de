@@ -18,7 +18,7 @@ from linopy.expressions import LinearExpression
 from scripts.mga.features.imports import (
     COMMODITY,
     GROSS,
-    import_direction,
+    import_weights,
     measures_imports,
     netting_groups,
     parse_netting,
@@ -26,7 +26,7 @@ from scripts.mga.features.imports import (
 from scripts.mga.labels import DYNAMIC, INDEX, STATIC
 from scripts.mga.periods import weigh_snapshots
 from scripts.mga.weights import carrier_weights, port_weights, solved_values
-from scripts.regional.components import get_cross_border_components, in_country
+from scripts.regional.components import in_country
 
 
 def objective_weights(
@@ -39,9 +39,9 @@ def objective_weights(
     """
     Spread the carrier weights of the mga config over the decision variables.
 
-    Import features weight the connectors crossing the border by their direction,
-    everything else weights components by their carrier. A fuel bought outside the
-    model crosses no border and is counted where it arrives, see `import_direction`.
+    An import feature is spread by its family, over the connectors crossing the border
+    and what is bought outside the model, see `import_weights`; everything else
+    weights components by their carrier.
 
     A weight on the flow at a port is moved over to the variable that flow follows and
     is scaled by the efficiency of the port, see `port_weights`. Weights meeting on the
@@ -65,7 +65,7 @@ def objective_weights(
     country : str | None
         Country the study is about, or None for a study without one
     imports : bool
-        Whether to count the connectors crossing the border by their direction
+        Whether the weights define what enters the country, see `import_weights`
     groupers : dict[str, pd.Series] | None
         Country per component of the classes grouped so far, extended in place
 
@@ -75,14 +75,15 @@ def objective_weights(
         Weight per component, keyed by attribute kind, component class and the variable
         the weight applies to
     """
+    if imports:
+        return import_weights(n, weights_config, country, groupers)
+
     unknown = set(weights_config) - {STATIC, DYNAMIC}
     if unknown:
         raise ValueError(
             f"Weights are split into the {STATIC} and {DYNAMIC} attributes of a "
             f"component, in the terms pypsa keeps them in, not into {sorted(unknown)}."
         )
-
-    cross_border = get_cross_border_components(country, n) if imports else {}
 
     weights = {}
     for kind in (STATIC, DYNAMIC):
@@ -91,21 +92,13 @@ def objective_weights(
             static = comp.static
             active = static.index.isin(comp.active_assets)
             home = in_country(n, component, country, groupers)
-            direction = (
-                import_direction(n, component, country, cross_border, groupers)
-                if kind == DYNAMIC and component in cross_border
-                else None
-            )
             for attr, carriers in (attrs or {}).items():
                 w = carrier_weights(static, carriers)
                 if kind == STATIC:
                     w = w.where(home & static.index.isin(comp.extendables), 0.0)
-                elif direction is not None:
-                    w = direction * (w if carriers else 1.0)
                 else:
-                    # Whatever is not a connector counts where it sits: the primary
-                    # energy a country buys for itself is an import, and the dispatch
-                    # of an asset is only part of a national objective inside the country
+                    # The dispatch of an asset is only part of a national objective
+                    # inside the country
                     w = w.where(home, 0.0)
 
                 w = w.where(active, 0.0)
@@ -202,7 +195,7 @@ def build_weighted_objective(
             expr = expr * weigh_snapshots(n)
         expr = expr * sense
 
-        groups = netting_groups(n, component, netting)
+        groups = netting_groups(n, component, netting, weights_config)
         if groups is None:
             terms.append(expr)
             continue
@@ -318,7 +311,7 @@ def weighted_contributions(
                 # an export counting against the group the way the objective nets it
                 groups = pd.concat(
                     {
-                        component: netting_groups(n, component, netting)
+                        component: netting_groups(n, component, netting, weights_config)
                         for component in flows.columns.unique(level=INDEX[0])
                     },
                     names=INDEX,

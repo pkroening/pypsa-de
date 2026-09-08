@@ -56,7 +56,7 @@ def parse_mga_wildcard(mga: str) -> tuple[str, str]:
     Parameters
     ----------
     mga : str
-        Wildcard of the run, e.g. "_min-imports_net_carrier_PE_0.05", empty for the cost optimal one
+        Wildcard of the run, e.g. "_min-imports_PE_net_carrier_0.05", empty for the cost optimal one
 
     Returns
     -------
@@ -105,12 +105,12 @@ def parse_feature(alternative_objective: str) -> str:
     Parameters
     ----------
     alternative_objective : str
-        Name of the alternate objective function, e.g. "min-imports_net_carrier_PE"
+        Name of the alternate objective function, e.g. "min-imports_PE_net_carrier"
 
     Returns
     -------
     str
-        Name of the feature, e.g. "imports_net_carrier_PE"
+        Name of the feature, e.g. "imports_PE_net_carrier"
     """
     feature = alternative_objective.split(sep="-", maxsplit=1)[-1]
 
