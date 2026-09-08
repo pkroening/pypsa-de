@@ -17,6 +17,8 @@ clustering:
     resolution_sector: 14seg
 
 scenario:
+  clusters:
+  - 22
   planning_horizons:
   - 2025
   - 2035
