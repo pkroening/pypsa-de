@@ -139,13 +139,15 @@ scenario:
 
   # Onshore wind
   - min-equality_wind_potential
-  # - min-equality_wind_potential_R0.01
   - min-equality_wind_capita
-  # - min-equality_wind_capita_R1000
   - min-equality_wind_industry
-  # - min-equality_wind_industry_R1000
+  # - min-equality_wind_potential_R0.01 # not tuned
+  # - min-equality_wind_capita_R1000    # not tuned
+  # - min-equality_wind_industry_R1000  # not tuned
+
+  # Solar
   # - min-equality_solar_potential
-  # - min-equality_solar_potential_R0.01
+  # - min-equality_solar_potential_R0.01  # not tuned
 
   # Solar
   # - potential?
