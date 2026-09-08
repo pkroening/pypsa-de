@@ -183,9 +183,9 @@ def objective_scale(n: pypsa.Network) -> float:
 
     An objective whose coefficients say nothing about the units its quantity is measured
     in is divided by the rate it changes at before it is solved, see
-    `build_equality_objective`, so that a share of it means the same as on an objective
-    naming a capacity. What is measured off the solved network is on the scale of the
-    quantity itself, so dividing it by this is what compares the two.
+    `build_inequality_objective`, so that a share of it means the same as on an
+    objective naming a capacity. What is measured off the solved network is on the scale
+    of the quantity itself, so dividing it by this is what compares the two.
 
     A cost optimal run carries no cost row and no objective of its own to normalise,
     which is what the neutral factor of one stands for. A run whose row carries no scale

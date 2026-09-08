@@ -16,7 +16,7 @@ import re
 # is written in so that one value spells one run, see `parse_range`
 RANGE = re.compile(r"_R(?P<range>[0-9]+(?:\.[0-9]+)?)$")
 
-# The measure an equality objective spreads a quantity by, named the way the measured
+# The measure an inequality objective spreads a quantity by, named the way the measured
 # side reports it, see `parse_measure`
 QUADRATIC: str = "quadratic"
 DIFFERENCE: str = "difference"
@@ -122,10 +122,10 @@ def parse_range(alternative_objective: str) -> float | None:
     Parse the range an alternate objective function holds its regions within.
 
     A feature may be optimized for at several levels of evenness, so the level is named
-    in the objective rather than in a feature of its own: `min-equality_wind_R0.01`
+    in the objective rather than in a feature of its own: `min-inequality_wind_R0.01`
     holds the regions within a hundredth of a share and minimizes what that costs, see
-    `constrain_equality_range`. The feature keeps its name, see `parse_feature`, so that
-    every level is measured as the same quantity and reads back as one.
+    `constrain_inequality_range`. The feature keeps its name, see `parse_feature`, so
+    that every level is measured as the same quantity and reads back as one.
 
     Written as a decimal, the way a slack is, so that a value has one spelling and one
     run: `R0.001` rather than `R1e-3`, which would also spell `R1E-3` and `R1.0e-3`, and
@@ -134,7 +134,7 @@ def parse_range(alternative_objective: str) -> float | None:
     Parameters
     ----------
     alternative_objective : str
-        Name of the alternate objective function, e.g. "min-equality_wind_R0.01"
+        Name of the alternate objective function, e.g. "min-inequality_wind_R0.01"
 
     Returns
     -------
@@ -150,10 +150,10 @@ def parse_measure(alternative_objective: str) -> str:
     """
     Parse the measure an alternate objective function spreads its quantity by.
 
-    An equality objective names how far apart its regions are taken to lie:
-    `min-equality_wind_quadratic` spreads the quantity by the sum of the squared
+    An inequality objective names how far apart its regions are taken to lie:
+    `min-inequality_wind_quadratic` spreads the quantity by the sum of the squared
     differences between them, see `build_dispersion_objective`,
-    `min-equality_wind_difference` by the sum of the absolute ones, see
+    `min-inequality_wind_difference` by the sum of the absolute ones, see
     `build_difference_objective`. The feature keeps its name, see `parse_feature`, and
     the measured side reports every run under the measure as well, so a run reads back
     under the name it was searched along. One spelling names one run, so an objective
@@ -162,13 +162,13 @@ def parse_measure(alternative_objective: str) -> str:
     Parameters
     ----------
     alternative_objective : str
-        Name of the alternate objective function, e.g. "min-equality_wind_difference"
+        Name of the alternate objective function, e.g. "min-inequality_wind_difference"
 
     Returns
     -------
     str
         Name of the measure, empty where the objective names none: one of another
-        family, or an equality held within a range, see `parse_range`
+        family, or an inequality held within a range, see `parse_range`
     """
     found = MEASURE.search(RANGE.sub("", alternative_objective))
 

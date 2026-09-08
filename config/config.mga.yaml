@@ -115,8 +115,8 @@ scenario:
   - max-usage_wind_off
   - max-usage_H2_El
 
-  # Regional equality (weights -> features)
-  #   min-equality_{quantity}_{denominator}_{quadratic|difference|R{range}}
+  # Regional inequality (weights -> features)
+  #   min-inequality_{quantity}_{denominator}_{quadratic|difference|R{range}}
   #     quantity     wind | wind_all | solar | investment
   #     denominator  potential, per the potential the region hosts itself, a
   #                  share in [0, 1]; absolute, over the regions as it stands;
@@ -138,27 +138,27 @@ scenario:
   #   along.
 
   # Investment per head
-  - min-equality_investment_quadratic
+  - min-inequality_investment_quadratic
 
   # Onshore wind
-  - min-equality_wind_potential_quadratic
-  - min-equality_wind_capita_quadratic
-  # - min-equality_wind_capita_difference
-  - min-equality_wind_industry_quadratic
-  # - min-equality_wind_potential_R0.01 # not tuned
-  # - min-equality_wind_capita_R1000    # not tuned
-  # - min-equality_wind_industry_R1000  # not tuned
+  - min-inequality_wind_potential_quadratic
+  - min-inequality_wind_capita_quadratic
+  # - min-inequality_wind_capita_difference
+  - min-inequality_wind_industry_quadratic
+  # - min-inequality_wind_potential_R0.01 # not tuned
+  # - min-inequality_wind_capita_R1000    # not tuned
+  # - min-inequality_wind_industry_R1000  # not tuned
 
   # Solar
-  # - min-equality_solar_potential_quadratic
-  # - min-equality_solar_potential_R0.01  # not tuned
+  # - min-inequality_solar_potential_quadratic
+  # - min-inequality_solar_potential_R0.01  # not tuned
 
   # Solar
   # - potential?
-  # - min-equality_solar_capita_quadratic
-  # - min-equality_solar_capita_R1000
-  # - min-equality_solar_industry_quadratic
-  # - min-equality_solar_industry_R1000
+  # - min-inequality_solar_capita_quadratic
+  # - min-inequality_solar_capita_R1000
+  # - min-inequality_solar_industry_quadratic
+  # - min-inequality_solar_industry_R1000
 
   # Imports (weights -> features)
   #   min-imports_{netting}_{quantity}
@@ -297,14 +297,14 @@ mga:
     invest_H2_El:
       investment: *h2_el_carriers
 
-    # Regional equality
+    # Regional inequality
     #   How far the regions lie apart in what they carry, the sum of the squared
     #   differences between every pair of them.
     # - Investment of the horizon per head, in EUR/a per capita
-    equality_investment:
+    inequality_investment:
 
     # - Share of the regional potential taken up, existing and extendable capacity alike
-    equality_wind:
+    inequality_wind:
       weights:
         static:
           Generator:
@@ -312,7 +312,7 @@ mga:
               "onwind": 1
 
     # Offshore sits at a handful of coastal regions and carries the measure alone
-    equality_wind_all:
+    inequality_wind_all:
       weights:
         static:
           Generator:
@@ -322,7 +322,7 @@ mga:
               "offwind-dc": 1
               "offwind-float": 1
 
-    equality_solar:
+    inequality_solar:
       weights:
         static:
           Generator:

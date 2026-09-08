@@ -2,13 +2,13 @@
 #
 # SPDX-License-Identifier: MIT
 """
-The ways an equality feature enters the optimization.
+The ways an inequality feature enters the optimization.
 
-`build_equality_objective` makes the spread the objective and holds the cost inside
+`build_inequality_objective` makes the spread the objective and holds the cost inside
 the slack, the sum of the squared or of the absolute differences between the regions
-as the objective names it; `constrain_equality_range` holds
+as the objective names it; `constrain_inequality_range` holds
 the regions within a named range and minimizes what that costs. All are built from the
-same shares, see `scripts.mga.features.equality.shares`, which the measurement reads
+same shares, see `scripts.mga.features.inequality.shares`, which the measurement reads
 back.
 """
 
@@ -21,11 +21,11 @@ import pypsa
 import xarray as xr
 from linopy import LinearExpression, QuadraticExpression, merge
 
-from scripts.mga.features.equality.naming import (
-    EQUALITY_INVESTMENT,
+from scripts.mga.features.inequality.naming import (
+    INEQUALITY_INVESTMENT,
     parse_denominator,
 )
-from scripts.mga.features.equality.shares import equality_shares
+from scripts.mga.features.inequality.shares import inequality_shares
 from scripts.mga.naming import DIFFERENCE, QUADRATIC, parse_feature
 from scripts.mga.periods import PERIOD, unweigh_periods
 from scripts.regional.components import location_grouper
@@ -72,7 +72,7 @@ def build_weighted_shares(
     The share of what every region is measured against that it takes up, as a linear
     expression.
 
-    The weights are spread over the regions by `equality_shares`, which
+    The weights are spread over the regions by `inequality_shares`, which
     `evaluate_features` reads the same way off the solved network. What already stands
     rides along as the constant term of the share of its region: a region built full
     early is levelled out by the others catching up rather than by tearing it down,
@@ -106,7 +106,7 @@ def build_weighted_shares(
         decision of the horizon moves, see `dispersion_scale`
     """
     m = n.model
-    weights = equality_shares(
+    weights = inequality_shares(
         n,
         weights_config,
         country,
@@ -238,7 +238,7 @@ def merge_shares(
     """
     The share of every region as one expression over a dimension of its own.
 
-    What `build_dispersion_objective` spreads and `constrain_equality_range` holds
+    What `build_dispersion_objective` spreads and `constrain_inequality_range` holds
     together, built once so that the two read the same regions in the same order.
 
     Parameters
@@ -274,7 +274,7 @@ def build_dispersion_objective(
     Spread a quantity as evenly as possible over the regions.
 
     How far the shares of the regions lie apart, the sum of the squared differences
-    between every pair of them, see `equality_dispersion`.
+    between every pair of them, see `inequality_dispersion`.
 
     The deviation from the mean is put into a variable of its own rather than squared
     where it stands, linopy squaring a single term at a time.
@@ -296,8 +296,8 @@ def build_dispersion_objective(
     share = merge_shares(shares, alternative_objective)
     deviation = share - share.sum("region") / len(shares)
 
-    d = m.add_variables(coords=deviation.coords, name="equality_deviation")
-    m.add_constraints(deviation - d == 0, name="equality_deviation_def")
+    d = m.add_variables(coords=deviation.coords, name="inequality_deviation")
+    m.add_constraints(deviation - d == 0, name="inequality_deviation_def")
 
     return len(shares) * (d * d).sum()
 
@@ -311,11 +311,11 @@ def build_difference_objective(
     Spread a quantity as evenly as possible over the regions, in absolute terms.
 
     The sum of the absolute differences between every pair of regions, see
-    `equality_difference`, each carried by a variable of its own bounded below by the
+    `inequality_difference`, each carried by a variable of its own bounded below by the
     difference either way round. Linear where `build_dispersion_objective` is
     quadratic, so the solve stays the LP the cost optimum is, and with a slope at its
     optimum, so the multiplier of the cost bound keeps a reading, see
-    `constrain_equality_range` for what the squares lose there.
+    `constrain_inequality_range` for what the squares lose there.
 
     Parameters
     ----------
@@ -337,9 +337,9 @@ def build_difference_objective(
         [share.sel(region=a) - share.sel(region=b) for a, b in pairs], dim="pair"
     ).assign_coords(pair=pd.Index([f"{a}-{b}" for a, b in pairs], name="pair"))
 
-    d = m.add_variables(lower=0, coords=difference.coords, name="equality_difference")
-    m.add_constraints(d - difference >= 0, name="equality_difference_upper")
-    m.add_constraints(d + difference >= 0, name="equality_difference_lower")
+    d = m.add_variables(lower=0, coords=difference.coords, name="inequality_difference")
+    m.add_constraints(d - difference >= 0, name="inequality_difference_upper")
+    m.add_constraints(d + difference >= 0, name="inequality_difference_lower")
 
     return d.sum()
 
@@ -415,7 +415,7 @@ def dispersion_scale(shares: dict[str, LinearExpression], reference: float) -> f
     return 2 * len(shares) * reference * share_rate(shares)
 
 
-def build_equality_shares(
+def build_inequality_shares(
     n: pypsa.Network,
     weights_config: dict,
     alternative_objective: str,
@@ -423,11 +423,11 @@ def build_equality_shares(
     population: pd.Series | None = None,
 ) -> tuple[dict[str, LinearExpression], float]:
     """
-    The quantity an equality feature spreads, per region.
+    The quantity an inequality feature spreads, per region.
 
-    What the two formulations of equality are built from alike, see
-    `build_equality_objective` for the one making it the objective and
-    `constrain_equality_range` for the one holding it within a range.
+    What the two formulations of inequality are built from alike, see
+    `build_inequality_objective` for the one making it the objective and
+    `constrain_inequality_range` for the one holding it within a range.
 
     Parameters
     ----------
@@ -447,7 +447,7 @@ def build_equality_shares(
     tuple[dict[str, LinearExpression], float]
         Share per region and the magnitude a share is on, see `dispersion_scale`
     """
-    if parse_feature(alternative_objective) == EQUALITY_INVESTMENT:
+    if parse_feature(alternative_objective) == INEQUALITY_INVESTMENT:
         if population is None or population.empty:
             raise ValueError(
                 f"{alternative_objective} spreads the investment of the horizon over "
@@ -460,7 +460,7 @@ def build_equality_shares(
     )
 
 
-def constrain_equality_range(
+def constrain_inequality_range(
     n: pypsa.Network,
     weights_config: dict,
     alternative_objective: str,
@@ -471,7 +471,7 @@ def constrain_equality_range(
     """
     Hold the regions within a range of one another, in place of spreading them evenly.
 
-    The counterpart of `build_equality_objective`, which measures how far the regions
+    The counterpart of `build_inequality_objective`, which measures how far the regions
     lie apart and minimizes it. A sum of squares is flat at its minimum, so the run
     stops where nothing more is to be gained and the multiplier of its cost bound goes
     to zero with it, see `near_optimal_mu`, leaving nothing the result can be priced
@@ -508,18 +508,18 @@ def constrain_equality_range(
             "them lie apart by less than."
         )
 
-    shares, _ = build_equality_shares(
+    shares, _ = build_inequality_shares(
         n, weights_config, alternative_objective, country, population
     )
     share = merge_shares(shares, alternative_objective)
 
     m = n.model
     coords = [share.indexes[PERIOD]] if PERIOD in share.dims else []
-    upper = m.add_variables(name="equality_upper", coords=coords)
-    lower = m.add_variables(name="equality_lower", coords=coords)
-    m.add_constraints(share - upper <= 0, name="equality_upper_bound")
-    m.add_constraints(share - lower >= 0, name="equality_lower_bound")
-    m.add_constraints(upper - lower <= span, name="equality_range")
+    upper = m.add_variables(name="inequality_upper", coords=coords)
+    lower = m.add_variables(name="inequality_lower", coords=coords)
+    m.add_constraints(share - upper <= 0, name="inequality_upper_bound")
+    m.add_constraints(share - lower >= 0, name="inequality_lower_bound")
+    m.add_constraints(upper - lower <= span, name="inequality_range")
 
     logger.info(
         f"Holding the {len(shares)} regions of {alternative_objective} within a range "
@@ -528,7 +528,7 @@ def constrain_equality_range(
     )
 
 
-def build_equality_objective(
+def build_inequality_objective(
     n: pypsa.Network,
     weights_config: dict,
     alternative_objective: str,
@@ -587,7 +587,7 @@ def build_equality_objective(
             f"quantity by; an objective is built for {QUADRATIC} or {DIFFERENCE}."
         )
 
-    shares, reference = build_equality_shares(
+    shares, reference = build_inequality_shares(
         n, weights_config, alternative_objective, country, population
     )
 

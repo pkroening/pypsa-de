@@ -20,24 +20,24 @@ import pypsa
 from scripts.mga.features import carbon, cost, investment, price
 from scripts.mga.features.carbon import co2_electricity_features, co2_features
 from scripts.mga.features.cost import cost_features
-from scripts.mga.features.equality.measured import (
-    equality_contributions,
-    investment_features,
-    measured_shares,
-)
-from scripts.mga.features.equality.measures import EQUALITY_MEASURES
-from scripts.mga.features.equality.naming import (
-    EQUALITY_INVESTMENT,
-    base_feature,
-    equality_denominators,
-    measures_equality,
-    parse_denominator,
-)
 from scripts.mga.features.imports import (
     IMPORT_NETTINGS,
     base_import_feature,
     measures_imports,
     netted_feature,
+)
+from scripts.mga.features.inequality.measured import (
+    inequality_contributions,
+    investment_features,
+    measured_shares,
+)
+from scripts.mga.features.inequality.measures import INEQUALITY_MEASURES
+from scripts.mga.features.inequality.naming import (
+    INEQUALITY_INVESTMENT,
+    base_feature,
+    inequality_denominators,
+    measures_inequality,
+    parse_denominator,
 )
 from scripts.mga.features.investment import (
     priced_technologies,
@@ -65,8 +65,8 @@ def defining_feature(features_config: dict, feature: str) -> str:
     The name a variant of a feature is defined under.
 
     One quantity is read several ways and named after the way it is read, so the
-    weights are defined once and borrowed by every variant: `equality_wind_capita`
-    and `imports_net_carrier_PE` carry the weights of `equality_wind` and of
+    weights are defined once and borrowed by every variant: `inequality_wind_capita`
+    and `imports_net_carrier_PE` carry the weights of `inequality_wind` and of
     `imports_PE`. A name defined in its own right keeps them, so a variant may always
     override what it would otherwise borrow.
 
@@ -237,7 +237,7 @@ def evaluate_weighted_feature(
     """
     Measure a feature defined by carrier weights on the solved network.
 
-    An equality feature reports how far the regions lie apart in the share of their
+    An inequality feature reports how far the regions lie apart in the share of their
     potential they take up, everything else the sum of what the weighted components
     contribute.
 
@@ -254,10 +254,10 @@ def evaluate_weighted_feature(
     groupers : dict[str, pd.Series] | None
         Country per component of the classes grouped so far, extended in place
     measure : str
-        How an equality feature is read off its shares, see `EQUALITY_MEASURES`
+        How an inequality feature is read off its shares, see `INEQUALITY_MEASURES`
     population : pd.Series | None
         People per region, what a feature spreading a quantity per head is measured
-        against, see `EQUALITY_DENOMINATORS`
+        against, see `INEQUALITY_DENOMINATORS`
 
     Returns
     -------
@@ -266,12 +266,14 @@ def evaluate_weighted_feature(
     """
     weights_config = get_feature_weights(features_config, feature)
 
-    if measures_equality(feature):
+    if measures_inequality(feature):
         shares = measured_shares(
             n, weights_config, country, groupers, parse_denominator(feature), population
         )
         # No region carries a share where nothing is known of what it is measured against
-        return EQUALITY_MEASURES[measure](shares) if not shares.empty else float("nan")
+        return (
+            INEQUALITY_MEASURES[measure](shares) if not shares.empty else float("nan")
+        )
 
     contributions = weighted_contributions(
         n,
@@ -317,10 +319,10 @@ def built_in_features(
     return {
         **dict.fromkeys(technologies, priced),
         **{
-            variant_name(EQUALITY_INVESTMENT, measure): (
+            variant_name(INEQUALITY_INVESTMENT, measure): (
                 partial(investment_features, population=population)
             )
-            for measure in EQUALITY_MEASURES
+            for measure in INEQUALITY_MEASURES
         },
         "capex": cost_features,
         "opex": cost_features,
@@ -346,8 +348,9 @@ def built_in_units() -> dict[str, str]:
     make of the variables they apply to and is named by the mga config instead, see
     `feature_units`.
 
-    An equality feature is left out: what it reports is a spread, whose unit differs by
-    the measure it is read with, see `EQUALITY_MEASURES`, rather than by the family.
+    An inequality feature is left out: what it reports is a spread, whose unit differs
+    by the measure it is read with, see `INEQUALITY_MEASURES`, rather than by the
+    family.
 
     Returns
     -------
@@ -388,14 +391,14 @@ def feature_variants(feature: str, weighted: bool = True) -> list[tuple[str, str
     Every way a feature is measured, so a run searched along one is reported on all.
 
     A family reading one quantity several ways names every reading, and names it the way
-    an objective searching along it would be: an equality feature is taken per every
+    an objective searching along it would be: an inequality feature is taken per every
     denominator its family spreads it over and read with every measure, an import
     feature under every netting of what crosses the border. Everything else is measured
     once, under its own name.
 
     A denominator and a netting re-read the carrier weights a feature is defined by, so
     only a feature carrying them is spread that way. The measures do not and apply to
-    `EQUALITY_INVESTMENT` as well, which carries none. Saying so is what keeps a
+    `INEQUALITY_INVESTMENT` as well, which carries none. Saying so is what keeps a
     built-in feature out of the netted names: `measures_imports` asks whether a name
     mentions an import at all, which `co2_electricity_imported` and
     `electricity_import_share` do without belonging to the family.
@@ -414,11 +417,11 @@ def feature_variants(feature: str, weighted: bool = True) -> list[tuple[str, str
         empty wherever a family reads its quantity one way. `variant_name` puts the two
         together into the name the variant is reported under.
     """
-    if measures_equality(feature):
+    if measures_inequality(feature):
         return [
             (f"{feature}_{per}" if per else feature, measure)
-            for per in (equality_denominators(feature) if weighted else []) or [""]
-            for measure in EQUALITY_MEASURES
+            for per in (inequality_denominators(feature) if weighted else []) or [""]
+            for measure in INEQUALITY_MEASURES
         ]
 
     if weighted and measures_imports(feature):
@@ -453,7 +456,7 @@ def built_into_objective(features_config: dict, feature: str) -> bool:
     """
     Whether an objective searching along a feature is built from that feature itself.
 
-    A feature measured from carrier weights and an equality one are put into the
+    A feature measured from carrier weights and an inequality one are put into the
     objective as the very quantity they measure, so the two sides can be read against
     one another, see `check_objective`. Another built-in feature is read off
     `n.statistics`, which the objective is built to match rather than to reproduce.
@@ -472,7 +475,7 @@ def built_into_objective(features_config: dict, feature: str) -> bool:
     """
     spec = (features_config or {}).get(defining_feature(features_config, feature)) or {}
 
-    return carries_weights(spec) or measures_equality(feature)
+    return carries_weights(spec) or measures_inequality(feature)
 
 
 def weighted_feature_contributions(
@@ -486,9 +489,9 @@ def weighted_feature_contributions(
     What every component contributes to a feature defined by carrier weights.
 
     The per-component side of `evaluate_weighted_feature`, which adds the same
-    contributions up. An equality objective charges no fixed weight, so what it puts on
-    a component is read off the gradient of the dispersion instead, see
-    `equality_contributions`.
+    contributions up. An inequality objective charges no fixed weight, so what it puts
+    on a component is read off the gradient of the dispersion instead, see
+    `inequality_contributions`.
 
     Parameters
     ----------
@@ -502,14 +505,14 @@ def weighted_feature_contributions(
         Country to measure, or None to measure the whole network
     population : pd.Series | None
         People per region, what a feature spreading a quantity per head is measured
-        against, see `EQUALITY_DENOMINATORS`
+        against, see `INEQUALITY_DENOMINATORS`
 
     Returns
     -------
     pd.Series
         Contribution per component class and component
     """
-    if measures_equality(feature):
-        return equality_contributions(n, weights_config, feature, country, population)
+    if measures_inequality(feature):
+        return inequality_contributions(n, weights_config, feature, country, population)
 
     return weighted_contributions(n, weights_config, feature, country)

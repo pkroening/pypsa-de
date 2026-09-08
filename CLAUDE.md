@@ -33,7 +33,7 @@ New, thesis-only files:
 - MGA library, `scripts/mga/`:
   one module per feature family under `scripts/mga/features/`
   (`cost.py`, `carbon.py`, `price.py`, `imports.py`, `investment.py`,
-  `weighted.py` and the `equality/` subpackage), the machinery around them beside it
+  `weighted.py` and the `inequality/` subpackage), the machinery around them beside it
   (`labels.py`, `naming.py`, `weights.py`, `periods.py`, `registry.py`,
   `objective.py`, `nearoptimal.py`, `foreign.py`, `population.py`, `study.py`,
   `plot.py`, `units.py`, `hull.py`, `flexibility.py`),
@@ -111,7 +111,7 @@ statistic is discounted per period already and an expression is not, see
 `scripts/mga/periods.py`, which is what every quantity of the study is brought onto the
 scale of the pathway through. Money is summed under the discount factor and a physical
 quantity under the years a period stands for; a capacity is a decision taken once and is
-summed as it stands. An equality is read per horizon rather than over the pathway.
+summed as it stands. An inequality is read per horizon rather than over the pathway.
 
 ## Environment
 

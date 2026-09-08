@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: MIT
 """
-Tests for the equality objectives, the spread of a quantity over the regions read off
+Tests for the inequality objectives, the spread of a quantity over the regions read off
 either side of the optimization.
 """
 
@@ -10,12 +10,12 @@ import linopy
 import pandas as pd
 import pytest
 
-from scripts.mga.features.equality.measures import (
-    equality_difference,
-    equality_dispersion,
-    equality_gini,
+from scripts.mga.features.inequality.measures import (
+    inequality_difference,
+    inequality_dispersion,
+    inequality_gini,
 )
-from scripts.mga.features.equality.objective import (
+from scripts.mga.features.inequality.objective import (
     build_difference_objective,
     build_dispersion_objective,
     difference_scale,
@@ -28,20 +28,24 @@ SHARES = pd.Series({"A": 0.0, "B": 1.0, "C": 3.0})
 
 def test_measures_sum_over_the_pairs():
     # Squares 1 + 9 + 4, absolute 1 + 3 + 2
-    assert equality_dispersion(SHARES) == pytest.approx(14.0)
-    assert equality_difference(SHARES) == pytest.approx(6.0)
+    assert inequality_dispersion(SHARES) == pytest.approx(14.0)
+    assert inequality_difference(SHARES) == pytest.approx(6.0)
     # The Gini is the absolute difference over the regions times what they carry
-    assert equality_gini(SHARES) == pytest.approx(6.0 / (3 * 4.0))
-    assert equality_difference(SHARES.iloc[:1]) == 0.0
+    assert inequality_gini(SHARES) == pytest.approx(6.0 / (3 * 4.0))
+    assert inequality_difference(SHARES.iloc[:1]) == 0.0
 
 
 @pytest.mark.parametrize(
     ("objective", "feature", "measure"),
     [
-        ("min-equality_wind_capita_quadratic", "equality_wind_capita", "quadratic"),
-        ("min-equality_wind_capita_difference", "equality_wind_capita", "difference"),
-        ("min-equality_wind_capita_R0.01", "equality_wind_capita", ""),
-        ("min-equality_wind_capita", "equality_wind_capita", ""),
+        ("min-inequality_wind_capita_quadratic", "inequality_wind_capita", "quadratic"),
+        (
+            "min-inequality_wind_capita_difference",
+            "inequality_wind_capita",
+            "difference",
+        ),
+        ("min-inequality_wind_capita_R0.01", "inequality_wind_capita", ""),
+        ("min-inequality_wind_capita", "inequality_wind_capita", ""),
     ],
 )
 def test_the_measure_is_named_beside_the_feature(objective, feature, measure):
@@ -72,25 +76,27 @@ def solved_shares(shares, period) -> pd.Series:
 
 def test_difference_objective_reads_back_as_the_measure(shares):
     m, shares = shares
-    m.objective = build_difference_objective(m, shares, "min-equality_difference")
+    m.objective = build_difference_objective(m, shares, "min-inequality_difference")
     m.solve(solver_name="highs")
 
     # B up to its bound, C anywhere between B and A: 2 + 2 either way
     assert m.objective.value == pytest.approx(2 * 4.0)
     for period in (2030, 2040):
-        assert equality_difference(solved_shares(shares, period)) == pytest.approx(4.0)
+        assert inequality_difference(solved_shares(shares, period)) == pytest.approx(
+            4.0
+        )
     assert difference_scale(shares) == pytest.approx(2.0)
 
 
 def test_dispersion_objective_reads_back_as_the_measure(shares):
     m, shares = shares
-    m.objective = build_dispersion_objective(m, shares, "min-equality")
+    m.objective = build_dispersion_objective(m, shares, "min-inequality")
     m.solve(solver_name="highs")
 
     # B up to its bound, C halfway between: 4 + 1 + 1
     assert m.objective.value == pytest.approx(2 * 6.0, rel=1e-4)
     for period in (2030, 2040):
-        assert equality_dispersion(solved_shares(shares, period)) == pytest.approx(
+        assert inequality_dispersion(solved_shares(shares, period)) == pytest.approx(
             6.0, rel=1e-4
         )
     assert dispersion_scale(shares, 1.0) == pytest.approx(6.0)

@@ -153,16 +153,15 @@ def check_objective(
     An objective carrying a whisper of cost, see `regularise_with_cost`, holds one more
     term than the feature does, and the two part by what that term is worth at the
     solution: what is reported is then the share of the objective the cost carries,
-    which is how far the run was pulled off the extreme it is named after. An equality
+    which is how far the run was pulled off the extreme it is named after. An inequality
     objective carries one too, sized by `dispersion_scale` or `difference_scale` rather
-    than by its own coefficients, and parts from the measured spread the same way; it
-    is also normalised by the rate it changes at, see `objective_scale`, which the
-    measured spread, read with the measure the objective names, is put on before the
-    two are compared.
-    Only the features the objective is built from are checked this way, the ones
-    measured from their weights and the equality ones: another built-in feature is read
-    off `n.statistics`, which the objective is built to match rather than to reproduce,
-    and the `capex` objective leaves out the non-extendable capacities.
+    than by its own coefficients, and parts from the measured spread the same way; it is
+    also normalised by the rate it changes at, see `objective_scale`, which the measured
+    spread, read with the measure the objective names, is put on before the two are
+    compared. Only the features the objective is built from are checked this way, the
+    ones measured from their weights and the inequality ones: another built-in feature
+    is read off `n.statistics`, which the objective is built to match rather than to
+    reproduce, and the `capex` objective leaves out the non-extendable capacities.
 
     Parameters
     ----------
@@ -178,7 +177,7 @@ def check_objective(
         Measured features, see `evaluate_features`
     population : pd.Series | None
         People per region, what a feature spreading a quantity per head is measured
-        against, see `EQUALITY_DENOMINATORS`
+        against, see `INEQUALITY_DENOMINATORS`
     """
     feature = parse_feature(alternative_objective)
     if not country or not built_into_objective(features_config, feature):

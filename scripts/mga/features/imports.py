@@ -37,7 +37,7 @@ wires carried. Three things that leaves:
 3. The grid inside the country. The netting is over the country as a whole, so a
    surplus exported in the north cancels a shortfall covered from abroad in the
    south, however little the grid between the two can carry. What a region depends
-   on is not read off a national balance; the `equality` features are the ones
+   on is not read off a national balance; the `inequality` features are the ones
    splitting a quantity over the regions.
 
 Netting every commodity against every other also unmoors a part of a quantity from

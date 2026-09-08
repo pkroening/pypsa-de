@@ -2,13 +2,13 @@
 #
 # SPDX-License-Identifier: MIT
 """
-The quantity an equality feature spreads, per region, and what it is taken per.
+The quantity an inequality feature spreads, per region, and what it is taken per.
 
-An equality feature is not about how much of a quantity there is but about how
+An inequality feature is not about how much of a quantity there is but about how
 evenly the regions carry it. Every weight of the mga config is therefore divided by
-what its region is measured against, one of `EQUALITY_DENOMINATORS`, and the share
-that comes out is what `scripts.mga.features.equality.objective` optimizes and
-`scripts.mga.features.equality.measured` reads back.
+what its region is measured against, one of `INEQUALITY_DENOMINATORS`, and the share
+that comes out is what `scripts.mga.features.inequality.objective` optimizes and
+`scripts.mga.features.inequality.measured` reads back.
 """
 
 import logging
@@ -25,11 +25,11 @@ from scripts.regional.components import in_country
 logger = logging.getLogger(__name__)
 
 # What a share is taken per where its feature names none, see
-# `EQUALITY_DENOMINATORS`
+# `INEQUALITY_DENOMINATORS`
 POTENTIAL: str = "potential"
 
 
-def equality_shares(
+def inequality_shares(
     n: pypsa.Network,
     weights_config: dict,
     country: str | None,
@@ -41,12 +41,12 @@ def equality_shares(
     Spread the carrier weights of the mga config over the regions a quantity is shared
     out between.
 
-    An equality feature is not about how much of a quantity there is but about how
+    An inequality feature is not about how much of a quantity there is but about how
     evenly the regions carry it, so every weight is divided by what its region could
     host at most. A region then contributes the share of its own potential that is
     taken up, which is comparable across regions of different size and wind resource,
     and the weights stay constants of a linear expression, see
-    `build_equality_objective`.
+    `build_inequality_objective`.
 
     The potential of a region is the potential of what may still be built there plus
     what already stands: the land use constraint takes the existing capacity off the
@@ -77,7 +77,7 @@ def equality_shares(
     groupers : dict[str, pd.Series] | None
         Country per component of the classes grouped so far, extended in place
     per : str
-        Name of what a region is measured against, see `EQUALITY_DENOMINATORS`
+        Name of what a region is measured against, see `INEQUALITY_DENOMINATORS`
     population : pd.Series | None
         People per region, what the denominator spreading a quantity per head counts
 
@@ -92,7 +92,7 @@ def equality_shares(
     unknown = set(weights_config) - {STATIC}
     if unknown:
         raise ValueError(
-            f"An equality feature is measured on the {STATIC} nominal capacities a "
+            f"An inequality feature is measured on the {STATIC} nominal capacities a "
             f"region hosts, not on its {sorted(unknown)} attributes."
         )
 
@@ -148,7 +148,7 @@ def equality_shares(
         return pd.DataFrame(columns=columns)
 
     shares = pd.concat(entries, ignore_index=True)
-    against = EQUALITY_DENOMINATORS[per](n, population, shares)
+    against = INEQUALITY_DENOMINATORS[per](n, population, shares)
 
     # A region measured against nothing carries no share and would only divide by zero
     shares = shares[shares["region"].map(against) > 0].copy()
@@ -201,7 +201,7 @@ def industrial_electricity(n: pypsa.Network) -> pd.Series:
     """
     What industry draws from the grid in a year, per region.
 
-    A denominator of its own for the equality features, see `EQUALITY_DENOMINATORS`,
+    A denominator of its own for the inequality features, see `INEQUALITY_DENOMINATORS`,
     which spreads a capacity over what industry there is to serve rather than over the
     land there is to build on. Read off the loads rather than off their dispatch, so
     that it is the same constant before a solve and after one.
@@ -257,7 +257,7 @@ def industry_of_region(
     )
 
 
-EQUALITY_DENOMINATORS: dict[
+INEQUALITY_DENOMINATORS: dict[
     str, Callable[[pypsa.Network, pd.Series | None, pd.DataFrame], pd.Series]
 ] = {
     POTENTIAL: potential_hosted,
@@ -267,7 +267,7 @@ EQUALITY_DENOMINATORS: dict[
 }
 """What a share is taken per, per name a feature carries it under.
 
-A feature is defined once and named once per denominator: `equality_wind` carries the
-weights and `equality_wind_potential`, `equality_wind_capita` and the rest spread them
-over one of these, see `base_feature`. A feature naming none is measured against
+A feature is defined once and named once per denominator: `inequality_wind` carries the
+weights and `inequality_wind_potential`, `inequality_wind_capita` and the rest spread
+them over one of these, see `base_feature`. A feature naming none is measured against
 `POTENTIAL`, the potential of the region itself, a share of which is a share already."""

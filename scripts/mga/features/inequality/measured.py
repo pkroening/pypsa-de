@@ -8,15 +8,15 @@ What the regions of a solved network carry, and what the objective charged them 
 import pandas as pd
 import pypsa
 
-from scripts.mga.features.equality.measures import (
-    EQUALITY_MEASURES,
-    equality_marginal,
+from scripts.mga.features.inequality.measures import (
+    INEQUALITY_MEASURES,
+    inequality_marginal,
 )
-from scripts.mga.features.equality.naming import (
-    EQUALITY_INVESTMENT,
+from scripts.mga.features.inequality.naming import (
+    INEQUALITY_INVESTMENT,
     parse_denominator,
 )
-from scripts.mga.features.equality.shares import POTENTIAL, equality_shares
+from scripts.mga.features.inequality.shares import POTENTIAL, inequality_shares
 from scripts.mga.labels import INDEX, STATIC, TOTAL
 from scripts.mga.weights import solved_values
 from scripts.regional.components import location_grouper
@@ -26,9 +26,9 @@ def asset_shares(n: pypsa.Network, shares: pd.DataFrame) -> pd.DataFrame:
     """
     What every asset contributes to the share of its region, per asset.
 
-    The weights of `equality_shares` on the capacities a solve came out with. Summing
+    The weights of `inequality_shares` on the capacities a solve came out with. Summing
     the value over the regions gives what a region carries, see `measured_shares`, and
-    holding it per asset is what `equality_contributions` charges the objective by, so
+    holding it per asset is what `inequality_contributions` charges the objective by, so
     the rate and what it is applied to are read off one product.
 
     Parameters
@@ -36,7 +36,7 @@ def asset_shares(n: pypsa.Network, shares: pd.DataFrame) -> pd.DataFrame:
     n : pypsa.Network
         Solved network
     shares : pd.DataFrame
-        Region, weight and extendability per component, see `equality_shares`
+        Region, weight and extendability per component, see `inequality_shares`
 
     Returns
     -------
@@ -79,7 +79,7 @@ def measured_shares(
     """
     Measure the share every region takes up of what it is measured against.
 
-    The counterpart of the expressions `build_equality_objective` spreads a quantity
+    The counterpart of the expressions `build_inequality_objective` spreads a quantity
     over the regions with, read off the optimized capacities.
 
     Parameters
@@ -94,7 +94,7 @@ def measured_shares(
         Country per component of the classes grouped so far, extended in place
 
     per : str
-        Name of what a region is measured against, see `EQUALITY_DENOMINATORS`
+        Name of what a region is measured against, see `INEQUALITY_DENOMINATORS`
     population : pd.Series | None
         People per region, what the denominator spreading a quantity per head counts
 
@@ -103,7 +103,7 @@ def measured_shares(
     pd.Series
         Share taken up, per region
     """
-    shares = equality_shares(n, weights_config, country, groupers, per, population)
+    shares = inequality_shares(n, weights_config, country, groupers, per, population)
     if shares.empty:
         return pd.Series(dtype=float)
 
@@ -138,7 +138,7 @@ def measured_investment_shares(n: pypsa.Network, population: pd.Series) -> pd.Se
     return expanded.reindex(population.index).fillna(0.0) / population
 
 
-def equality_contributions(
+def inequality_contributions(
     n: pypsa.Network,
     weights_config: dict,
     feature: str,
@@ -146,13 +146,13 @@ def equality_contributions(
     population: pd.Series | None = None,
 ) -> pd.Series:
     """
-    Measure what every component contributes to an equality feature, at the margin.
+    Measure what every component contributes to an inequality feature, at the margin.
 
-    An equality objective is quadratic, so what a region is charged for a unit more is
-    not a weight of the objective but its gradient, see `equality_marginal`: the further
-    a region lies above the mean the dearer whatever puts it there, and a region below
-    the mean is paid for the same unit. Times what the component contributes to the
-    share of its region it is what the objective puts on the component.
+    An inequality objective is quadratic, so what a region is charged for a unit more is
+    not a weight of the objective but its gradient, see `inequality_marginal`: the
+    further a region lies above the mean the dearer whatever puts it there, and a region
+    below the mean is paid for the same unit. Times what the component contributes to
+    the share of its region it is what the objective puts on the component.
 
     Parameters
     ----------
@@ -161,7 +161,7 @@ def equality_contributions(
     weights_config : dict
         Weights per component, of a feature or of an objective function
     feature : str
-        Name of the equality feature
+        Name of the inequality feature
     country : str | None
         Country to measure, or None to measure the whole network
     population : pd.Series | None
@@ -174,12 +174,12 @@ def equality_contributions(
     """
     contributions = []
 
-    if feature == EQUALITY_INVESTMENT:
+    if feature == INEQUALITY_INVESTMENT:
         if country:
             home = n.buses["country"].reindex(population.index) == country
             population = population[home]
         shares = measured_investment_shares(n, population)
-        rate = equality_marginal(shares) / population
+        rate = inequality_marginal(shares) / population
         expanded = n.statistics.expanded_capex(groupby="name", groupby_method="sum")
         for component, values in expanded.groupby(level="component"):
             values = values.droplevel("component")
@@ -188,7 +188,7 @@ def equality_contributions(
                 pd.concat({component: values * regions.map(rate)}, names=INDEX)
             )
     else:
-        shares = equality_shares(
+        shares = inequality_shares(
             n,
             weights_config,
             country,
@@ -196,7 +196,7 @@ def equality_contributions(
             population=population,
         )
         assets = asset_shares(n, shares)
-        rate = equality_marginal(assets.groupby("region")["value"].sum())
+        rate = inequality_marginal(assets.groupby("region")["value"].sum())
         contributions.append(assets["value"] * assets["region"].map(rate))
 
     if not contributions:
@@ -211,9 +211,9 @@ def investment_features(
     """
     Measure how unevenly the investment of a horizon falls on the people of a country.
 
-    The counterpart of the `equality_investment` objective, how far the regions of a
-    country lie apart in what they invest per head, read every way an equality feature
-    is measured, see `EQUALITY_MEASURES`. The total is taken
+    The counterpart of the `inequality_investment` objective, how far the regions of a
+    country lie apart in what they invest per head, read every way an inequality feature
+    is measured, see `INEQUALITY_MEASURES`. The total is taken
     over the regions of the whole network, where the capacities of the countries whose
     dispatch alone is a decision sit at their cost optimum rather than anywhere the
     objective put them.
@@ -234,9 +234,9 @@ def investment_features(
     countries = n.buses["country"].reindex(shares.index)
 
     measured = {}
-    for measure, read in EQUALITY_MEASURES.items():
+    for measure, read in INEQUALITY_MEASURES.items():
         spread = shares.groupby(countries).apply(read)
         spread[TOTAL] = read(shares)
-        measured[f"{EQUALITY_INVESTMENT}_{measure}"] = spread
+        measured[f"{INEQUALITY_INVESTMENT}_{measure}"] = spread
 
     return measured
