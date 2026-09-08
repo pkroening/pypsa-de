@@ -5,8 +5,8 @@
 The ways an equality feature enters the optimization.
 
 `build_equality_objective` makes the spread the objective and holds the cost inside
-the slack, the sum of the squared differences between the regions or, where the
-objective names the measure, of the absolute ones; `constrain_equality_range` holds
+the slack, the sum of the squared or of the absolute differences between the regions
+as the objective names it; `constrain_equality_range` holds
 the regions within a named range and minimizes what that costs. All are built from the
 same shares, see `scripts.mga.features.equality.shares`, which the measurement reads
 back.
@@ -26,7 +26,7 @@ from scripts.mga.features.equality.naming import (
     parse_denominator,
 )
 from scripts.mga.features.equality.shares import equality_shares
-from scripts.mga.naming import DIFFERENCE, parse_feature
+from scripts.mga.naming import DIFFERENCE, QUADRATIC, parse_feature
 from scripts.mga.periods import PERIOD, unweigh_periods
 from scripts.regional.components import location_grouper
 from scripts.regional.split import group_expression_by_country
@@ -544,9 +544,9 @@ def build_equality_objective(
     Every region contributes a share that is comparable across regions of different
     size: what it invests per head, see `build_investment_shares`, or how much of its
     own potential it takes up, see `build_weighted_shares`. The objective is how far
-    those shares lie apart, the sum of their squared differences, see
-    `build_dispersion_objective`, or of their absolute ones where the objective names
-    that measure, see `build_difference_objective`.
+    those shares lie apart, by the measure the objective names: the sum of their
+    squared differences, see `build_dispersion_objective`, or of their absolute ones,
+    see `build_difference_objective`.
 
     Minimizing a sum of squares or of absolute values is convex; the same objective
     maximized is not, and is refused.
@@ -566,8 +566,8 @@ def build_equality_objective(
     population : pd.Series | None
         People per region, needed by the objectives spreading a quantity per head
     measure : str
-        How the spread is measured, see `parse_measure`: `DIFFERENCE` for the sum of
-        the absolute differences, empty for the sum of the squared ones
+        How the spread is measured, see `parse_measure`: `QUADRATIC` for the sum of
+        the squared differences, `DIFFERENCE` for the sum of the absolute ones
 
     Returns
     -------
@@ -581,10 +581,10 @@ def build_equality_objective(
             "squares is convex, as is the one of absolute differences, so only its "
             "minimization is a problem a solver can hand back the optimum of."
         )
-    if measure not in ("", DIFFERENCE):
+    if measure not in (QUADRATIC, DIFFERENCE):
         raise ValueError(
-            f"{alternative_objective} spreads its quantity by {measure}, which no "
-            "objective is built for."
+            f"{alternative_objective} names {measure or 'no measure'} to spread its "
+            f"quantity by; an objective is built for {QUADRATIC} or {DIFFERENCE}."
         )
 
     shares, reference = build_equality_shares(

@@ -237,8 +237,6 @@ def investment_features(
     for measure, read in EQUALITY_MEASURES.items():
         spread = shares.groupby(countries).apply(read)
         spread[TOTAL] = read(shares)
-        measured[
-            f"{EQUALITY_INVESTMENT}_{measure}" if measure else EQUALITY_INVESTMENT
-        ] = spread
+        measured[f"{EQUALITY_INVESTMENT}_{measure}"] = spread
 
     return measured

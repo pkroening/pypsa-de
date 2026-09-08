@@ -317,7 +317,7 @@ def built_in_features(
     return {
         **dict.fromkeys(technologies, priced),
         **{
-            f"{EQUALITY_INVESTMENT}_{measure}" if measure else EQUALITY_INVESTMENT: (
+            variant_name(EQUALITY_INVESTMENT, measure): (
                 partial(investment_features, population=population)
             )
             for measure in EQUALITY_MEASURES

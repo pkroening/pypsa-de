@@ -116,48 +116,48 @@ scenario:
   - max-usage_H2_El
 
   # Regional equality (weights -> features)
-  #   min-equality_{quantity}_{denominator}[_difference|_R{range}]
+  #   min-equality_{quantity}_{denominator}_{quadratic|difference|R{range}}
   #     quantity     wind | wind_all | solar | investment
   #     denominator  potential, per the potential the region hosts itself, a
   #                  share in [0, 1]; absolute, over the regions as it stands;
   #                  capita, per head; industry, per the electricity industry
   #                  draws. Investment is per head already and takes none.
-  #     _difference  minimises the sum of the absolute differences between
-  #                  the regions, an LP, in place of the squared ones, a QP
+  #     _quadratic   minimises the sum of the squared differences between
+  #                  the regions under the cost bound, a QP
+  #     _difference  the sum of the absolute differences instead, an LP
   #     _R{range}    holds the regions within {range} of one another and
-  #                  minimises what that costs; without it the spread itself
-  #                  is minimised under the cost bound.
+  #                  minimises what that costs
   #   The range is in the unit of the share, so its levels differ by
   #   denominator: a fraction for the potential, megawatts for the others,
   #   at an average count of people or of industrial demand where they count
   #   one. The ones below sit near a tenth of a percent, a percent and a tenth
   #   of the spread of the cost optimum at 6 clusters, where DE has two
   #   regions -- re-pick them at full resolution.
-  #   Every one is measured on every run as a dispersion, an absolute
+  #   Every one is measured on every run as a quadratic and an absolute
   #   difference, a range and a Gini coefficient, whichever it is searched
   #   along.
 
   # Investment per head
-  - min-equality_investment
+  - min-equality_investment_quadratic
 
   # Onshore wind
-  - min-equality_wind_potential
-  - min-equality_wind_capita
+  - min-equality_wind_potential_quadratic
+  - min-equality_wind_capita_quadratic
   # - min-equality_wind_capita_difference
-  - min-equality_wind_industry
+  - min-equality_wind_industry_quadratic
   # - min-equality_wind_potential_R0.01 # not tuned
   # - min-equality_wind_capita_R1000    # not tuned
   # - min-equality_wind_industry_R1000  # not tuned
 
   # Solar
-  # - min-equality_solar_potential
+  # - min-equality_solar_potential_quadratic
   # - min-equality_solar_potential_R0.01  # not tuned
 
   # Solar
   # - potential?
-  # - min-equality_solar_capita
+  # - min-equality_solar_capita_quadratic
   # - min-equality_solar_capita_R1000
-  # - min-equality_solar_industry
+  # - min-equality_solar_industry_quadratic
   # - min-equality_solar_industry_R1000
 
   # Imports (weights -> features)

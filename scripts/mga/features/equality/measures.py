@@ -14,7 +14,7 @@ from collections.abc import Callable
 import numpy as np
 import pandas as pd
 
-from scripts.mga.naming import DIFFERENCE
+from scripts.mga.naming import DIFFERENCE, QUADRATIC
 
 logger = logging.getLogger(__name__)
 
@@ -188,7 +188,7 @@ def equality_marginal(shares: pd.Series) -> pd.Series:
 
 
 EQUALITY_MEASURES: dict[str, Callable[[pd.Series], float]] = {
-    "": equality_dispersion,
+    QUADRATIC: equality_dispersion,
     DIFFERENCE: equality_difference,
     "range": equality_range,
     "gini": equality_gini,
@@ -196,7 +196,7 @@ EQUALITY_MEASURES: dict[str, Callable[[pd.Series], float]] = {
 """How an equality feature is measured, per name the measure is reported under.
 
 Every one of them is read off the same shares, see `equality_shares`, so a run
-searched along one is reported on all of them. The unnamed one is what
-`build_dispersion_objective` optimizes for and keeps the bare name of the feature;
-`DIFFERENCE` is what `build_difference_objective` does, and an objective names it the
-way it is reported, see `parse_measure`."""
+searched along one is reported on all of them. `QUADRATIC` is what
+`build_dispersion_objective` optimizes for and `DIFFERENCE` what
+`build_difference_objective` does; an objective names either the way it is reported,
+see `parse_measure`."""

@@ -16,10 +16,11 @@ import re
 # is written in so that one value spells one run, see `parse_range`
 RANGE = re.compile(r"_R(?P<range>[0-9]+(?:\.[0-9]+)?)$")
 
-# The measure an objective spreads a quantity by where it is not the sum of squares,
-# named the way the measured side reports it, see `parse_measure`
+# The measure an equality objective spreads a quantity by, named the way the measured
+# side reports it, see `parse_measure`
+QUADRATIC: str = "quadratic"
 DIFFERENCE: str = "difference"
-MEASURE = re.compile(rf"_(?P<measure>{DIFFERENCE})$")
+MEASURE = re.compile(rf"_(?P<measure>{QUADRATIC}|{DIFFERENCE})$")
 
 
 def mga_wildcards(scenario: dict) -> dict[tuple[str, str], str]:
@@ -149,12 +150,14 @@ def parse_measure(alternative_objective: str) -> str:
     """
     Parse the measure an alternate objective function spreads its quantity by.
 
-    An equality feature is spread by the sum of the squared differences between its
-    regions unless the objective names another measure: `min-equality_wind_difference`
-    spreads it by the sum of their absolute differences, see
+    An equality objective names how far apart its regions are taken to lie:
+    `min-equality_wind_quadratic` spreads the quantity by the sum of the squared
+    differences between them, see `build_dispersion_objective`,
+    `min-equality_wind_difference` by the sum of the absolute ones, see
     `build_difference_objective`. The feature keeps its name, see `parse_feature`, and
     the measured side reports every run under the measure as well, so a run reads back
-    under the name it was searched along.
+    under the name it was searched along. One spelling names one run, so an objective
+    naming no measure is built for none rather than for a default.
 
     Parameters
     ----------
@@ -164,7 +167,8 @@ def parse_measure(alternative_objective: str) -> str:
     Returns
     -------
     str
-        Name of the measure, empty where the objective names none
+        Name of the measure, empty where the objective names none: one of another
+        family, or an equality held within a range, see `parse_range`
     """
     found = MEASURE.search(RANGE.sub("", alternative_objective))
 

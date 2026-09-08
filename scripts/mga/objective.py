@@ -195,10 +195,9 @@ def set_mga_objective(
     everything else from the carrier weights of the mga config, read as a sum over the
     country by `build_weighted_objective`. An objective named after an equality asks
     for a quantity to fall evenly on the regions of the country rather than for more or
-    less of it, by the sum of the squared differences between them or, where it names
-    the measure, of the absolute ones, see `build_equality_objective` and
-    `parse_measure`. All but `co2_emissions_total` measure the country alone, for the
-    reason given there.
+    less of it, by the sum of the squared or of the absolute differences between them
+    as it names, see `build_equality_objective` and `parse_measure`. All but
+    `co2_emissions_total` measure the country alone, for the reason given there.
 
     `co2_emissions` is therefore the country's own emissions and nothing else: the
     network-wide CO2 limit frees whatever the country saves, so the rest of the model

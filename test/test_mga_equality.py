@@ -38,9 +38,10 @@ def test_measures_sum_over_the_pairs():
 @pytest.mark.parametrize(
     ("objective", "feature", "measure"),
     [
-        ("min-equality_wind_capita", "equality_wind_capita", ""),
+        ("min-equality_wind_capita_quadratic", "equality_wind_capita", "quadratic"),
         ("min-equality_wind_capita_difference", "equality_wind_capita", "difference"),
         ("min-equality_wind_capita_R0.01", "equality_wind_capita", ""),
+        ("min-equality_wind_capita", "equality_wind_capita", ""),
     ],
 )
 def test_the_measure_is_named_beside_the_feature(objective, feature, measure):
