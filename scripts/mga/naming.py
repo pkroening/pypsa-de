@@ -16,6 +16,11 @@ import re
 # is written in so that one value spells one run, see `parse_range`
 RANGE = re.compile(r"_R(?P<range>[0-9]+(?:\.[0-9]+)?)$")
 
+# The measure an objective spreads a quantity by where it is not the sum of squares,
+# named the way the measured side reports it, see `parse_measure`
+DIFFERENCE: str = "difference"
+MEASURE = re.compile(rf"_(?P<measure>{DIFFERENCE})$")
+
 
 def mga_wildcards(scenario: dict) -> dict[tuple[str, str], str]:
     """
@@ -108,7 +113,7 @@ def parse_feature(alternative_objective: str) -> str:
     """
     feature = alternative_objective.split(sep="-", maxsplit=1)[-1]
 
-    return RANGE.sub("", feature)
+    return MEASURE.sub("", RANGE.sub("", feature))
 
 
 def parse_range(alternative_objective: str) -> float | None:
@@ -138,3 +143,29 @@ def parse_range(alternative_objective: str) -> float | None:
     found = RANGE.search(alternative_objective)
 
     return None if found is None else float(found["range"])
+
+
+def parse_measure(alternative_objective: str) -> str:
+    """
+    Parse the measure an alternate objective function spreads its quantity by.
+
+    An equality feature is spread by the sum of the squared differences between its
+    regions unless the objective names another measure: `min-equality_wind_difference`
+    spreads it by the sum of their absolute differences, see
+    `build_difference_objective`. The feature keeps its name, see `parse_feature`, and
+    the measured side reports every run under the measure as well, so a run reads back
+    under the name it was searched along.
+
+    Parameters
+    ----------
+    alternative_objective : str
+        Name of the alternate objective function, e.g. "min-equality_wind_difference"
+
+    Returns
+    -------
+    str
+        Name of the measure, empty where the objective names none
+    """
+    found = MEASURE.search(RANGE.sub("", alternative_objective))
+
+    return "" if found is None else found["measure"]

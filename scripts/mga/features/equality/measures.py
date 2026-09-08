@@ -14,6 +14,8 @@ from collections.abc import Callable
 import numpy as np
 import pandas as pd
 
+from scripts.mga.naming import DIFFERENCE
+
 logger = logging.getLogger(__name__)
 
 
@@ -84,6 +86,33 @@ def equality_range(shares: pd.Series) -> float:
     return float(shares.max() - shares.min())
 
 
+def equality_difference(shares: pd.Series) -> float:
+    """
+    How unevenly a quantity is spread over the regions, in absolute terms.
+
+    The sum of the absolute differences between every pair of regions, the numerator
+    of `equality_gini`: `N * sum(shares) * gini`. What `build_difference_objective`
+    hands the solver, so both sides of the optimization state the same quantity. Unlike
+    the squares it is no multiple of the deviations from the mean, so it is summed over
+    the pairs on either side.
+
+    Parameters
+    ----------
+    shares : pd.Series
+        Quantity spread over the regions, per region, see `equality_shares`
+
+    Returns
+    -------
+    float
+        Absolute difference of the shares, zero where they are all the same
+    """
+    values = shares.to_numpy(dtype=float)
+    if values.size < 2:
+        return 0.0
+
+    return float(np.abs(values[:, None] - values[None, :]).sum() / 2)
+
+
 def equality_gini(shares: pd.Series) -> float:
     """
     How unequally a quantity is spread over the regions, on the Gini scale.
@@ -93,9 +122,10 @@ def equality_gini(shares: pd.Series) -> float:
     everything. Dimensionless and bounded, unlike `equality_dispersion`, so the spread
     of one quantity compares with that of another and of another horizon.
 
-    Measured after the fact rather than optimized for. A sum over pairs of absolute
-    differences is neither linear nor a square linopy carries in an objective, which is
-    what `build_dispersion_objective` spreads a quantity by instead.
+    Measured after the fact rather than optimized for: its numerator is what
+    `build_difference_objective` minimizes, see `equality_difference`, but the total it
+    is divided by moves with the decisions, so the coefficient itself is no expression
+    linopy carries in an objective.
 
     Every region weighs the same, as it does in the other measures. A quantity already
     stated per head, see `build_investment_shares`, is spread over regions accordingly
@@ -159,6 +189,7 @@ def equality_marginal(shares: pd.Series) -> pd.Series:
 
 EQUALITY_MEASURES: dict[str, Callable[[pd.Series], float]] = {
     "": equality_dispersion,
+    DIFFERENCE: equality_difference,
     "range": equality_range,
     "gini": equality_gini,
 }
@@ -166,4 +197,6 @@ EQUALITY_MEASURES: dict[str, Callable[[pd.Series], float]] = {
 
 Every one of them is read off the same shares, see `equality_shares`, so a run
 searched along one is reported on all of them. The unnamed one is what
-`build_dispersion_objective` optimizes for and keeps the bare name of the feature."""
+`build_dispersion_objective` optimizes for and keeps the bare name of the feature;
+`DIFFERENCE` is what `build_difference_objective` does, and an objective names it the
+way it is reported, see `parse_measure`."""

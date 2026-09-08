@@ -20,6 +20,7 @@ from scripts._helpers import configure_logging, set_scenario_config
 from scripts.mga.labels import NO_COUNTRY, TOTAL
 from scripts.mga.naming import (
     parse_feature,
+    parse_measure,
     parse_mga_wildcard,
     parse_optimization_sense,
     parse_range,
@@ -153,10 +154,11 @@ def check_objective(
     term than the feature does, and the two part by what that term is worth at the
     solution: what is reported is then the share of the objective the cost carries,
     which is how far the run was pulled off the extreme it is named after. An equality
-    objective carries one too, sized by `dispersion_scale` rather than by the
-    coefficients of the quadratic, and parts from the measured dispersion the same way;
-    it is also normalised by the rate it changes at, see `objective_scale`, which the
-    measured dispersion is put on before the two are compared.
+    objective carries one too, sized by `dispersion_scale` or `difference_scale` rather
+    than by its own coefficients, and parts from the measured spread the same way; it
+    is also normalised by the rate it changes at, see `objective_scale`, which the
+    measured spread, read with the measure the objective names, is put on before the
+    two are compared.
     Only the features the objective is built from are checked this way, the ones
     measured from their weights and the equality ones: another built-in feature is read
     off `n.statistics`, which the objective is built to match rather than to reproduce,
@@ -206,9 +208,10 @@ def check_objective(
 
     # An objective whose coefficients say nothing about its units is normalised before
     # it is solved, see `objective_scale`, and the measured feature is not
+    reported = variant_name(feature, parse_measure(alternative_objective))
     value = (
         parse_optimization_sense(alternative_objective)
-        * features[feature, country]
+        * features[reported, country]
         / objective_scale(n)
     )
     deviation = abs(value - n.objective) / max(abs(n.objective), 1.0)

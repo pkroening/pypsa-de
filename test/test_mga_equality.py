@@ -1,0 +1,95 @@
+# SPDX-FileCopyrightText: Peter Kröning
+#
+# SPDX-License-Identifier: MIT
+"""
+Tests for the equality objectives, the spread of a quantity over the regions read off
+either side of the optimization.
+"""
+
+import linopy
+import pandas as pd
+import pytest
+
+from scripts.mga.features.equality.measures import (
+    equality_difference,
+    equality_dispersion,
+    equality_gini,
+)
+from scripts.mga.features.equality.objective import (
+    build_difference_objective,
+    build_dispersion_objective,
+    difference_scale,
+    dispersion_scale,
+)
+from scripts.mga.naming import parse_feature, parse_measure
+
+SHARES = pd.Series({"A": 0.0, "B": 1.0, "C": 3.0})
+
+
+def test_measures_sum_over_the_pairs():
+    # Squares 1 + 9 + 4, absolute 1 + 3 + 2
+    assert equality_dispersion(SHARES) == pytest.approx(14.0)
+    assert equality_difference(SHARES) == pytest.approx(6.0)
+    # The Gini is the absolute difference over the regions times what they carry
+    assert equality_gini(SHARES) == pytest.approx(6.0 / (3 * 4.0))
+    assert equality_difference(SHARES.iloc[:1]) == 0.0
+
+
+@pytest.mark.parametrize(
+    ("objective", "feature", "measure"),
+    [
+        ("min-equality_wind_capita", "equality_wind_capita", ""),
+        ("min-equality_wind_capita_difference", "equality_wind_capita", "difference"),
+        ("min-equality_wind_capita_R0.01", "equality_wind_capita", ""),
+    ],
+)
+def test_the_measure_is_named_beside_the_feature(objective, feature, measure):
+    assert parse_feature(objective) == feature
+    assert parse_measure(objective) == measure
+
+
+@pytest.fixture
+def shares() -> tuple[linopy.Model, dict[str, linopy.LinearExpression]]:
+    """Three regions over two horizons, one of them built out and fixed."""
+    m = linopy.Model()
+    periods = pd.Index([2030, 2040], name="period")
+    bounds = {"A": (3.0, 3.0), "B": (0.0, 1.0), "C": (0.0, 5.0)}
+    return m, {
+        region: 1.0 * m.add_variables(lower=lo, upper=up, coords=[periods], name=region)
+        for region, (lo, up) in bounds.items()
+    }
+
+
+def solved_shares(shares, period) -> pd.Series:
+    return pd.Series(
+        {
+            region: float(expr.solution.sel(period=period))
+            for region, expr in shares.items()
+        }
+    )
+
+
+def test_difference_objective_reads_back_as_the_measure(shares):
+    m, shares = shares
+    m.objective = build_difference_objective(m, shares, "min-equality_difference")
+    m.solve(solver_name="highs")
+
+    # B up to its bound, C anywhere between B and A: 2 + 2 either way
+    assert m.objective.value == pytest.approx(2 * 4.0)
+    for period in (2030, 2040):
+        assert equality_difference(solved_shares(shares, period)) == pytest.approx(4.0)
+    assert difference_scale(shares) == pytest.approx(2.0)
+
+
+def test_dispersion_objective_reads_back_as_the_measure(shares):
+    m, shares = shares
+    m.objective = build_dispersion_objective(m, shares, "min-equality")
+    m.solve(solver_name="highs")
+
+    # B up to its bound, C halfway between: 4 + 1 + 1
+    assert m.objective.value == pytest.approx(2 * 6.0, rel=1e-4)
+    for period in (2030, 2040):
+        assert equality_dispersion(solved_shares(shares, period)) == pytest.approx(
+            6.0, rel=1e-4
+        )
+    assert dispersion_scale(shares, 1.0) == pytest.approx(6.0)

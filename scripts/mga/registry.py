@@ -486,8 +486,8 @@ def weighted_feature_contributions(
     What every component contributes to a feature defined by carrier weights.
 
     The per-component side of `evaluate_weighted_feature`, which adds the same
-    contributions up. An equality objective is quadratic and charges no fixed weight, so
-    what it puts on a component is read off its gradient instead, see
+    contributions up. An equality objective charges no fixed weight, so what it puts on
+    a component is read off the gradient of the dispersion instead, see
     `equality_contributions`.
 
     Parameters

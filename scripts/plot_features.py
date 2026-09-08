@@ -29,7 +29,10 @@ import pandas as pd
 from matplotlib.patches import Rectangle
 
 from scripts._helpers import configure_logging, set_scenario_config
-from scripts.mga.naming import parse_feature
+from scripts.mga.naming import (
+    parse_feature,
+    parse_measure,
+)
 from scripts.mga.plot import (
     DEFAULT_LEGEND,
     finalize,
@@ -39,6 +42,7 @@ from scripts.mga.plot import (
     reset,
     slack_style,
 )
+from scripts.mga.registry import variant_name
 from scripts.mga.study import (
     COST_OPTIMAL,
     Study,
@@ -110,7 +114,7 @@ def plot_heatmap(
 
     # An objective drives the feature it names, which is where the range ends
     for i, scenario in enumerate(frame.index):
-        feature = parse_feature(scenario)
+        feature = variant_name(parse_feature(scenario), parse_measure(scenario))
         if scenario != COST_OPTIMAL and feature in frame.columns:
             ax.add_patch(
                 Rectangle(

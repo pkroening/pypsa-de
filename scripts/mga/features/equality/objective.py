@@ -2,15 +2,18 @@
 #
 # SPDX-License-Identifier: MIT
 """
-The two ways an equality feature enters the optimization.
+The ways an equality feature enters the optimization.
 
 `build_equality_objective` makes the spread the objective and holds the cost inside
-the slack; `constrain_equality_range` holds the regions within a named range and
-minimizes what that costs. Both are built from the same shares, see
-`scripts.mga.features.equality.shares`, which the measurement reads back.
+the slack, the sum of the squared differences between the regions or, where the
+objective names the measure, of the absolute ones; `constrain_equality_range` holds
+the regions within a named range and minimizes what that costs. All are built from the
+same shares, see `scripts.mga.features.equality.shares`, which the measurement reads
+back.
 """
 
 import logging
+from itertools import combinations
 
 import numpy as np
 import pandas as pd
@@ -23,7 +26,7 @@ from scripts.mga.features.equality.naming import (
     parse_denominator,
 )
 from scripts.mga.features.equality.shares import equality_shares
-from scripts.mga.naming import parse_feature
+from scripts.mga.naming import DIFFERENCE, parse_feature
 from scripts.mga.periods import PERIOD, unweigh_periods
 from scripts.regional.components import location_grouper
 from scripts.regional.split import group_expression_by_country
@@ -299,6 +302,82 @@ def build_dispersion_objective(
     return len(shares) * (d * d).sum()
 
 
+def build_difference_objective(
+    m,
+    shares: dict[str, LinearExpression],
+    alternative_objective: str,
+) -> LinearExpression:
+    """
+    Spread a quantity as evenly as possible over the regions, in absolute terms.
+
+    The sum of the absolute differences between every pair of regions, see
+    `equality_difference`, each carried by a variable of its own bounded below by the
+    difference either way round. Linear where `build_dispersion_objective` is
+    quadratic, so the solve stays the LP the cost optimum is, and with a slope at its
+    optimum, so the multiplier of the cost bound keeps a reading, see
+    `constrain_equality_range` for what the squares lose there.
+
+    Parameters
+    ----------
+    m : linopy.Model
+        Model of the network to be optimized
+    shares : dict[str, LinearExpression]
+        Quantity spread over the regions, per region
+    alternative_objective : str
+        Name of the alternate objective function
+
+    Returns
+    -------
+    LinearExpression
+        Alternate objective function
+    """
+    share = merge_shares(shares, alternative_objective)
+    pairs = list(combinations(share.indexes["region"], 2))
+    difference = merge(
+        [share.sel(region=a) - share.sel(region=b) for a, b in pairs], dim="pair"
+    ).assign_coords(pair=pd.Index([f"{a}-{b}" for a, b in pairs], name="pair"))
+
+    d = m.add_variables(lower=0, coords=difference.coords, name="equality_difference")
+    m.add_constraints(d - difference >= 0, name="equality_difference_upper")
+    m.add_constraints(d + difference >= 0, name="equality_difference_lower")
+
+    return d.sum()
+
+
+def share_rate(shares: dict[str, LinearExpression]) -> float:
+    """The most a unit of a decision variable moves the share of a region by."""
+    coeffs = [float(abs(expr.coeffs).max()) for expr in shares.values() if expr.nterm]
+    if not coeffs:
+        raise ValueError(
+            "No decision of the horizon moves the share of a region, so there is "
+            "nothing to size a cost against."
+        )
+
+    return max(coeffs)
+
+
+def difference_scale(shares: dict[str, LinearExpression]) -> float:
+    """
+    The rate the absolute difference changes at, per unit of a decision variable.
+
+    The counterpart of `dispersion_scale` for `build_difference_objective`, whose
+    coefficients are one per pair and say as little about the decisions. A unit more in
+    one region moves its difference to every other region by what it enters the share
+    with, so the objective moves by at most `N - 1` times the largest such rate.
+
+    Parameters
+    ----------
+    shares : dict[str, LinearExpression]
+        Quantity spread over the regions, per region
+
+    Returns
+    -------
+    float
+        Scale of the objective, in objective units per unit of a decision variable
+    """
+    return (len(shares) - 1) * share_rate(shares)
+
+
 def dispersion_scale(shares: dict[str, LinearExpression], reference: float) -> float:
     """
     The rate the dispersion changes at, per unit of a decision variable.
@@ -327,14 +406,13 @@ def dispersion_scale(shares: dict[str, LinearExpression], reference: float) -> f
     float
         Scale of the objective, in objective units per unit of a decision variable
     """
-    coeffs = [float(abs(expr.coeffs).max()) for expr in shares.values() if expr.nterm]
-    if not coeffs or not reference > 0:
+    if not reference > 0:
         raise ValueError(
-            "No decision of the horizon moves the share of a region, or the shares are "
-            "on no magnitude at all, so there is nothing to size a cost against."
+            "The shares are on no magnitude at all, so there is nothing to size a cost "
+            "against."
         )
 
-    return 2 * len(shares) * reference * max(coeffs)
+    return 2 * len(shares) * reference * share_rate(shares)
 
 
 def build_equality_shares(
@@ -457,7 +535,8 @@ def build_equality_objective(
     country: str | None,
     sense: int,
     population: pd.Series | None = None,
-) -> tuple[QuadraticExpression, float]:
+    measure: str = "",
+) -> tuple[LinearExpression | QuadraticExpression, float]:
     """
     Build an objective function spreading a quantity as evenly as possible over the
     regions.
@@ -465,10 +544,12 @@ def build_equality_objective(
     Every region contributes a share that is comparable across regions of different
     size: what it invests per head, see `build_investment_shares`, or how much of its
     own potential it takes up, see `build_weighted_shares`. The objective is how far
-    those shares lie apart, see `build_dispersion_objective`.
+    those shares lie apart, the sum of their squared differences, see
+    `build_dispersion_objective`, or of their absolute ones where the objective names
+    that measure, see `build_difference_objective`.
 
-    Minimizing a sum of squares is convex; the same objective maximized is not, and is
-    refused.
+    Minimizing a sum of squares or of absolute values is convex; the same objective
+    maximized is not, and is refused.
 
     Parameters
     ----------
@@ -484,23 +565,37 @@ def build_equality_objective(
         Optimization sense of alternate objective function
     population : pd.Series | None
         People per region, needed by the objectives spreading a quantity per head
+    measure : str
+        How the spread is measured, see `parse_measure`: `DIFFERENCE` for the sum of
+        the absolute differences, empty for the sum of the squared ones
 
     Returns
     -------
-    tuple[QuadraticExpression, float]
+    tuple[LinearExpression | QuadraticExpression, float]
         Alternate objective function and the rate it changes at, `set_mga_objective`
-        normalising the one by the other, see `dispersion_scale`
+        normalising the one by the other, see `dispersion_scale` and `difference_scale`
     """
     if sense < 0:
         raise NotImplementedError(
             "Maximizing how unevenly a quantity is spread is not supported: the sum of "
-            "squares is convex, so only its minimization is a problem a solver can "
-            "hand back the optimum of."
+            "squares is convex, as is the one of absolute differences, so only its "
+            "minimization is a problem a solver can hand back the optimum of."
+        )
+    if measure not in ("", DIFFERENCE):
+        raise ValueError(
+            f"{alternative_objective} spreads its quantity by {measure}, which no "
+            "objective is built for."
         )
 
     shares, reference = build_equality_shares(
         n, weights_config, alternative_objective, country, population
     )
+
+    if measure == DIFFERENCE:
+        return (
+            build_difference_objective(n.model, shares, alternative_objective),
+            difference_scale(shares),
+        )
 
     return (
         build_dispersion_objective(n.model, shares, alternative_objective),

@@ -22,7 +22,7 @@ from scripts.mga.features.equality.objective import (
     constrain_equality_range,
 )
 from scripts.mga.features.weighted import build_weighted_objective
-from scripts.mga.naming import parse_feature, parse_optimization_sense
+from scripts.mga.naming import parse_feature, parse_measure, parse_optimization_sense
 from scripts.mga.nearoptimal import (
     COST_OBJECTIVE,
     COST_WEIGHT,
@@ -108,9 +108,10 @@ def regularise_with_cost(
     `check_objective` reading the sum of the two back off the solved network and calling
     it a deviation.
 
-    An equality objective is quadratic and its coefficients say nothing about the units
-    its shares are measured in, so it hands in a scale of its own, see
-    `dispersion_scale`. It is degenerate all the same: the dispersion is strictly convex
+    An equality objective is quadratic, or a sum of absolute differences carried by
+    variables of its own, and its coefficients say nothing about the units its shares
+    are measured in, so it hands in a scale of its own, see `dispersion_scale` and
+    `difference_scale`. It is degenerate all the same: the dispersion is strictly convex
     in the deviations of a handful of regions, but those are a short expression of the
     whole design, so the points attaining the same spread are still a face.
 
@@ -192,10 +193,12 @@ def set_mga_objective(
 
     Costs and emissions come from the expressions the near-optimal rows are built from,
     everything else from the carrier weights of the mga config, read as a sum over the
-    country by `build_weighted_objective`. An objective named after an equality is
-    quadratic and asks for a quantity to fall evenly on the regions of the country
-    rather than for more or less of it, see `build_equality_objective`. All but `co2_emissions_total` measure the country alone,
-    for the reason given there.
+    country by `build_weighted_objective`. An objective named after an equality asks
+    for a quantity to fall evenly on the regions of the country rather than for more or
+    less of it, by the sum of the squared differences between them or, where it names
+    the measure, of the absolute ones, see `build_equality_objective` and
+    `parse_measure`. All but `co2_emissions_total` measure the country alone, for the
+    reason given there.
 
     `co2_emissions` is therefore the country's own emissions and nothing else: the
     network-wide CO2 limit frees whatever the country saves, so the rest of the model
@@ -277,7 +280,13 @@ def set_mga_objective(
         return {COST_WEIGHT: 0.0, COST_OBJECTIVE: 1.0, OBJECTIVE_SCALE: 1.0}
     elif measures_equality(objective):
         expression, scale = build_equality_objective(
-            n, weights_config, alternative_objective, country, sense, population
+            n,
+            weights_config,
+            alternative_objective,
+            country,
+            sense,
+            population,
+            parse_measure(alternative_objective),
         )
         # Normalised by the rate it changes at, so that a share of it means the same
         # here as on an objective naming a capacity and the whisper of cost stays above
