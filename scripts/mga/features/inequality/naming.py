@@ -90,8 +90,8 @@ def inequality_denominators(feature: str) -> list[str]:
 
     A quantity the mga config weights is spread over every denominator and named after
     each, see `INEQUALITY_DENOMINATORS`. The investment of a horizon hosts no potential
-    to be measured against, nor the resource one yields, see `build_investment_shares`,
-    and is spread over the others.
+    to be measured against, nor the yield of one, see `build_investment_shares`, and is
+    spread over the others.
 
     Parameters
     ----------

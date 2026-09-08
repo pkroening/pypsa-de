@@ -69,13 +69,13 @@ def test_the_measure_is_named_beside_the_feature(objective, feature, measure):
 
 
 def test_the_investment_takes_every_denominator_but_what_a_region_hosts():
-    assert list(INEQUALITY_DENOMINATORS)[:2] == ["potential", "resource"]
+    assert list(INEQUALITY_DENOMINATORS)[:2] == ["potential", "yield"]
     assert inequality_denominators(INEQUALITY_INVESTMENT) == [
         "absolute",
         "capita",
         "industry",
     ]
-    for per in ("potential", "resource"):
+    for per in ("potential", "yield"):
         with pytest.raises(ValueError, match=per):
             spread_against(None, per, None, pd.Index(["a", "b"]))
     assert base_feature("inequality_investment_capita") == INEQUALITY_INVESTMENT
