@@ -174,8 +174,7 @@ def fix_foreign_countries(
     )
 
     n_opt = pypsa.Network(network_opt)
-    # fix_capacities_with_headroom(n_opt)
-    n_opt.optimize.fix_optimal_capacities()
+    fix_capacities_with_headroom(n_opt)
     if set(n.buses.index) != set(n_opt.buses.index):
         raise IndexError(
             "The buses of the cost optimized network and the network for mga differ: "
