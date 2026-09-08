@@ -9,6 +9,8 @@ logging:
   format: "%(asctime)s %(levelname)s:%(name)s:%(message)s"
 
 run:
+  # The cluster stops at the solves; the split and everything after it run locally
+  default_target_rule: solve_sector_networks_perfect
   prefix: "mga"
   name:
   - "perfect"
