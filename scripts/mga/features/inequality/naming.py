@@ -13,7 +13,7 @@ from scripts.mga.features.inequality.shares import INEQUALITY_DENOMINATORS, POTE
 
 INEQUALITY: str = "inequality"
 
-# The one inequality feature carrying no weights of its own, spread per head by
+# The one inequality feature carrying no weights of its own, spread by
 # `build_investment_shares` rather than by the mga config
 INEQUALITY_INVESTMENT: str = "inequality_investment"
 
@@ -85,8 +85,9 @@ def inequality_denominators(feature: str) -> list[str]:
     What the shares of a feature are taken per, every way it is spread.
 
     A quantity the mga config weights is spread over every denominator and named after
-    each, see `INEQUALITY_DENOMINATORS`. The investment of a horizon is spread per head
-    by `build_investment_shares` already and takes none, so it keeps its bare name.
+    each, see `INEQUALITY_DENOMINATORS`. The investment of a horizon hosts no potential
+    to be measured against, see `build_investment_shares`, and is spread over the
+    others.
 
     Parameters
     ----------
@@ -96,9 +97,9 @@ def inequality_denominators(feature: str) -> list[str]:
     Returns
     -------
     list[str]
-        Denominators the feature is spread over, empty where it takes none
+        Denominators the feature is spread over
     """
     if feature == INEQUALITY_INVESTMENT:
-        return []
+        return [per for per in INEQUALITY_DENOMINATORS if per != POTENTIAL]
 
     return list(INEQUALITY_DENOMINATORS)

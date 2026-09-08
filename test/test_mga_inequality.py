@@ -15,6 +15,12 @@ from scripts.mga.features.inequality.measures import (
     inequality_dispersion,
     inequality_gini,
 )
+from scripts.mga.features.inequality.naming import (
+    INEQUALITY_INVESTMENT,
+    base_feature,
+    inequality_denominators,
+    parse_denominator,
+)
 from scripts.mga.features.inequality.objective import (
     build_difference_objective,
     build_dispersion_objective,
@@ -46,11 +52,26 @@ def test_measures_sum_over_the_pairs():
         ),
         ("min-inequality_wind_capita_R0.01", "inequality_wind_capita", ""),
         ("min-inequality_wind_capita", "inequality_wind_capita", ""),
+        (
+            "min-inequality_investment_industry_difference",
+            "inequality_investment_industry",
+            "difference",
+        ),
     ],
 )
 def test_the_measure_is_named_beside_the_feature(objective, feature, measure):
     assert parse_feature(objective) == feature
     assert parse_measure(objective) == measure
+
+
+def test_the_investment_takes_every_denominator_but_the_potential():
+    assert inequality_denominators(INEQUALITY_INVESTMENT) == [
+        "absolute",
+        "capita",
+        "industry",
+    ]
+    assert base_feature("inequality_investment_capita") == INEQUALITY_INVESTMENT
+    assert parse_denominator("inequality_investment_capita") == "capita"
 
 
 @pytest.fixture

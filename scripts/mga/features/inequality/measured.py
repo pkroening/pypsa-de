@@ -14,9 +14,15 @@ from scripts.mga.features.inequality.measures import (
 )
 from scripts.mga.features.inequality.naming import (
     INEQUALITY_INVESTMENT,
+    base_feature,
+    inequality_denominators,
     parse_denominator,
 )
-from scripts.mga.features.inequality.shares import POTENTIAL, inequality_shares
+from scripts.mga.features.inequality.shares import (
+    POTENTIAL,
+    inequality_shares,
+    spread_against,
+)
 from scripts.mga.labels import INDEX, STATIC, TOTAL
 from scripts.mga.weights import solved_values
 from scripts.regional.components import location_grouper
@@ -110,9 +116,11 @@ def measured_shares(
     return asset_shares(n, shares).groupby("region")["value"].sum()
 
 
-def measured_investment_shares(n: pypsa.Network, population: pd.Series) -> pd.Series:
+def measured_investment_shares(
+    n: pypsa.Network, per: str, population: pd.Series
+) -> pd.Series:
     """
-    Measure what every region invested in the horizon, per head.
+    Measure what every region invested in the horizon, per what it is measured against.
 
     The counterpart of the expressions `build_investment_shares` spreads the investment
     over the regions with, read off the optimized capacities. Whatever hangs off a
@@ -123,19 +131,23 @@ def measured_investment_shares(n: pypsa.Network, population: pd.Series) -> pd.Se
     ----------
     n : pypsa.Network
         Solved network
+    per : str
+        What the investment is taken per, see `INEQUALITY_DENOMINATORS`
     population : pd.Series
         People per region, see `read_population`
 
     Returns
     -------
     pd.Series
-        Annuity of the capacity the horizon decided on, per head, per region
+        Annuity of the capacity the horizon decided on, per region, over what the
+        region is measured against, see `spread_against`
     """
     expanded = n.statistics.expanded_capex(
         groupby=location_grouper, aggregate_across_components=True
     )
+    against = spread_against(n, per, population, population.index)
 
-    return expanded.reindex(population.index).fillna(0.0) / population
+    return expanded.reindex(against.index).fillna(0.0) / against
 
 
 def inequality_contributions(
@@ -174,12 +186,15 @@ def inequality_contributions(
     """
     contributions = []
 
-    if feature == INEQUALITY_INVESTMENT:
+    if base_feature(feature) == INEQUALITY_INVESTMENT:
         if country:
             home = n.buses["country"].reindex(population.index) == country
             population = population[home]
-        shares = measured_investment_shares(n, population)
-        rate = inequality_marginal(shares) / population
+        per = parse_denominator(feature)
+        shares = measured_investment_shares(n, per, population)
+        rate = inequality_marginal(shares) / spread_against(
+            n, per, population, population.index
+        )
         expanded = n.statistics.expanded_capex(groupby="name", groupby_method="sum")
         for component, values in expanded.groupby(level="component"):
             values = values.droplevel("component")
@@ -209,14 +224,16 @@ def investment_features(
     n: pypsa.Network, population: pd.Series
 ) -> dict[str, pd.Series]:
     """
-    Measure how unevenly the investment of a horizon falls on the people of a country.
+    Measure how unevenly the investment of a horizon falls on the regions of a country.
 
-    The counterpart of the `inequality_investment` objective, how far the regions of a
-    country lie apart in what they invest per head, read every way an inequality feature
-    is measured, see `INEQUALITY_MEASURES`. The total is taken
-    over the regions of the whole network, where the capacities of the countries whose
-    dispatch alone is a decision sit at their cost optimum rather than anywhere the
-    objective put them.
+    The counterpart of the `inequality_investment` objectives, how far the regions of a
+    country lie apart in what they invest per head, per what industry draws or as it
+    stands, read every way an inequality feature is measured, see
+    `INEQUALITY_MEASURES`. A country is measured on its own regions, the way the
+    objective takes it, since a denominator is put relative to the average region. The
+    total is taken over the regions of the whole network, where the capacities of the
+    countries whose dispatch alone is a decision sit at their cost optimum rather than
+    anywhere the objective put them.
 
     Parameters
     ----------
@@ -230,13 +247,22 @@ def investment_features(
     dict[str, pd.Series]
         Spread per country, per feature and measure
     """
-    shares = measured_investment_shares(n, population)
-    countries = n.buses["country"].reindex(shares.index)
+    countries = n.buses["country"].reindex(population.index)
 
     measured = {}
-    for measure, read in INEQUALITY_MEASURES.items():
-        spread = shares.groupby(countries).apply(read)
-        spread[TOTAL] = read(shares)
-        measured[f"{INEQUALITY_INVESTMENT}_{measure}"] = spread
+    for per in inequality_denominators(INEQUALITY_INVESTMENT):
+        by_country = {
+            country: measured_investment_shares(
+                n, per, population[countries == country]
+            )
+            for country in countries.dropna().unique()
+        }
+        total = measured_investment_shares(n, per, population)
+        for measure, read in INEQUALITY_MEASURES.items():
+            spread = pd.Series(
+                {country: read(shares) for country, shares in by_country.items()}
+            )
+            spread[TOTAL] = read(total)
+            measured[f"{INEQUALITY_INVESTMENT}_{per}_{measure}"] = spread
 
     return measured

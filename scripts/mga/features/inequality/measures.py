@@ -128,7 +128,8 @@ def inequality_gini(shares: pd.Series) -> float:
     expression linopy carries in an objective.
 
     Every region weighs the same, as it does in the other measures. A quantity already
-    stated per head, see `build_investment_shares`, is spread over regions accordingly
+    taken per what its name says, see `build_investment_shares`, is spread over
+    regions accordingly
     rather than over the people living in them.
 
     Parameters

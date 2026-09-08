@@ -319,9 +319,10 @@ def built_in_features(
     return {
         **dict.fromkeys(technologies, priced),
         **{
-            variant_name(INEQUALITY_INVESTMENT, measure): (
+            variant_name(f"{INEQUALITY_INVESTMENT}_{per}", measure): (
                 partial(investment_features, population=population)
             )
+            for per in inequality_denominators(INEQUALITY_INVESTMENT)
             for measure in INEQUALITY_MEASURES
         },
         "capex": cost_features,
@@ -396,11 +397,12 @@ def feature_variants(feature: str, weighted: bool = True) -> list[tuple[str, str
     feature under every netting of what crosses the border. Everything else is measured
     once, under its own name.
 
-    A denominator and a netting re-read the carrier weights a feature is defined by, so
-    only a feature carrying them is spread that way. The measures do not and apply to
-    `INEQUALITY_INVESTMENT` as well, which carries none. Saying so is what keeps a
-    built-in feature out of the netted names: `measures_imports` asks whether a name
-    mentions an import at all, which `co2_electricity_imported` and
+    A netting re-reads the carrier weights a feature is defined by, so only a feature
+    carrying them is netted. A denominator and a measure apply to
+    `INEQUALITY_INVESTMENT` as well, which carries none: its family says what it is
+    spread over, see `inequality_denominators`. Saying whether a feature carries weights
+    is what keeps a built-in feature out of the netted names: `measures_imports` asks
+    whether a name mentions an import at all, which `co2_electricity_imported` and
     `electricity_import_share` do without belonging to the family.
 
     Parameters
@@ -419,8 +421,8 @@ def feature_variants(feature: str, weighted: bool = True) -> list[tuple[str, str
     """
     if measures_inequality(feature):
         return [
-            (f"{feature}_{per}" if per else feature, measure)
-            for per in (inequality_denominators(feature) if weighted else []) or [""]
+            (f"{feature}_{per}", measure)
+            for per in inequality_denominators(feature)
             for measure in INEQUALITY_MEASURES
         ]
 

@@ -23,9 +23,10 @@ from linopy import LinearExpression, QuadraticExpression, merge
 
 from scripts.mga.features.inequality.naming import (
     INEQUALITY_INVESTMENT,
+    base_feature,
     parse_denominator,
 )
-from scripts.mga.features.inequality.shares import inequality_shares
+from scripts.mga.features.inequality.shares import inequality_shares, spread_against
 from scripts.mga.naming import DIFFERENCE, QUADRATIC, parse_feature
 from scripts.mga.periods import PERIOD, unweigh_periods
 from scripts.regional.components import location_grouper
@@ -172,10 +173,12 @@ def installed_of(installed: pd.DataFrame | pd.Series, region: str, n: pypsa.Netw
 
 def build_investment_shares(
     n: pypsa.Network,
+    per: str,
     population: pd.Series,
 ) -> tuple[dict[str, LinearExpression], float]:
     """
-    What every region invests in the horizon, per head, as a linear expression.
+    What every region invests in the horizon, per what it is measured against, as a
+    linear expression.
 
     The counterpart of `n.statistics.expanded_capex` grouped by region: the annuity of
     the capacity the horizon decides on, which is the capex of the region less what is
@@ -184,6 +187,10 @@ def build_investment_shares(
     capex of the extendable ones is taken off here as well and only the expansion is
     left. What is sunk is no decision of the horizon and is not what a region is asked
     to carry its share of.
+
+    The investment hosts no potential, so it is taken per any other denominator, per
+    head or per what industry draws over the average region, or left as it stands, see
+    `spread_against`; the regions are the ones people are counted for.
 
     Under perfect foresight one share is built per investment period, out of the annuity
     that period is charged, so that the regions are levelled in every horizon rather
@@ -197,13 +204,15 @@ def build_investment_shares(
     ----------
     n : pypsa.Network
         Network to be optimized
+    per : str
+        What the investment is taken per, see `INEQUALITY_DENOMINATORS`
     population : pd.Series
         People per region of the country, see `read_population`
 
     Returns
     -------
     tuple[dict[str, LinearExpression], float]
-        Investment per head, per region, and what a region already carries per head,
+        Investment per region, and what a region already carries taken the same way,
         which is the magnitude an investment is on, see `dispersion_scale`
     """
     capex = group_expression_by_country(
@@ -215,20 +224,26 @@ def build_investment_shares(
         ),
         n,
     )
+    against = spread_against(n, per, population, population.index)
+    if against.empty:
+        raise ValueError(
+            f"None of the regions {list(population.index)} holds what the investment "
+            f"is taken per {per}, so none of them carries a share."
+        )
 
     shares = {}
-    for region, people in population.items():
+    for region, divisor in against.items():
         expr = capex.get(region, LinearExpression(None, n.model))
-        shares[region] = (expr - installed_of(installed, region, n)) / people
+        shares[region] = (expr - installed_of(installed, region, n)) / divisor
 
-    per_head = installed.reindex(population.index).fillna(0.0)
-    per_head = (
-        per_head.div(population, axis="index")
-        if per_head.ndim == 2
-        else per_head.div(population)
+    carried = installed.reindex(against.index).fillna(0.0)
+    carried = (
+        carried.div(against, axis="index")
+        if carried.ndim == 2
+        else carried.div(against)
     )
 
-    return shares, float(np.abs(per_head.to_numpy()).mean())
+    return shares, float(np.abs(carried.to_numpy()).mean())
 
 
 def merge_shares(
@@ -447,13 +462,14 @@ def build_inequality_shares(
     tuple[dict[str, LinearExpression], float]
         Share per region and the magnitude a share is on, see `dispersion_scale`
     """
-    if parse_feature(alternative_objective) == INEQUALITY_INVESTMENT:
+    feature = parse_feature(alternative_objective)
+    if base_feature(feature) == INEQUALITY_INVESTMENT:
         if population is None or population.empty:
             raise ValueError(
                 f"{alternative_objective} spreads the investment of the horizon over "
-                "the people living in the regions, of which none are known."
+                "the regions people are counted for, of which none are known."
             )
-        return build_investment_shares(n, population)
+        return build_investment_shares(n, parse_denominator(feature), population)
 
     return build_weighted_shares(
         n, weights_config, alternative_objective, country, population
@@ -543,7 +559,8 @@ def build_inequality_objective(
 
     Every region contributes a share that is comparable across regions of different
     size: what it invests per head, see `build_investment_shares`, or how much of its
-    own potential it takes up, see `build_weighted_shares`. The objective is how far
+    own potential it takes up, see `build_weighted_shares`, or either per what else
+    the name says. The objective is how far
     those shares lie apart, by the measure the objective names: the sum of their
     squared differences, see `build_dispersion_objective`, or of their absolute ones,
     see `build_difference_objective`.

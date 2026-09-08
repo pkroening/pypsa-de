@@ -271,3 +271,43 @@ A feature is defined once and named once per denominator: `inequality_wind` carr
 weights and `inequality_wind_potential`, `inequality_wind_capita` and the rest spread
 them over one of these, see `base_feature`. A feature naming none is measured against
 `POTENTIAL`, the potential of the region itself, a share of which is a share already."""
+
+
+def spread_against(
+    n: pypsa.Network, per: str, population: pd.Series | None, regions: pd.Index
+) -> pd.Series:
+    """
+    What a quantity hosting no potential is measured against, per region.
+
+    The denominators read the regions off the shares of a weighted feature; the
+    investment of a horizon has regions and nothing else, and no potential of its own
+    to be taken per. A region measured against nothing carries no share and is left
+    out, as it is by `inequality_shares`.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Network the regions belong to
+    per : str
+        What the quantity is taken per, see `INEQUALITY_DENOMINATORS`
+    population : pd.Series | None
+        People per region, what the quantity is taken per head by
+    regions : pd.Index
+        Regions the quantity is spread over
+
+    Returns
+    -------
+    pd.Series
+        What the region is measured against, per region carrying a share
+    """
+    if per == POTENTIAL:
+        raise ValueError(
+            f"The regions {list(regions)} host no potential of what is spread over "
+            "them, so it cannot be taken per potential."
+        )
+
+    against = INEQUALITY_DENOMINATORS[per](
+        n, population, pd.DataFrame({"region": pd.Index(regions, name="region")})
+    )
+
+    return against[against > 0]

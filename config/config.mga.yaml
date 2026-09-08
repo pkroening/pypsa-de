@@ -121,7 +121,7 @@ scenario:
   #     denominator  potential, per the potential the region hosts itself, a
   #                  share in [0, 1]; absolute, over the regions as it stands;
   #                  capita, per head; industry, per the electricity industry
-  #                  draws. Investment is per head already and takes none.
+  #                  draws. Investment hosts no potential and takes the others.
   #     _quadratic   minimises the sum of the squared differences between
   #                  the regions under the cost bound, a QP
   #     _difference  the sum of the absolute differences instead, an LP
@@ -137,9 +137,11 @@ scenario:
   #   difference, a range and a Gini coefficient, whichever it is searched
   #   along.
 
-  # Investment per head
-  - min-inequality_investment_quadratic
-  # - min-inequality_investment_difference
+  # Investment
+  - min-inequality_investment_capita_quadratic
+  - min-inequality_investment_industry_quadratic
+  # - min-inequality_investment_capita_difference
+  # - min-inequality_investment_industry_difference
 
   # Onshore wind
   - min-inequality_wind_potential_quadratic
