@@ -11,6 +11,7 @@ that comes out is what `scripts.mga.features.equality.objective` optimizes and
 `scripts.mga.features.equality.measured` reads back.
 """
 
+import logging
 from collections.abc import Callable
 
 import numpy as np
@@ -20,6 +21,8 @@ import pypsa
 from scripts.mga.labels import STATIC
 from scripts.mga.weights import carrier_weights
 from scripts.regional.components import in_country
+
+logger = logging.getLogger(__name__)
 
 # What a share is taken per where its feature names none, see
 # `EQUALITY_DENOMINATORS`
@@ -185,10 +188,11 @@ def on_average_region(
         else counted.reindex(regions).fillna(0.0)
     )
     if not (against > 0).any():
-        raise ValueError(
+        logger.warning(
             f"The regions {list(regions)} are to be measured against the {what} they "
-            "hold, of which none is known."
+            "hold, of which none is known, so none of them carries a share."
         )
+        return against
 
     return against / against[against > 0].mean()
 
