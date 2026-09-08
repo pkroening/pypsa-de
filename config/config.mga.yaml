@@ -38,6 +38,9 @@ pypsa-de:
 
 # Pathway study
 foresight: perfect
+# The year the pathway ends in: the last planning horizon stands for the years up to
+# it rather than for as many as the gap before it
+end_year: 2055
 
 # The country the study is about (mga, summaries, evaluations, plots)
 focus_country: DE
