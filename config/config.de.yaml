@@ -453,12 +453,12 @@ solving:
       heat_pump:
         DE:
           2025: 12.0
-          2030: 32.0
+          # 2030: 32.0
           # 2035: 38.0
-      resistive_heater:
-        DE:
-          2030: 29.0
-          # 2035: 0.0
+      # resistive_heater:
+      #   DE:
+      #     2030: 29.0
+      #     2035: 0.0
       biomass_boiler: # no significant increase compared to 2020 allowed
         DE:
           2025: 100.0
@@ -468,13 +468,15 @@ solving:
           2045: 100.0
           2050: 100.0
     efuel_export_ban: false
+    # The 2030 period stands for 2030-2039 since 2035 was dropped, so a ceiling read
+    # for it would cap the decade at the speed of 2030; the floors below stay
     limits_capacity_max:
       Generator:
         onwind:
           DE:
             2020: 54.5
             2025: 68  # # Abb. 4_9 https://www.agora-energiewende.de/fileadmin/Projekte/2025/2025-28_DE_JAW25/A-EW_391_Die_Energiewende_in_Deutschland_Stand_der_Dinge_2025_WEB.pdf
-            2030: 115 # EEG2023 Ziel für 2030
+            # 2030: 115 # EEG2023 Ziel für 2030
             # 2035: 160 # EEG2023 Ziel für 2040
             # 2040: 250
             # 2045: 250
@@ -483,7 +485,7 @@ solving:
           DE:
             2020: 7.8
             2025: 9.7  # https://www.offshore-stiftung.de/de/status-quo-offshore-windenergie.php
-            2030: 22   # optimistic upper ceiling to "Mittelfristprognose zur deutschlandweiten Stromerzeugung"
+            # 2030: 22   # optimistic upper ceiling to "Mittelfristprognose zur deutschlandweiten Stromerzeugung"
             # 2035: 50   # Planned projects until 2035 (offshore_connection_points.csv) -1.3 GW for potential delays
             # 2040: 65   # Planned projects until 2040 -1.5 GW for potential retirments
             # 2045: 70
@@ -492,7 +494,7 @@ solving:
           DE:
             2020: 53.7
             2025: 119 # Abb. 4_9 https://www.agora-energiewende.de/fileadmin/Projekte/2025/2025-28_DE_JAW25/A-EW_391_Die_Energiewende_in_Deutschland_Stand_der_Dinge_2025_WEB.pdf
-            2030: 215 # PV Ziel 2030
+            # 2030: 215 # PV Ziel 2030
             # 2035: 400
             # 2040: 800
             # 2045: 1000
@@ -506,20 +508,20 @@ solving:
           DE:
             2025: 120 # GWh, https://www.hamburg-institut.com/wp-content/uploads/2023/12/Referenzblatt_SysGF-1.pdf
       Link:
-        methanolisation:
-          DE:
-            2030: 5.7
-            # 2035: 5.7
-            # 2040: 5.7
-            # 2045: 5.7
-            # 2050: 5.7
-        Fischer-Tropsch:
-          DE:
-            2030: 2.5
-            # 2035: 2.5
-            # 2040: 2.5
-            # 2045: 2.5
-            # 2050: 2.5
+        # methanolisation:
+        #   DE:
+        #     2030: 5.7
+        #     2035: 5.7
+        #     2040: 5.7
+        #     2045: 5.7
+        #     2050: 5.7
+        # Fischer-Tropsch:
+        #   DE:
+        #     2030: 2.5
+        #     2035: 2.5
+        #     2040: 2.5
+        #     2045: 2.5
+        #     2050: 2.5
         HVC to air:
           DE:
             2020: 0 # all HVC in Germany is either burned or recycled
