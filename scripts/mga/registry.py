@@ -267,16 +267,11 @@ def evaluate_weighted_feature(
     weights_config = get_feature_weights(features_config, feature)
 
     if measures_equality(feature):
-        return EQUALITY_MEASURES[measure](
-            measured_shares(
-                n,
-                weights_config,
-                country,
-                groupers,
-                parse_denominator(feature),
-                population,
-            )
+        shares = measured_shares(
+            n, weights_config, country, groupers, parse_denominator(feature), population
         )
+        # No region carries a share where nothing is known of what it is measured against
+        return EQUALITY_MEASURES[measure](shares) if not shares.empty else float("nan")
 
     contributions = weighted_contributions(
         n,

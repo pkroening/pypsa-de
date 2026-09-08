@@ -113,7 +113,8 @@ def build_weighted_shares(
     if weights.empty:
         raise ValueError(
             f"None of the weights of {alternative_objective} apply to a component "
-            "of the network, inside the country."
+            "of the network inside the country, or its regions hold none of what the "
+            "shares are measured against."
         )
 
     shares = {}
