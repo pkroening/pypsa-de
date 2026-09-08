@@ -117,7 +117,7 @@ scenario:
 
   # Regional inequality (weights -> features)
   #   min-inequality_{quantity}_{denominator}_{quadratic|difference|R{range}}
-  #     quantity     wind | wind_all | solar | investment
+  #     quantity     wind | wind_all | solar | land | investment
   #     denominator  potential, per the potential the region hosts itself, a
   #                  share in [0, 1]; absolute, over the regions as it stands;
   #                  capita, per head; industry, per the electricity industry
@@ -144,7 +144,7 @@ scenario:
   # - min-inequality_investment_industry_difference
 
   # Onshore wind
-  - min-inequality_wind_potential_quadratic
+  - min-inequality_wind_potential_quadratic # potential understated
   - min-inequality_wind_capita_quadratic
   - min-inequality_wind_industry_quadratic
   # - min-inequality_wind_potential_difference
@@ -164,6 +164,14 @@ scenario:
   # - min-inequality_solar_potential_R0.01  # not tuned
   # - min-inequality_solar_capita_R1000     # not tuned
   # - min-inequality_solar_industry_R1000   # not tuned
+
+  # Land claimed by wind and solar
+  - min-inequality_land_potential_quadratic
+  - min-inequality_land_capita_quadratic
+  - min-inequality_land_industry_quadratic
+  # - min-inequality_land_potential_difference
+  # - min-inequality_land_capita_difference
+  # - min-inequality_land_industry_difference
 
   # Imports (weights -> features)
   #   min-imports_{netting}_{quantity}
@@ -334,6 +342,22 @@ mga:
             p_nom:
               "solar": 1
               "solar-hsat": 1
+
+    # - Land claimed by wind and solar, in km² per MW:
+    #   The potentials of the carriers overlap on the same land, so the share of its
+    #   potential a region claims is understated.
+    inequality_land:
+      weights:
+        static:
+          Generator:
+            p_nom:
+              "onwind": 0.3333  # 3 MW/km²
+              # "offwind-ac" -> claims sea
+              # "offwind-dc"
+              # "offwind-float"
+              "solar": 0.1961  # 5.1 MW/km²
+              "solar-hsat": 0.2257  # 4.43 MW/km²
+              # "solar rooftop" -> claims roofs
 
     # Imports (everything entering the country)
     #   The weights are defined once and read under every netting, which the name
