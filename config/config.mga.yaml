@@ -61,7 +61,7 @@ solving:
   # A full c23mm node for one measurement of the perfect solve: the `Factor NZ` line of
   # the solver log prints before the factorisation and sizes the study either way
   mem_mb: 500000
-  runtime: 3h
+  runtime: 59min
   options:
     # Would perturb the near-optimal cost rows, and not by the same draw on both
     # sides: the bound is read off the cost-optimal network, the expression built here
