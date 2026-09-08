@@ -21,12 +21,7 @@ inflow of a snapshot into `use + storage charging - production - discharge`, so
 wires carried. Three things that leaves:
 
 1. Transit through a conversion. Gas imported, burnt and exported as electricity
-   nets in neither commodity: one leg is positive and the other is clipped, so it
-   is counted. `net_total` cancels it where the weights carry every commodity into
-   one unit, which is what the electricity equivalents of `imports_ELEQ` do -- their
-   weights are the efficiency each fuel reaches an AC bus with, so a megawatt hour
-   of gas going in and the share of a megawatt hour of electricity it makes coming
-   out are the same number. Under the primary energy of `imports_PE`, weighting
+   nets in neither commodity: Under the primary energy of `imports_PE`, weighting
    every commodity by one, `net_total` credits an exported megawatt hour of
    electricity with a whole megawatt hour of the fuel it was made from, and what is
    left standing as the import is the conversion loss.

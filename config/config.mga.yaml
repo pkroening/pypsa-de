@@ -195,11 +195,6 @@ scenario:
   # - min-imports_PE_electricity_net_carrier
   # - min-imports_PE_synfuel_net_carrier
 
-  # Electricity equivalents (ELEQ)
-  # - min-imports_ELEQ_net_carrier
-  # - min-imports_ELEQ_net_total
-  # - min-imports_ELEQ_fossil_net_carrier
-  # - min-imports_ELEQ_synfuel_net_carrier
 
 mga:
   # Linear increase over planning_horizons to prevent strong leaning early designs and infeasibilities
@@ -413,45 +408,6 @@ mga:
         <<: [*pe_electricity, *pe_fossil_crossing, *pe_synfuel_crossing]
       bought_outside:
         <<: [*pe_fossil_outside, *pe_synfuel_outside]
-
-    # - Electricity equivalents (ELEQ)
-    #     Weights are the efficiency of each fuel's link into an AC bus
-    #     Read off the 2040 costs halfway along the pathway.
-    imports_ELEQ_electricity:
-      imports: &eleq_electricity
-        "AC": 1
-
-    imports_ELEQ_fossil:
-      imports: &eleq_fossil_crossing
-        "gas": 0.590
-        "oil": 0.350
-      bought_outside: &eleq_fossil_outside
-        "gas": 0.590
-        "gas primary": 0.590
-        "oil primary": 0.332  # weighted before refining, 0.350 * 0.949
-        "coal": 0.356
-        "lignite": 0.330
-        "uranium": 0.326
-
-    imports_ELEQ_synfuel:
-      imports: &eleq_synfuel_crossing
-        "H2": 0.500  # fuel cell
-        "NH3": 0.342  # cracker first: 0.6849 * 0.500
-        "methanol": 0.420  # OCGT methanol
-        "renewable gas": 0.590
-        "renewable oil": 0.350
-      bought_outside: &eleq_synfuel_outside
-        "import H2": 0.500
-        "import NH3": 0.342
-        "import gas": 0.590
-        "import oil": 0.350
-        "import methanol": 0.420
-
-    imports_ELEQ:
-      imports:
-        <<: [*eleq_electricity, *eleq_fossil_crossing, *eleq_synfuel_crossing]
-      bought_outside:
-        <<: [*eleq_fossil_outside, *eleq_synfuel_outside]
 
   # Spaces the explored near optimal pathways are looked at in, one list of features
   # each, see `projection_spaces`. A projection and a flexibility indicator are read
