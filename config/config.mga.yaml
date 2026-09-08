@@ -145,47 +145,78 @@ scenario:
   - max-usage_wind_off
   - max-usage_H2_El
 
-  # Regional equality (weights -> features)
-  #   min-equality_{quantity}_{denominator}[_R{range}]
-  #     quantity     wind | wind_all | solar | investment
+  # Land (weights -> features)
+  - min-land
+
+  # Regional inequality (weights -> features)
+  #   min-inequality_{quantity}_{denominator}_{quadratic|difference|R{range}}
+  #     quantity     wind | wind_all | solar | land | investment
   #     denominator  potential, per the potential the region hosts itself, a
-  #                  share in [0, 1]; absolute, over the regions as it stands;
-  #                  capita, per head; industry, per the electricity industry
-  #                  draws. Investment is per head already and takes none.
+  #                  share in [0, 1]; yield, per the energy that potential would
+  #                  yield a year at the hours of its earliest vintage, so that
+  #                  the better wind carries more; absolute, over the regions as
+  #                  it stands; capita, per head; industry, per the electricity
+  #                  industry draws. Investment hosts no potential and takes the
+  #                  other three.
+  #     _quadratic   minimises the sum of the squared differences between
+  #                  the regions under the cost bound, a QP
+  #     _difference  the sum of the absolute differences instead, an LP
   #     _R{range}    holds the regions within {range} of one another and
-  #                  minimises what that costs; without it the spread itself
-  #                  is minimised under the cost bound.
+  #                  minimises what that costs
   #   The range is in the unit of the share, so its levels differ by
   #   denominator: a fraction for the potential, megawatts for the others,
   #   at an average count of people or of industrial demand where they count
   #   one. The ones below sit near a tenth of a percent, a percent and a tenth
   #   of the spread of the cost optimum at 6 clusters, where DE has two
   #   regions -- re-pick them at full resolution.
-  #   Every one is measured on every run as a dispersion, a range and a Gini
-  #   coefficient, whichever it is searched along.
+  #   Every one is measured on every run as a quadratic and an absolute
+  #   difference, a range and a Gini coefficient, whichever it is searched
+  #   along.
 
-  # Investment per head
-  - min-equality_investment
+  # Investment
+  - min-inequality_investment_capita_quadratic
+  # - min-inequality_investment_industry_quadratic
+  # - min-inequality_investment_capita_difference
+  # - min-inequality_investment_industry_difference
 
   # Onshore wind
-  - min-equality_wind_potential
-  # - min-equality_wind_potential_R0.01
-  - min-equality_wind_capita
-  # - min-equality_wind_capita_R1000
-  - min-equality_wind_industry
-  # - min-equality_wind_industry_R1000
-  # - min-equality_solar_potential
-  # - min-equality_solar_potential_R0.01
+  # - min-inequality_wind_potential_quadratic # potential understated
+  - min-inequality_wind_yield_quadratic
+  - min-inequality_wind_capita_quadratic
+  - min-inequality_wind_industry_quadratic
+  # - min-inequality_wind_potential_difference
+  # - min-inequality_wind_yield_difference
+  # - min-inequality_wind_capita_difference
+  # - min-inequality_wind_industry_difference
+  # - min-inequality_wind_potential_R0.01 # not tuned
+  # - min-inequality_wind_capita_R1000    # not tuned
+  # - min-inequality_wind_industry_R1000  # not tuned
 
-  # Solar
-  # - potential?
-  # - min-equality_solar_capita
-  # - min-equality_solar_capita_R1000
-  # - min-equality_solar_industry
-  # - min-equality_solar_industry_R1000
+  # # Solar
+  # - min-inequality_solar_potential_quadratic
+  # - min-inequality_solar_yield_quadratic
+  # - min-inequality_solar_capita_quadratic
+  # - min-inequality_solar_industry_quadratic
+  # - min-inequality_solar_potential_difference
+  # - min-inequality_solar_yield_difference
+  # - min-inequality_solar_capita_difference
+  # - min-inequality_solar_industry_difference
+  # - min-inequality_solar_potential_R0.01  # not tuned
+  # - min-inequality_solar_capita_R1000     # not tuned
+  # - min-inequality_solar_industry_R1000   # not tuned
+
+  # Land claimed by wind and solar
+  # - min-inequality_land_potential_quadratic
+  - min-inequality_land_yield_quadratic
+  - min-inequality_land_capita_quadratic
+  - min-inequality_land_industry_quadratic
+  # - min-inequality_land_potential_difference
+  # - min-inequality_land_yield_difference
+  # - min-inequality_land_capita_difference
+  # - min-inequality_land_industry_difference
 
   # Imports (weights -> features)
-  #   min-imports_{netting}_{quantity}
+  #   min-imports_{quantity}_{netting}
   #     netting  gross, counting every inflow on its own; net_carrier, netting
   #              the flows of one commodity against one another; net_total,
   #              netting every commodity against every other. Netting is taken
@@ -197,17 +228,12 @@ scenario:
   #   whichever one it is searched along.
 
   # Primary energy (PE)
-  # - min-imports_gross_PE
-  - min-imports_net_carrier_PE
-  # - min-imports_net_carrier_PE_fossil
-  # - min-imports_net_carrier_PE_electricity
-  # - min-imports_net_carrier_PE_synfuel
+  # - min-imports_PE_gross
+  - min-imports_PE_net_carrier
+  # - min-imports_PE_fossil_net_carrier
+  # - min-imports_PE_electricity_net_carrier
+  # - min-imports_PE_synfuel_net_carrier
 
-  # Electricity equivalents (ELEQ)
-  # - min-imports_net_carrier_ELEQ
-  # - min-imports_net_total_ELEQ
-  # - min-imports_net_carrier_ELEQ_fossil
-  # - min-imports_net_carrier_ELEQ_synfuel
 
 mga:
   # Linear increase over planning_horizons to prevent strong leaning early designs and infeasibilities
@@ -244,6 +270,24 @@ mga:
     # - share of the demand consumed while the country was a net importer, which is
     #   where the scale of a neighbour reaches into the price
     electricity_import_share:
+
+    # Land claimed by wind and solar, in km²: the reciprocal of what a square kilometre
+    #   hosts, `renewable: <carrier>: capacity_per_sqkm`, restated here (pypsa-de sets
+    #   onshore wind to 1.4 MW/km², 0.7143). Rooftop PV claims roofs. Counts what the
+    #   run decides on, not what stands, like the capacities below.
+    land:
+      unit: km²
+      weights:
+        static:
+          Generator:
+            p_nom: &land_carriers
+              "onwind": 0.3333  # 3 MW/km²
+              # "offwind-ac" -> claims sea
+              # "offwind-dc"
+              # "offwind-float"
+              "solar": 0.1961  # 5.1 MW/km²
+              "solar-hsat": 0.2257  # 4.43 MW/km²
+              # "solar rooftop" -> claims roofs
 
     # Technology focus
     #   The capacity of a technology and its dispatch name the same carriers, so
@@ -321,14 +365,14 @@ mga:
     invest_H2_El:
       investment: *h2_el_carriers
 
-    # Regional equality
+    # Regional inequality
     #   How far the regions lie apart in what they carry, the sum of the squared
     #   differences between every pair of them.
     # - Investment of the horizon per head, in EUR/a per capita
-    equality_investment:
+    inequality_investment:
 
     # - Share of the regional potential taken up, existing and extendable capacity alike
-    equality_wind:
+    inequality_wind:
       weights:
         static:
           Generator:
@@ -336,7 +380,7 @@ mga:
               "onwind": 1
 
     # Offshore sits at a handful of coastal regions and carries the measure alone
-    equality_wind_all:
+    inequality_wind_all:
       weights:
         static:
           Generator:
@@ -346,7 +390,7 @@ mga:
               "offwind-dc": 1
               "offwind-float": 1
 
-    equality_solar:
+    inequality_solar:
       weights:
         static:
           Generator:
@@ -354,98 +398,55 @@ mga:
               "solar": 1
               "solar-hsat": 1
 
-    # Imports (everything entering the country)
-    #   The weights are defined once and read under every netting, which the name
-    #   of the objective spells out rather than the one below
-    # - Primary energy (PE)
-    imports_PE:
+    inequality_land:
       weights:
-        dynamic:
+        static:
           Generator:
-            p:
-              "oil primary": 1
-              "coal": 1
-              "lignite": 1
-              "gas": 1
-              "uranium": 1
-              "import H2": 1
-              "import NH3": 1
-          Link:
-            p:
-              # ignored, every crossing connector and every fuel bought outside
-          Line:
-            s:
-              # ignored
+            p_nom: *land_carriers
 
-    #   A part of a quantity names the carriers it keeps and borrows what they
-    #   weigh, so that a weight is written down once, see `subset_weights`
+    # Imports (everything entering the country)
+    #   `imports` counts what crosses the border, per commodity it arrives as, the
+    #   carrier of the bus a connector joins: AC takes the lines and the DC links, H2
+    #   every pipeline. `bought_outside` counts what the model buys outside, per
+    #   carrier of the generator or link standing for the world market. The parts are
+    #   defined first and the whole merges them, so a number is written down once, and
+    #   every quantity is measured under every netting, see `netting_groups`.
+    # - Primary energy (PE)
     imports_PE_electricity:
-      subset_of: imports_PE
-      carriers:
-      - AC
-      - DC
+      imports: &pe_electricity
+        "AC": 1
 
     imports_PE_fossil:
-      subset_of: imports_PE
-      carriers: &fossil_carriers
-      - oil primary
-      - coal
-      - lignite
-      - gas
-      - oil interface
-      - gas pipeline
+      imports: &pe_fossil_crossing
+        "gas": 1
+        "oil": 1
+      bought_outside: &pe_fossil_outside
+        "gas": 1
+        "gas primary": 1
+        "oil primary": 1
+        "coal": 1
+        "lignite": 1
+        "uranium": 1
 
     imports_PE_synfuel:
-      subset_of: imports_PE
-      carriers: &synfuel_carriers
-      - import H2
-      - import NH3
-      - H2 pipeline
-      - H2 pipeline retrofitted
-      - NH3 interface
-      - methanol interface
-      - import oil
-      - import methanol
-      - import gas
+      imports: &pe_synfuel_crossing
+        "H2": 1
+        "NH3": 1
+        "methanol": 1
+        "renewable gas": 1
+        "renewable oil": 1
+      bought_outside: &pe_synfuel_outside
+        "import H2": 1
+        "import NH3": 1
+        "import gas": 1
+        "import oil": 1
+        "import methanol": 1
 
-    # - Electricity equivalents (ELEQ)
-    #     Weights are the efficiency of each fuel's link into an AC bus
-    #     Read off the 2040 costs halfway along the pathway.
-    imports_ELEQ:
-      weights:
-        dynamic:
-          Generator:
-            p:
-              "uranium": 0.326
-              "oil primary": 0.332  # weighted before refining, 0.350 * 0.949
-              "coal": 0.356
-              "lignite": 0.330
-              "gas": 0.590
-              "import H2": 0.500
-              "import NH3": 0.342
-          Link:
-            p:
-              "oil interface": 0.350
-              "gas pipeline": 0.590
-              "H2 pipeline": 0.500  # fuel cell
-              "H2 pipeline retrofitted": 0.500
-              "NH3 interface": 0.342  # cracker first: 0.6849 * 0.500
-              "methanol interface": 0.420  # OCGT methanol
-              "import oil": 0.350
-              "import methanol": 0.420
-              "import gas": 0.590
-              "DC": 1
-          Line:
-            s:
-              "AC": 1
-
-    imports_ELEQ_fossil:
-      subset_of: imports_ELEQ
-      carriers: *fossil_carriers
-
-    imports_ELEQ_synfuel:
-      subset_of: imports_ELEQ
-      carriers: *synfuel_carriers
+    imports_PE:
+      imports:
+        <<: [*pe_electricity, *pe_fossil_crossing, *pe_synfuel_crossing]
+      bought_outside:
+        <<: [*pe_fossil_outside, *pe_synfuel_outside]
 
   # Spaces the explored near optimal pathways are looked at in, one list of features
   # each, see `projection_spaces`. A projection and a flexibility indicator are read

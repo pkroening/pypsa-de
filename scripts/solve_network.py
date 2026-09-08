@@ -1480,7 +1480,7 @@ if __name__ == "__main__":
             opts="",
             sector_opts="",
             planning_horizons="2025",
-            alternative_objectives="min-imports_net_carrier_PE",
+            alternative_objectives="min-co2_emissions",
             slack=0.1,
         )
     configure_logging(snakemake)

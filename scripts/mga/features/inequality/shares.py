@@ -2,13 +2,13 @@
 #
 # SPDX-License-Identifier: MIT
 """
-The quantity an equality feature spreads, per region, and what it is taken per.
+The quantity an inequality feature spreads, per region, and what it is taken per.
 
-An equality feature is not about how much of a quantity there is but about how
+An inequality feature is not about how much of a quantity there is but about how
 evenly the regions carry it. Every weight of the mga config is therefore divided by
-what its region is measured against, one of `EQUALITY_DENOMINATORS`, and the share
-that comes out is what `scripts.mga.features.equality.objective` optimizes and
-`scripts.mga.features.equality.measured` reads back.
+what its region is measured against, one of `INEQUALITY_DENOMINATORS`, and the share
+that comes out is what `scripts.mga.features.inequality.objective` optimizes and
+`scripts.mga.features.inequality.measured` reads back.
 """
 
 import logging
@@ -19,34 +19,40 @@ import pandas as pd
 import pypsa
 
 from scripts.mga.labels import STATIC
-from scripts.mga.weights import carrier_weights
+from scripts.mga.weights import carrier_weights, full_load_hours
 from scripts.regional.components import in_country
 
 logger = logging.getLogger(__name__)
 
 # What a share is taken per where its feature names none, see
-# `EQUALITY_DENOMINATORS`
+# `INEQUALITY_DENOMINATORS`
 POTENTIAL: str = "potential"
+# The energy that potential would yield a year, see `yield_hosted`
+YIELD: str = "yield"
+# The denominators a region hosts of the quantity itself, which a quantity hosting no
+# potential cannot be taken per, see `spread_against`
+HOSTED: tuple[str, ...] = (POTENTIAL, YIELD)
 
 
-def equality_shares(
+def inequality_shares(
     n: pypsa.Network,
     weights_config: dict,
     country: str | None,
     groupers: dict[str, pd.Series] | None = None,
     per: str = POTENTIAL,
     population: pd.Series | None = None,
+    period: int | None = None,
 ) -> pd.DataFrame:
     """
     Spread the carrier weights of the mga config over the regions a quantity is shared
     out between.
 
-    An equality feature is not about how much of a quantity there is but about how
+    An inequality feature is not about how much of a quantity there is but about how
     evenly the regions carry it, so every weight is divided by what its region could
     host at most. A region then contributes the share of its own potential that is
     taken up, which is comparable across regions of different size and wind resource,
     and the weights stay constants of a linear expression, see
-    `build_equality_objective`.
+    `build_inequality_objective`.
 
     The potential of a region is the potential of what may still be built there plus
     what already stands: the land use constraint takes the existing capacity off the
@@ -58,7 +64,7 @@ def equality_shares(
     The vintages a perfect foresight run splits an extendable asset into carry that same
     potential each, the land being theirs together rather than each: the land use
     constraint bounds what they add up to, see `add_land_use_constraint_perfect`. It is
-    counted on the first of them and left off the rest, so that a region is measured
+    counted on the earliest of them and left off the rest, so that a region is measured
     against the land it has and not against as many copies of it as the pathway has
     horizons.
 
@@ -77,9 +83,14 @@ def equality_shares(
     groupers : dict[str, pd.Series] | None
         Country per component of the classes grouped so far, extended in place
     per : str
-        Name of what a region is measured against, see `EQUALITY_DENOMINATORS`
+        Name of what a region is measured against, see `INEQUALITY_DENOMINATORS`
     population : pd.Series | None
         People per region, what the denominator spreading a quantity per head counts
+    period : int | None
+        Investment period the shares are read in, or None for the one horizon of the
+        network. A perfect foresight network holds every vintage of the pathway, and
+        only the ones standing in the period carry a share or the potential, so that
+        the objective is normalised the way the horizon is measured back
 
     Returns
     -------
@@ -92,7 +103,7 @@ def equality_shares(
     unknown = set(weights_config) - {STATIC}
     if unknown:
         raise ValueError(
-            f"An equality feature is measured on the {STATIC} nominal capacities a "
+            f"An inequality feature is measured on the {STATIC} nominal capacities a "
             f"region hosts, not on its {sorted(unknown)} attributes."
         )
 
@@ -109,16 +120,21 @@ def equality_shares(
         for attr, carriers in (attrs or {}).items():
             w = carrier_weights(static, carriers).where(home, 0.0)
             w = w[w != 0]
+            if period is not None:
+                standing = n.get_active_assets(component, period)
+                w = w[standing.reindex(w.index, fill_value=False)]
             if w.empty:
                 continue
 
             assets = static.loc[w.index]
             extendable = assets.index.isin(comp.extendables)
             potential = assets[f"{attr}_max"].where(extendable, assets[attr])
-            shared = (
-                assets[extendable]
-                .duplicated(subset=["bus", "carrier"])
-                .reindex(assets.index, fill_value=False)
+            # The earliest vintage carries the potential the later ones share
+            vintages = assets[extendable]
+            if "build_year" in vintages:
+                vintages = vintages.sort_values("build_year", kind="stable")
+            shared = vintages.duplicated(subset=["bus", "carrier"]).reindex(
+                assets.index, fill_value=False
             )
             if not np.isfinite(potential).all():
                 unlimited = list(potential.index[~np.isfinite(potential)])
@@ -139,6 +155,9 @@ def equality_shares(
                         .values,
                         "weight": w.values,
                         "potential": (w * potential).where(~shared, 0.0).values,
+                        "hours": full_load_hours(
+                            n, component, attr, assets.index
+                        ).values,
                         "extendable": extendable,
                     }
                 )
@@ -148,7 +167,7 @@ def equality_shares(
         return pd.DataFrame(columns=columns)
 
     shares = pd.concat(entries, ignore_index=True)
-    against = EQUALITY_DENOMINATORS[per](n, population, shares)
+    against = INEQUALITY_DENOMINATORS[per](n, population, shares, period)
 
     # A region measured against nothing carries no share and would only divide by zero
     shares = shares[shares["region"].map(against) > 0].copy()
@@ -197,11 +216,11 @@ def on_average_region(
     return against / against[against > 0].mean()
 
 
-def industrial_electricity(n: pypsa.Network) -> pd.Series:
+def industrial_electricity(n: pypsa.Network, period: int | None = None) -> pd.Series:
     """
     What industry draws from the grid in a year, per region.
 
-    A denominator of its own for the equality features, see `EQUALITY_DENOMINATORS`,
+    A denominator of its own for the inequality features, see `INEQUALITY_DENOMINATORS`,
     which spreads a capacity over what industry there is to serve rather than over the
     land there is to build on. Read off the loads rather than off their dispatch, so
     that it is the same constant before a solve and after one.
@@ -210,6 +229,9 @@ def industrial_electricity(n: pypsa.Network) -> pd.Series:
     ----------
     n : pypsa.Network
         Network, solved or not
+    period : int | None
+        Investment period to read, or None for the one horizon of the network; what
+        industry draws moves along the pathway, so a horizon is measured against its own
 
     Returns
     -------
@@ -221,53 +243,140 @@ def industrial_electricity(n: pypsa.Network) -> pd.Series:
         return pd.Series(dtype=float)
 
     drawn = n.get_switchable_as_dense("Load", "p_set")[loads.index]
-    drawn = drawn.mul(n.snapshot_weightings.objective, axis=0).sum()
+    weightings = n.snapshot_weightings.objective
+    if period is not None:
+        drawn, weightings = drawn.loc[period], weightings.loc[period]
+    drawn = drawn.mul(weightings, axis=0).sum()
     regions = n.buses["location"].reindex(loads["bus"]).fillna(loads["bus"])
 
     return drawn.groupby(regions.values).sum()
 
 
+def yield_hosted(
+    n: pypsa.Network,
+    population: pd.Series | None,
+    shares: pd.DataFrame,
+    period: int | None = None,
+) -> pd.Series:
+    """
+    The energy the potential a region hosts would yield a year, per region.
+
+    The potential of `potential_hosted` times the full load hours of the asset
+    carrying it, the earliest vintage where several share the land, so that a region
+    with the better wind is measured against more and, levelled against the others,
+    ends up building more. The capacity itself stays what is spread: over the energy
+    of both sides the hours would cancel within a region and leave the land share.
+    """
+    return (shares["potential"] * shares["hours"]).groupby(shares["region"]).sum()
+
+
 def potential_hosted(
-    n: pypsa.Network, population: pd.Series | None, shares: pd.DataFrame
+    n: pypsa.Network,
+    population: pd.Series | None,
+    shares: pd.DataFrame,
+    period: int | None = None,
 ) -> pd.Series:
     """The potential a region hosts of the carriers a feature weighs, per region."""
     return shares.groupby("region")["potential"].sum()
 
 
 def one_per_region(
-    n: pypsa.Network, population: pd.Series | None, shares: pd.DataFrame
+    n: pypsa.Network,
+    population: pd.Series | None,
+    shares: pd.DataFrame,
+    period: int | None = None,
 ) -> pd.Series:
     """One, which leaves a quantity spread over the regions as it stands, per region."""
     return pd.Series(1.0, index=pd.Index(shares["region"].unique(), name="region"))
 
 
 def people_of_region(
-    n: pypsa.Network, population: pd.Series | None, shares: pd.DataFrame
+    n: pypsa.Network,
+    population: pd.Series | None,
+    shares: pd.DataFrame,
+    period: int | None = None,
 ) -> pd.Series:
     """The people living in a region, over those of the average one, per region."""
     return on_average_region(population, shares["region"].unique(), "people")
 
 
 def industry_of_region(
-    n: pypsa.Network, population: pd.Series | None, shares: pd.DataFrame
+    n: pypsa.Network,
+    population: pd.Series | None,
+    shares: pd.DataFrame,
+    period: int | None = None,
 ) -> pd.Series:
     """What industry draws in a region, over that of the average one, per region."""
     return on_average_region(
-        industrial_electricity(n), shares["region"].unique(), "industrial demand"
+        industrial_electricity(n, period),
+        shares["region"].unique(),
+        "industrial demand",
     )
 
 
-EQUALITY_DENOMINATORS: dict[
-    str, Callable[[pypsa.Network, pd.Series | None, pd.DataFrame], pd.Series]
+INEQUALITY_DENOMINATORS: dict[
+    str,
+    Callable[[pypsa.Network, pd.Series | None, pd.DataFrame, int | None], pd.Series],
 ] = {
     POTENTIAL: potential_hosted,
+    YIELD: yield_hosted,
     "absolute": one_per_region,
     "capita": people_of_region,
     "industry": industry_of_region,
 }
 """What a share is taken per, per name a feature carries it under.
 
-A feature is defined once and named once per denominator: `equality_wind` carries the
-weights and `equality_wind_potential`, `equality_wind_capita` and the rest spread them
-over one of these, see `base_feature`. A feature naming none is measured against
-`POTENTIAL`, the potential of the region itself, a share of which is a share already."""
+A feature is defined once and named once per denominator: `inequality_wind` carries the
+weights and `inequality_wind_potential`, `inequality_wind_capita` and the rest spread
+them over one of these, see `base_feature`. A feature naming none is measured against
+`POTENTIAL`, the potential of the region itself, a share of which is a share already;
+`YIELD` is the energy that potential would yield a year, see `yield_hosted`."""
+
+
+def spread_against(
+    n: pypsa.Network,
+    per: str,
+    population: pd.Series | None,
+    regions: pd.Index,
+    period: int | None = None,
+) -> pd.Series:
+    """
+    What a quantity hosting no potential is measured against, per region.
+
+    The denominators read the regions off the shares of a weighted feature; the
+    investment of a horizon has regions and nothing else, and no potential of its own
+    to be taken per. A region measured against nothing carries no share and is left
+    out, as it is by `inequality_shares`.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Network the regions belong to
+    per : str
+        What the quantity is taken per, see `INEQUALITY_DENOMINATORS`
+    population : pd.Series | None
+        People per region, what the quantity is taken per head by
+    regions : pd.Index
+        Regions the quantity is spread over
+    period : int | None
+        Investment period the quantity is read in, see `inequality_shares`
+
+    Returns
+    -------
+    pd.Series
+        What the region is measured against, per region carrying a share
+    """
+    if per in HOSTED:
+        raise ValueError(
+            f"The regions {list(regions)} host no potential of what is spread over "
+            f"them, so it cannot be taken per {per}."
+        )
+
+    against = INEQUALITY_DENOMINATORS[per](
+        n,
+        population,
+        pd.DataFrame({"region": pd.Index(regions, name="region")}),
+        period,
+    )
+
+    return against[against > 0]

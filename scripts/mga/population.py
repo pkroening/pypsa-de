@@ -13,7 +13,7 @@ def read_population(path: str, country: str | None = None) -> pd.Series:
     Read how many people live in every region off the clustered population layout.
 
     The layout counts them in thousands, per node of the clustered network, which is
-    the region an equality feature spreads a quantity over. Whatever hangs off a
+    the region an inequality feature spreads a quantity over. Whatever hangs off a
     nationalised commodity pool rather than off a node, see `national_buses`, belongs
     to no region and is left out of such a feature: spreading it over the regions by
     their population would add the same amount per head to each of them and leave every

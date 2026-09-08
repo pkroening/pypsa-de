@@ -2,15 +2,18 @@
 #
 # SPDX-License-Identifier: MIT
 """
-The two ways an equality feature enters the optimization.
+The ways an inequality feature enters the optimization.
 
-`build_equality_objective` makes the spread the objective and holds the cost inside
-the slack; `constrain_equality_range` holds the regions within a named range and
-minimizes what that costs. Both are built from the same shares, see
-`scripts.mga.features.equality.shares`, which the measurement reads back.
+`build_inequality_objective` makes the spread the objective and holds the cost inside
+the slack, the sum of the squared or of the absolute differences between the regions
+as the objective names it; `constrain_inequality_range` holds
+the regions within a named range and minimizes what that costs. All are built from the
+same shares, see `scripts.mga.features.inequality.shares`, which the measurement reads
+back.
 """
 
 import logging
+from itertools import combinations
 
 import numpy as np
 import pandas as pd
@@ -18,12 +21,13 @@ import pypsa
 import xarray as xr
 from linopy import LinearExpression, QuadraticExpression, merge
 
-from scripts.mga.features.equality.naming import (
-    EQUALITY_INVESTMENT,
+from scripts.mga.features.inequality.naming import (
+    INEQUALITY_INVESTMENT,
+    base_feature,
     parse_denominator,
 )
-from scripts.mga.features.equality.shares import equality_shares
-from scripts.mga.naming import parse_feature
+from scripts.mga.features.inequality.shares import inequality_shares, spread_against
+from scripts.mga.naming import DIFFERENCE, QUADRATIC, parse_feature
 from scripts.mga.periods import PERIOD, unweigh_periods
 from scripts.regional.components import location_grouper
 from scripts.regional.split import group_expression_by_country
@@ -34,18 +38,6 @@ logger = logging.getLogger(__name__)
 def horizons_of(n: pypsa.Network) -> list:
     """The investment periods of a network, one unnamed horizon where it spans one."""
     return list(n.investment_periods) if n.has_investment_periods else [None]
-
-
-def standing_in(
-    n: pypsa.Network, component: str, names: pd.Index, period
-) -> np.ndarray:
-    """Which of `names` stand in `period`, all of them where the network spans one."""
-    if period is None:
-        return np.ones(len(names), dtype=bool)
-
-    active = n.get_active_assets(component, period)
-
-    return active.reindex(names, fill_value=False).to_numpy()
 
 
 def over_horizons(by_horizon: list[LinearExpression], n: pypsa.Network):
@@ -69,7 +61,7 @@ def build_weighted_shares(
     The share of what every region is measured against that it takes up, as a linear
     expression.
 
-    The weights are spread over the regions by `equality_shares`, which
+    The weights are spread over the regions by `inequality_shares`, which
     `evaluate_features` reads the same way off the solved network. What already stands
     rides along as the constant term of the share of its region: a region built full
     early is levelled out by the others catching up rather than by tearing it down,
@@ -78,7 +70,8 @@ def build_weighted_shares(
     enters as a constant rather than being left out of the mean.
 
     A share is what a region carries in one horizon, so a perfect foresight run builds
-    one per investment period out of the assets standing in it, see `standing_in`. Read
+    one per investment period out of the assets standing in it, see
+    `inequality_shares`. Read
     over the pathway at once it would be neither: the vintages of an asset would add up
     as though they stood side by side, a retired one among them, and a region far ahead
     early would pass for even against one that catches up late.
@@ -103,14 +96,15 @@ def build_weighted_shares(
         decision of the horizon moves, see `dispersion_scale`
     """
     m = n.model
-    weights = equality_shares(
-        n,
-        weights_config,
-        country,
-        per=parse_denominator(parse_feature(alternative_objective)),
-        population=population,
-    )
-    if weights.empty:
+    per = parse_denominator(parse_feature(alternative_objective))
+    frames = {
+        period: inequality_shares(
+            n, weights_config, country, per=per, population=population, period=period
+        )
+        for period in horizons_of(n)
+    }
+    regions = list(dict.fromkeys(r for f in frames.values() for r in f["region"]))
+    if not regions:
         raise ValueError(
             f"None of the weights of {alternative_objective} apply to a component "
             "of the network inside the country, or its regions hold none of what the "
@@ -118,18 +112,14 @@ def build_weighted_shares(
         )
 
     shares = {}
-    for region, group in weights.groupby("region"):
+    for region in regions:
         by_horizon = []
-        for period in horizons_of(n):
+        for period, weights in frames.items():
             expr = []
             const = 0.0
+            group = weights[weights["region"] == region]
             for (component, attr), assets in group.groupby(level=["component", "attr"]):
                 names = assets.index.get_level_values("name")
-                standing = standing_in(n, component, names, period)
-                if not standing.any():
-                    continue
-
-                names, assets = names[standing], assets[standing]
                 w = pd.Series(assets["weight"].values, index=names)
                 built = ~assets["extendable"].values
                 if built.any():
@@ -169,10 +159,12 @@ def installed_of(installed: pd.DataFrame | pd.Series, region: str, n: pypsa.Netw
 
 def build_investment_shares(
     n: pypsa.Network,
+    per: str,
     population: pd.Series,
 ) -> tuple[dict[str, LinearExpression], float]:
     """
-    What every region invests in the horizon, per head, as a linear expression.
+    What every region invests in the horizon, per what it is measured against, as a
+    linear expression.
 
     The counterpart of `n.statistics.expanded_capex` grouped by region: the annuity of
     the capacity the horizon decides on, which is the capex of the region less what is
@@ -181,6 +173,10 @@ def build_investment_shares(
     capex of the extendable ones is taken off here as well and only the expansion is
     left. What is sunk is no decision of the horizon and is not what a region is asked
     to carry its share of.
+
+    The investment hosts no potential, so it is taken per any other denominator, per
+    head or per what industry draws over the average region, or left as it stands, see
+    `spread_against`; the regions are the ones people are counted for.
 
     Under perfect foresight one share is built per investment period, out of the annuity
     that period is charged, so that the regions are levelled in every horizon rather
@@ -194,13 +190,15 @@ def build_investment_shares(
     ----------
     n : pypsa.Network
         Network to be optimized
+    per : str
+        What the investment is taken per, see `INEQUALITY_DENOMINATORS`
     population : pd.Series
         People per region of the country, see `read_population`
 
     Returns
     -------
     tuple[dict[str, LinearExpression], float]
-        Investment per head, per region, and what a region already carries per head,
+        Investment per region, and what a region already carries taken the same way,
         which is the magnitude an investment is on, see `dispersion_scale`
     """
     capex = group_expression_by_country(
@@ -212,20 +210,36 @@ def build_investment_shares(
         ),
         n,
     )
+    # A horizon is measured against what its regions hold in it, and a region holding
+    # nothing in one of them carries no share
+    if n.has_investment_periods:
+        against = pd.DataFrame(
+            {
+                period: spread_against(n, per, population, population.index, period)
+                for period in n.investment_periods
+            }
+        ).dropna()
+        divisors = {
+            region: xr.DataArray(row.to_numpy(), dims=[PERIOD])
+            for region, row in against.iterrows()
+        }
+    else:
+        against = spread_against(n, per, population, population.index)
+        divisors = against.to_dict()
+    if against.empty:
+        raise ValueError(
+            f"None of the regions {list(population.index)} holds what the investment "
+            f"is taken per {per}, so none of them carries a share."
+        )
 
     shares = {}
-    for region, people in population.items():
+    for region, divisor in divisors.items():
         expr = capex.get(region, LinearExpression(None, n.model))
-        shares[region] = (expr - installed_of(installed, region, n)) / people
+        shares[region] = (expr - installed_of(installed, region, n)) / divisor
 
-    per_head = installed.reindex(population.index).fillna(0.0)
-    per_head = (
-        per_head.div(population, axis="index")
-        if per_head.ndim == 2
-        else per_head.div(population)
-    )
+    carried = installed.reindex(against.index).fillna(0.0).div(against)
 
-    return shares, float(np.abs(per_head.to_numpy()).mean())
+    return shares, float(np.abs(carried.to_numpy()).mean())
 
 
 def merge_shares(
@@ -235,7 +249,7 @@ def merge_shares(
     """
     The share of every region as one expression over a dimension of its own.
 
-    What `build_dispersion_objective` spreads and `constrain_equality_range` holds
+    What `build_dispersion_objective` spreads and `constrain_inequality_range` holds
     together, built once so that the two read the same regions in the same order.
 
     Parameters
@@ -271,7 +285,7 @@ def build_dispersion_objective(
     Spread a quantity as evenly as possible over the regions.
 
     How far the shares of the regions lie apart, the sum of the squared differences
-    between every pair of them, see `equality_dispersion`.
+    between every pair of them, see `inequality_dispersion`.
 
     The deviation from the mean is put into a variable of its own rather than squared
     where it stands, linopy squaring a single term at a time.
@@ -293,10 +307,86 @@ def build_dispersion_objective(
     share = merge_shares(shares, alternative_objective)
     deviation = share - share.sum("region") / len(shares)
 
-    d = m.add_variables(coords=deviation.coords, name="equality_deviation")
-    m.add_constraints(deviation - d == 0, name="equality_deviation_def")
+    d = m.add_variables(coords=deviation.coords, name="inequality_deviation")
+    m.add_constraints(deviation - d == 0, name="inequality_deviation_def")
 
     return len(shares) * (d * d).sum()
+
+
+def build_difference_objective(
+    m,
+    shares: dict[str, LinearExpression],
+    alternative_objective: str,
+) -> LinearExpression:
+    """
+    Spread a quantity as evenly as possible over the regions, in absolute terms.
+
+    The sum of the absolute differences between every pair of regions, see
+    `inequality_difference`, each carried by a variable of its own bounded below by the
+    difference either way round. Linear where `build_dispersion_objective` is
+    quadratic, so the solve stays the LP the cost optimum is, and with a slope at its
+    optimum, so the multiplier of the cost bound keeps a reading, see
+    `constrain_inequality_range` for what the squares lose there.
+
+    Parameters
+    ----------
+    m : linopy.Model
+        Model of the network to be optimized
+    shares : dict[str, LinearExpression]
+        Quantity spread over the regions, per region
+    alternative_objective : str
+        Name of the alternate objective function
+
+    Returns
+    -------
+    LinearExpression
+        Alternate objective function
+    """
+    share = merge_shares(shares, alternative_objective)
+    pairs = list(combinations(share.indexes["region"], 2))
+    difference = merge(
+        [share.sel(region=a) - share.sel(region=b) for a, b in pairs], dim="pair"
+    ).assign_coords(pair=pd.Index([f"{a}-{b}" for a, b in pairs], name="pair"))
+
+    d = m.add_variables(lower=0, coords=difference.coords, name="inequality_difference")
+    m.add_constraints(d - difference >= 0, name="inequality_difference_upper")
+    m.add_constraints(d + difference >= 0, name="inequality_difference_lower")
+
+    return d.sum()
+
+
+def share_rate(shares: dict[str, LinearExpression]) -> float:
+    """The most a unit of a decision variable moves the share of a region by."""
+    coeffs = [float(abs(expr.coeffs).max()) for expr in shares.values() if expr.nterm]
+    if not coeffs:
+        raise ValueError(
+            "No decision of the horizon moves the share of a region, so there is "
+            "nothing to size a cost against."
+        )
+
+    return max(coeffs)
+
+
+def difference_scale(shares: dict[str, LinearExpression]) -> float:
+    """
+    The rate the absolute difference changes at, per unit of a decision variable.
+
+    The counterpart of `dispersion_scale` for `build_difference_objective`, whose
+    coefficients are one per pair and say as little about the decisions. A unit more in
+    one region moves its difference to every other region by what it enters the share
+    with, so the objective moves by at most `N - 1` times the largest such rate.
+
+    Parameters
+    ----------
+    shares : dict[str, LinearExpression]
+        Quantity spread over the regions, per region
+
+    Returns
+    -------
+    float
+        Scale of the objective, in objective units per unit of a decision variable
+    """
+    return (len(shares) - 1) * share_rate(shares)
 
 
 def dispersion_scale(shares: dict[str, LinearExpression], reference: float) -> float:
@@ -327,17 +417,16 @@ def dispersion_scale(shares: dict[str, LinearExpression], reference: float) -> f
     float
         Scale of the objective, in objective units per unit of a decision variable
     """
-    coeffs = [float(abs(expr.coeffs).max()) for expr in shares.values() if expr.nterm]
-    if not coeffs or not reference > 0:
+    if not reference > 0:
         raise ValueError(
-            "No decision of the horizon moves the share of a region, or the shares are "
-            "on no magnitude at all, so there is nothing to size a cost against."
+            "The shares are on no magnitude at all, so there is nothing to size a cost "
+            "against."
         )
 
-    return 2 * len(shares) * reference * max(coeffs)
+    return 2 * len(shares) * reference * share_rate(shares)
 
 
-def build_equality_shares(
+def build_inequality_shares(
     n: pypsa.Network,
     weights_config: dict,
     alternative_objective: str,
@@ -345,11 +434,11 @@ def build_equality_shares(
     population: pd.Series | None = None,
 ) -> tuple[dict[str, LinearExpression], float]:
     """
-    The quantity an equality feature spreads, per region.
+    The quantity an inequality feature spreads, per region.
 
-    What the two formulations of equality are built from alike, see
-    `build_equality_objective` for the one making it the objective and
-    `constrain_equality_range` for the one holding it within a range.
+    What the two formulations of inequality are built from alike, see
+    `build_inequality_objective` for the one making it the objective and
+    `constrain_inequality_range` for the one holding it within a range.
 
     Parameters
     ----------
@@ -369,20 +458,21 @@ def build_equality_shares(
     tuple[dict[str, LinearExpression], float]
         Share per region and the magnitude a share is on, see `dispersion_scale`
     """
-    if parse_feature(alternative_objective) == EQUALITY_INVESTMENT:
+    feature = parse_feature(alternative_objective)
+    if base_feature(feature) == INEQUALITY_INVESTMENT:
         if population is None or population.empty:
             raise ValueError(
                 f"{alternative_objective} spreads the investment of the horizon over "
-                "the people living in the regions, of which none are known."
+                "the regions people are counted for, of which none are known."
             )
-        return build_investment_shares(n, population)
+        return build_investment_shares(n, parse_denominator(feature), population)
 
     return build_weighted_shares(
         n, weights_config, alternative_objective, country, population
     )
 
 
-def constrain_equality_range(
+def constrain_inequality_range(
     n: pypsa.Network,
     weights_config: dict,
     alternative_objective: str,
@@ -393,7 +483,7 @@ def constrain_equality_range(
     """
     Hold the regions within a range of one another, in place of spreading them evenly.
 
-    The counterpart of `build_equality_objective`, which measures how far the regions
+    The counterpart of `build_inequality_objective`, which measures how far the regions
     lie apart and minimizes it. A sum of squares is flat at its minimum, so the run
     stops where nothing more is to be gained and the multiplier of its cost bound goes
     to zero with it, see `near_optimal_mu`, leaving nothing the result can be priced
@@ -430,18 +520,18 @@ def constrain_equality_range(
             "them lie apart by less than."
         )
 
-    shares, _ = build_equality_shares(
+    shares, _ = build_inequality_shares(
         n, weights_config, alternative_objective, country, population
     )
     share = merge_shares(shares, alternative_objective)
 
     m = n.model
     coords = [share.indexes[PERIOD]] if PERIOD in share.dims else []
-    upper = m.add_variables(name="equality_upper", coords=coords)
-    lower = m.add_variables(name="equality_lower", coords=coords)
-    m.add_constraints(share - upper <= 0, name="equality_upper_bound")
-    m.add_constraints(share - lower >= 0, name="equality_lower_bound")
-    m.add_constraints(upper - lower <= span, name="equality_range")
+    upper = m.add_variables(name="inequality_upper", coords=coords)
+    lower = m.add_variables(name="inequality_lower", coords=coords)
+    m.add_constraints(share - upper <= 0, name="inequality_upper_bound")
+    m.add_constraints(share - lower >= 0, name="inequality_lower_bound")
+    m.add_constraints(upper - lower <= span, name="inequality_range")
 
     logger.info(
         f"Holding the {len(shares)} regions of {alternative_objective} within a range "
@@ -450,25 +540,29 @@ def constrain_equality_range(
     )
 
 
-def build_equality_objective(
+def build_inequality_objective(
     n: pypsa.Network,
     weights_config: dict,
     alternative_objective: str,
     country: str | None,
     sense: int,
     population: pd.Series | None = None,
-) -> tuple[QuadraticExpression, float]:
+    measure: str = "",
+) -> tuple[LinearExpression | QuadraticExpression, float]:
     """
     Build an objective function spreading a quantity as evenly as possible over the
     regions.
 
     Every region contributes a share that is comparable across regions of different
     size: what it invests per head, see `build_investment_shares`, or how much of its
-    own potential it takes up, see `build_weighted_shares`. The objective is how far
-    those shares lie apart, see `build_dispersion_objective`.
+    own potential it takes up, see `build_weighted_shares`, or either per what else
+    the name says. The objective is how far
+    those shares lie apart, by the measure the objective names: the sum of their
+    squared differences, see `build_dispersion_objective`, or of their absolute ones,
+    see `build_difference_objective`.
 
-    Minimizing a sum of squares is convex; the same objective maximized is not, and is
-    refused.
+    Minimizing a sum of squares or of absolute values is convex; the same objective
+    maximized is not, and is refused.
 
     Parameters
     ----------
@@ -484,23 +578,37 @@ def build_equality_objective(
         Optimization sense of alternate objective function
     population : pd.Series | None
         People per region, needed by the objectives spreading a quantity per head
+    measure : str
+        How the spread is measured, see `parse_measure`: `QUADRATIC` for the sum of
+        the squared differences, `DIFFERENCE` for the sum of the absolute ones
 
     Returns
     -------
-    tuple[QuadraticExpression, float]
+    tuple[LinearExpression | QuadraticExpression, float]
         Alternate objective function and the rate it changes at, `set_mga_objective`
-        normalising the one by the other, see `dispersion_scale`
+        normalising the one by the other, see `dispersion_scale` and `difference_scale`
     """
     if sense < 0:
         raise NotImplementedError(
             "Maximizing how unevenly a quantity is spread is not supported: the sum of "
-            "squares is convex, so only its minimization is a problem a solver can "
-            "hand back the optimum of."
+            "squares is convex, as is the one of absolute differences, so only its "
+            "minimization is a problem a solver can hand back the optimum of."
+        )
+    if measure not in (QUADRATIC, DIFFERENCE):
+        raise ValueError(
+            f"{alternative_objective} names {measure or 'no measure'} to spread its "
+            f"quantity by; an objective is built for {QUADRATIC} or {DIFFERENCE}."
         )
 
-    shares, reference = build_equality_shares(
+    shares, reference = build_inequality_shares(
         n, weights_config, alternative_objective, country, population
     )
+
+    if measure == DIFFERENCE:
+        return (
+            build_difference_objective(n.model, shares, alternative_objective),
+            difference_scale(shares),
+        )
 
     return (
         build_dispersion_objective(n.model, shares, alternative_objective),

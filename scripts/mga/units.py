@@ -92,7 +92,8 @@ def scale_label(exponent: int, unit: str | None) -> str:
     A unit carrying a magnitude already is folded together with the one the values are
     written in, so that megawatts counted in the millions read as terawatts rather than
     as megamegawatts. One that would run off the end of `SI_PREFIXES` keeps its own and
-    states the rest as a power.
+    states the rest as a power, and so does an area or a volume, whose prefix is
+    squared or cubed and takes no other in front of it.
 
     Parameters
     ----------
@@ -110,7 +111,7 @@ def scale_label(exponent: int, unit: str | None) -> str:
         stated, base = SCALED_UNITS[unit]
         if stated + exponent in SI_PREFIXES:
             return f"{SI_PREFIXES[stated + exponent]}{base}"
-    elif unit:
+    elif unit and not unit.endswith(("²", "³")):
         return f"{SI_PREFIXES[exponent]}{unit}"
 
     power = "10" + str(exponent).translate(SUPERSCRIPTS) if exponent else ""

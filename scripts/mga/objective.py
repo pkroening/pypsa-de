@@ -16,13 +16,13 @@ import pandas as pd
 import pypsa
 
 from scripts.mga.features.cost import build_cost_expression
-from scripts.mga.features.equality.naming import measures_equality
-from scripts.mga.features.equality.objective import (
-    build_equality_objective,
-    constrain_equality_range,
+from scripts.mga.features.inequality.naming import measures_inequality
+from scripts.mga.features.inequality.objective import (
+    build_inequality_objective,
+    constrain_inequality_range,
 )
 from scripts.mga.features.weighted import build_weighted_objective
-from scripts.mga.naming import parse_feature, parse_optimization_sense
+from scripts.mga.naming import parse_feature, parse_measure, parse_optimization_sense
 from scripts.mga.nearoptimal import (
     COST_OBJECTIVE,
     COST_WEIGHT,
@@ -108,9 +108,10 @@ def regularise_with_cost(
     `check_objective` reading the sum of the two back off the solved network and calling
     it a deviation.
 
-    An equality objective is quadratic and its coefficients say nothing about the units
-    its shares are measured in, so it hands in a scale of its own, see
-    `dispersion_scale`. It is degenerate all the same: the dispersion is strictly convex
+    An inequality objective is quadratic, or a sum of absolute differences carried by
+    variables of its own, and its coefficients say nothing about the units its shares
+    are measured in, so it hands in a scale of its own, see `dispersion_scale` and
+    `difference_scale`. It is degenerate all the same: the dispersion is strictly convex
     in the deviations of a handful of regions, but those are a short expression of the
     whole design, so the points attaining the same spread are still a face.
 
@@ -192,10 +193,11 @@ def set_mga_objective(
 
     Costs and emissions come from the expressions the near-optimal rows are built from,
     everything else from the carrier weights of the mga config, read as a sum over the
-    country by `build_weighted_objective`. An objective named after an equality is
-    quadratic and asks for a quantity to fall evenly on the regions of the country
-    rather than for more or less of it, see `build_equality_objective`. All but `co2_emissions_total` measure the country alone,
-    for the reason given there.
+    country by `build_weighted_objective`. An objective named after an inequality asks
+    for a quantity to fall evenly on the regions of the country rather than for more or
+    less of it, by the sum of the squared or of the absolute differences between them
+    as it names, see `build_inequality_objective` and `parse_measure`. All but
+    `co2_emissions_total` measure the country alone, for the reason given there.
 
     `co2_emissions` is therefore the country's own emissions and nothing else: the
     network-wide CO2 limit frees whatever the country saves, so the rest of the model
@@ -224,16 +226,16 @@ def set_mga_objective(
         People per region, needed by the objectives spreading a quantity per head
     regularisation : float | None
         Share of the objective a whisper of cost is weighted by, applied to the
-        objectives built from carrier weights and to the equality ones, see
+        objectives built from carrier weights and to the inequality ones, see
         `regularise_with_cost`
     tolerance : float
         Reduced cost the solver still tells apart from zero, see
         `reduced_cost_tolerance`
     objective_range : float | None
-        Range an equality feature is held within, named by the objective itself, see
+        Range an inequality feature is held within, named by the objective itself, see
         `parse_range`: the cost of holding the regions together is minimized under it
         instead of the spread being minimized under a cost bound, see
-        `constrain_equality_range`
+        `constrain_inequality_range`
 
     Returns
     -------
@@ -250,14 +252,14 @@ def set_mga_objective(
         expr = build_cost_expression(n, objective)
     elif objective in CO2_OBJECTIVES:
         expr = sum_expression_over_periods(build_co2_expression(n), n, CUMULATIVE)
-    elif measures_equality(objective) and objective_range is not None:
+    elif measures_inequality(objective) and objective_range is not None:
         if sense < 0:
             raise NotImplementedError(
                 "Maximizing the cost under a range on how evenly a quantity is spread "
                 "is not what the range is for: the run is named after the cost it "
                 "takes to hold the regions together, which is minimized."
             )
-        constrain_equality_range(
+        constrain_inequality_range(
             n,
             weights_config,
             alternative_objective,
@@ -275,9 +277,15 @@ def set_mga_objective(
         ]
         n.model.objective = sum(expr.sum() for expr in home).reset_const()
         return {COST_WEIGHT: 0.0, COST_OBJECTIVE: 1.0, OBJECTIVE_SCALE: 1.0}
-    elif measures_equality(objective):
-        expression, scale = build_equality_objective(
-            n, weights_config, alternative_objective, country, sense, population
+    elif measures_inequality(objective):
+        expression, scale = build_inequality_objective(
+            n,
+            weights_config,
+            alternative_objective,
+            country,
+            sense,
+            population,
+            parse_measure(alternative_objective),
         )
         # Normalised by the rate it changes at, so that a share of it means the same
         # here as on an objective naming a capacity and the whisper of cost stays above

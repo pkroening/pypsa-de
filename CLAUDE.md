@@ -35,20 +35,32 @@ time, the regionalisation and the national CO2 budgets first.
 Changes to upstream Python scripts small and localized.
 Adapting existing rules of postprocessing and collection to the mga run is desired.
 Make changes in atomic steps and cycle back with the person.
+Check that an instruction makes sense and verify the intent behind it before acting on
+it. A question or a tentative thought ("I think we can probably reformulate this
+into ...?") asks for an assessment of the idea, not for the change: answer it, name
+what speaks against it, and implement only once the person has decided. Never start
+a large change straight after a question.
 
 Perfect foresight is not maintained: be cautious about the implementation.
 
 
 The thesis adds a `{mga}` wildcard (empty for the cost-optimal run,
 `_{min,max}-{alternative_objective}_{slack}` otherwise) that is threaded through both
-solves and all postprocessing.
+solves and all postprocessing. An objective says how it reads its feature in tags at
+the end of the name: an inequality feature takes a denominator and a measure,
+`inequality_wind_capita_quadratic`, or a range, `inequality_wind_capita_R0.01`; an
+import feature a netting, `imports_PE_fossil_net_carrier`. One spelling names one run,
+so a name leaving a tag out is refused rather than read as a default. The measured
+side reports every feature under every reading, named the same way, so a run reads
+back under the name it was searched along. `scripts/mga/naming.py` parses the feature,
+the measure and the range; a family parses what is its own.
 
 New, thesis-only files:
 
 - MGA library, `scripts/mga/`:
   one module per feature family under `scripts/mga/features/`
   (`cost.py`, `carbon.py`, `price.py`, `imports.py`, `investment.py`,
-  `weighted.py` and the `equality/` subpackage), the machinery around them beside it
+  `weighted.py` and the `inequality/` subpackage), the machinery around them beside it
   (`labels.py`, `naming.py`, `weights.py`, `periods.py`, `registry.py`,
   `objective.py`, `nearoptimal.py`, `foreign.py`, `population.py`, `study.py`,
   `plot.py`, `units.py`, `hull.py`, `flexibility.py`),
@@ -72,7 +84,7 @@ New, thesis-only files:
   `scripts/plot_projections.py`,
   `scripts/plot_flexibility.py`,
 - Cluster runs:
-  `profiles/claix/`
+  `profiles/claix/`, whose `README.md` says how to run and resume a workflow on CLAIX
 
 A feature belongs to a family module if it changes when that feature's definition
 changes; it belongs beside them if it changes when the optimisation machinery does.
@@ -84,11 +96,19 @@ too. `scripts/mga/features/__init__.py` stays empty to keep that
 acyclic. `prepare_mga.py` keeps its name because `solve_network` loads it by path
 and calls the function named after the file.
 
+A feature of `config/config.mga.yaml` is defined by flat carrier-to-weight mappings:
+`weights` per component attribute for a capacity or a flow, and for an import
+`imports` per commodity crossing the border and `bought_outside` per carrier the model
+buys outside. The parts are defined first and a whole merges their anchors with `<<`,
+so a number is written down once. A number restating the model's own config, a land
+density or a conversion efficiency, is written as a number rather than derived, with
+the pypsa-de override noted beside it; keep the two in step.
+
 Upstream files carrying thesis modifications:
 
 - Workflow:
   `Snakefile` (`{mga}` wildcard, `dump_config`),
-  `rules/collect.smk` (`scenario_wildcards`),
+  `rules/collect.smk` (`scenario_wildcards`, `solve_sector_networks_perfect`),
   `rules/common.smk`,
   `rules/build_sector.smk` (`prepare_sector_network_regional`),
   `rules/solve_myopic.smk` (`solve_sector_network_myopic_mga`),
@@ -119,14 +139,17 @@ back into one network per horizon, see `split_perfect_foresight`, so that the
 postprocessing reads a pathway the same way for either foresight, and the `{mga}`
 wildcard rides along on the split rather than on the solve. The networks a perfect
 foresight run is built from carry no `{mga}`: no run feeds the brownfield of the next
-horizon, so every run of the study solves the same all-years network.
+horizon, so every run of the study solves the same all-years network. The study's
+`run.default_target_rule` is `solve_sector_networks_perfect`, so the cluster stops at
+the solves, and the split and everything after it run locally off a sync of
+`resources` and `results`.
 
 The two sides of the optimisation are not on one scale under perfect foresight: a
 statistic is discounted per period already and an expression is not, see
 `scripts/mga/periods.py`, which is what every quantity of the study is brought onto the
 scale of the pathway through. Money is summed under the discount factor and a physical
 quantity under the years a period stands for; a capacity is a decision taken once and is
-summed as it stands. An equality is read per horizon rather than over the pathway.
+summed as it stands. An inequality is read per horizon rather than over the pathway.
 
 ## What pypsa-de adds
 

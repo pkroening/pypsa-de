@@ -39,6 +39,59 @@ def carrier_weights(static: pd.DataFrame, carriers: dict | None) -> pd.Series:
     return weights
 
 
+def full_load_hours(
+    n: pypsa.Network, component: str, attr: str, names: pd.Index
+) -> pd.Series:
+    """
+    The hours a year a unit of nominal capacity runs at full load, per asset.
+
+    The per-unit availability over the snapshots, each weighted by what it stands for,
+    on a year: the capacity factor of a generator times the hours of one, read off
+    `p_max_pu` for `p_nom`, `e_max_pu` for `e_nom` and so on, a full year for a
+    capacity that is always there. What the potential a region hosts is valued by
+    where a quantity is spread per the energy it would yield, see `yield_hosted`.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Network the assets belong to
+    component : str
+        Component class of the assets
+    attr : str
+        Nominal attribute the weights apply to
+    names : pd.Index
+        Assets to read
+
+    Returns
+    -------
+    pd.Series
+        Full load hours per year, per asset
+    """
+    pu_attr = attr.replace("nom", "max_pu")
+    if pu_attr not in n.components[component].static:
+        return pd.Series(8760.0, index=names)
+
+    pu = n.get_switchable_as_dense(component, pu_attr, inds=names)
+    weightings = pd.DataFrame(
+        {name: n.snapshot_weightings.generators for name in names}
+    )
+    if n.has_investment_periods:
+        # A vintage is read over the periods it stands in alone
+        standing = pd.DataFrame(
+            {
+                period: n.get_active_assets(component, period).reindex(
+                    names, fill_value=False
+                )
+                for period in n.investment_periods
+            }
+        ).T
+        weightings = weightings.where(
+            standing.reindex(pu.index.get_level_values(0)).set_axis(pu.index), 0.0
+        )
+
+    return 8760 * (pu * weightings).sum() / weightings.sum()
+
+
 def port_weights(
     n: pypsa.Network, component: str, attr: str, w: pd.Series
 ) -> tuple[str, pd.Series]:
