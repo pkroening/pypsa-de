@@ -15,11 +15,15 @@ import logging
 import pandas as pd
 import pypsa
 from pypsa.descriptors import nominal_attrs
+from pypsa.optimization.optimize import lookup
 
 from scripts.regional.buses import get_buses_of_country
 from scripts.regional.components import country_grouper
 
 logger = logging.getLogger(__name__)
+
+# The variables a class dispatches against its nominal capacity, see `lookup`
+OPERATIONAL: str = "not nominal and not handle_separately"
 
 
 def minimal_capacities(
@@ -29,20 +33,17 @@ def minimal_capacities(
     The smallest capacity the dispatch of a solved network fits under, per asset.
 
     What `fix_capacities_with_headroom` fixes an asset to. While the capacity is free
-    the limit `p <= p_nom * p_max_pu` is a row over two variables, and a row is met to
+    a limit `p <= p_nom * p_max_pu` is a row over two variables, and a row is met to
     the tolerance of the solver rather than exactly, so the dispatch of a solution may
     lie a little outside the capacity it came out optimal at. `p / p_max_pu` of the hour
     the limit binds at is the capacity that dispatch does fit under, read off the
     solution itself rather than guessed from a tolerance.
 
-    Both limits are measured. An asset running backwards, a bidirectional link or a
-    storage unit charging, is held by `p_min_pu`, which is negative and divides the same
-    way. A `p_min_pu` above zero holds a dispatch up rather than down, and no capacity
-    covers it, so it is left alone.
-
-    Only the classes dispatching against a nominal capacity are measured. Whatever is
-    limited by an energy rather than by a power is left out, no case of one having
-    turned up.
+    Every operational variable of a class is measured against both of its limits, as
+    pypsa bounds them: the flow of a line either way, the dispatch, the charging and the
+    state of charge of a storage unit, the level of a store. A lower limit below zero
+    holds an asset running backwards and divides the same way; one above zero holds a
+    dispatch up rather than down, and no capacity covers it, so it is left alone.
 
     Parameters
     ----------
@@ -57,21 +58,19 @@ def minimal_capacities(
         Capacity the dispatch of an asset asks for, per component class
     """
     minimal = {}
-    for component, attr in (("Generator", "p"), ("Link", "p0"), ("StorageUnit", "p")):
-        names = assets.get(component)
-        if names is None or names.empty:
-            continue
-        dispatch = n.components[component].dynamic[attr].reindex(columns=names)
-        upper = n.get_switchable_as_dense(component, "p_max_pu")[names]
-        lower = n.get_switchable_as_dense(component, "p_min_pu")[names]
-        needed = pd.concat(
-            [
-                (dispatch / upper.where(upper > 0)).max(),
-                (dispatch / lower.where(lower < 0)).max(),
-            ],
-            axis=1,
-        )
-        minimal[component] = needed.max(axis=1).fillna(0.0).clip(lower=0.0)
+    for component, names in assets.items():
+        c = n.components[component]
+        needed = []
+        for attr in lookup.loc[component].query(OPERATIONAL).index:
+            # A passive branch reports its flow as p0
+            dispatch = c.dynamic[attr if attr in c.dynamic else "p0"]
+            dispatch = dispatch.reindex(columns=names)
+            lower, upper = (
+                b.sel(name=names).to_pandas() for b in c.get_bounds_pu(attr)
+            )
+            needed.append(dispatch / upper.where(upper > 0))
+            needed.append(dispatch / lower.where(lower < 0))
+        minimal[component] = pd.concat(needed).max().fillna(0.0).clip(lower=0.0)
 
     return minimal
 
@@ -106,34 +105,34 @@ def fix_capacities_with_headroom(
         Solved network, modified in place
     atol : float
         Amount every capacity is granted on top, in the unit it is given in. It covers
-        the rounding of the limit the capacity is put back into and the classes that
-        dispatch against no capacity of their own, not the tolerance of the solve.
+        the rounding of the limit the capacity is put back into, not the tolerance of
+        the solve.
     warn_above : float
         Room granted to a single asset that is reported as a warning. Above it a
         capacity is being invented rather than a tolerance covered.
     """
-    fixed = {}
-    for component, attr in nominal_attrs.items():
-        comp = n.components[component]
-        fixed[component] = attr, comp.extendables.intersection(comp.active_assets)
+    extendables = {}
+    for component in nominal_attrs:
+        c = n.components[component]
+        assets = c.extendables.intersection(c.active_assets)
+        if not assets.empty:
+            extendables[component] = assets
+    if not extendables:
+        return
 
     n.optimize.fix_optimal_capacities()
 
-    minimal = minimal_capacities(n, {c: a for c, (_, a) in fixed.items()})
+    minimal = minimal_capacities(n, extendables)
 
     granted = {}
-    for component, (attr, assets) in fixed.items():
-        if assets.empty:
-            continue
+    for component, assets in extendables.items():
         static = n.components[component].static
+        attr = nominal_attrs[component]
         capacity = static.loc[assets, attr]
-        needed = minimal.get(component, pd.Series(0.0, index=assets))
-        room = (needed.reindex(assets).fillna(0.0) - capacity).clip(lower=0.0) + atol
-        static.loc[assets, attr] = capacity.where(capacity == 0, capacity + room)
-        granted[component] = room.where(capacity != 0, 0.0)
-
-    if not granted:
-        return
+        room = (minimal[component] - capacity).clip(lower=0.0) + atol
+        room = room.where(capacity != 0, 0.0)
+        static.loc[assets, attr] = capacity + room
+        granted[component] = room
 
     room = pd.concat(granted)
     largest = float(room.max())
@@ -174,8 +173,7 @@ def fix_foreign_countries(
     )
 
     n_opt = pypsa.Network(network_opt)
-    # fix_capacities_with_headroom(n_opt)
-    n_opt.optimize.fix_optimal_capacities()
+    fix_capacities_with_headroom(n_opt)
     if set(n.buses.index) != set(n_opt.buses.index):
         raise IndexError(
             "The buses of the cost optimized network and the network for mga differ: "
