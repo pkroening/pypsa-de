@@ -8,7 +8,9 @@ A weighted feature is the sum of what the components of a country carry, the
 capacities and the flows the config names. `objective_weights` puts the weights on
 the variables of the model and `weighted_contributions` reads the same weights off
 a solved network, so that what a run is optimized for is what is reported for it.
-A weight on a flow makes the objective an activity one, which Lau et al. (2024),
+A capacity counts as it stands, existing and built alike; the model holds a variable
+of what it may build alone, so an objective moves that part and the rest is a
+constant it takes none of. A weight on a flow makes the objective an activity one, which Lau et al. (2024),
 https://doi.org/10.1088/2753-3751/ad7d10, find does not keep the least-cost
 dispatch; `evaluate_cost_recovery` reads it as a premium per unit delivered.
 """
@@ -38,9 +40,10 @@ def objective_weights(
     country: str | None,
     imports: bool = False,
     groupers: dict[str, pd.Series] | None = None,
+    decisions: bool = True,
 ) -> dict[tuple[str, str, str], pd.Series]:
     """
-    Spread the carrier weights of the mga config over the decision variables.
+    Spread the carrier weights of the mga config over the components.
 
     An import feature is spread by its family, over the connectors crossing the border
     and what is bought outside the model, see `import_weights`; everything else
@@ -53,6 +56,9 @@ def objective_weights(
     Only the country is measured. Capacities abroad are fixed to the cost optimum
     anyway, but their dispatch stays free, so without the restriction a national
     objective would be met by redispatching the rest of the model.
+
+    A capacity is weighted as it stands, or only where the model decides on it, which
+    is what an objective moves and what a premium is charged on, see `decisions`.
 
     Components left without a weight, by their carrier or by the region, are dropped
     rather than carried along at zero: they would add nothing but one variable per
@@ -71,6 +77,9 @@ def objective_weights(
         Whether the weights define what enters the country, see `import_weights`
     groupers : dict[str, pd.Series] | None
         Country per component of the classes grouped so far, extended in place
+    decisions : bool
+        Whether a capacity is weighted only where it is extendable, the part the model
+        holds a variable of, rather than as it stands
 
     Returns
     -------
@@ -97,14 +106,11 @@ def objective_weights(
             home = in_country(n, component, country, groupers)
             for attr, carriers in (attrs or {}).items():
                 w = carrier_weights(static, carriers)
-                if kind == STATIC:
-                    w = w.where(home & static.index.isin(comp.extendables), 0.0)
-                else:
-                    # The dispatch of an asset is only part of a national objective
-                    # inside the country
-                    w = w.where(home, 0.0)
-
-                w = w.where(active, 0.0)
+                if kind == STATIC and decisions:
+                    w = w.where(static.index.isin(comp.extendables), 0.0)
+                # The dispatch of an asset is only part of a national objective inside
+                # the country
+                w = w.where(home & active, 0.0)
                 w = w[w != 0]
                 if w.empty:
                     continue
@@ -242,9 +248,13 @@ def weighted_contributions(
     feature: str,
     country: str | None,
     groupers: dict[str, pd.Series] | None = None,
+    decisions: bool = False,
 ) -> pd.Series:
     """
     Measure what every component contributes to a quantity defined by carrier weights.
+
+    A capacity is read as it stands unless `decisions` asks for what the model decided
+    on, the counterpart of the objective, see `objective_weights`.
 
     Import features count only the positive part of every flow, taken per snapshot
     over whatever the netting of the feature cancels within, the way
@@ -269,6 +279,8 @@ def weighted_contributions(
         Country to measure, or None to measure the whole network
     groupers : dict[str, pd.Series] | None
         Country per component of the classes grouped so far, extended in place
+    decisions : bool
+        Whether a capacity counts only where the model decided on it
 
     Returns
     -------
@@ -279,7 +291,7 @@ def weighted_contributions(
     netting = parse_netting(feature) if imports else GROSS
 
     weights = objective_weights(
-        n, weights_config, country, imports=imports, groupers=groupers
+        n, weights_config, country, imports, groupers, decisions
     )
 
     contributions = []

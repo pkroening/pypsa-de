@@ -17,6 +17,7 @@ import pandas as pd
 import pypsa
 
 from scripts._helpers import configure_logging, set_scenario_config
+from scripts.mga.features.inequality.naming import measures_inequality
 from scripts.mga.labels import NO_COUNTRY, TOTAL
 from scripts.mga.naming import (
     parse_feature,
@@ -173,7 +174,9 @@ def check_objective(
     compared. Only the features the objective is built from are checked this way, the
     ones measured from their weights and the inequality ones: another built-in feature
     is read off `n.statistics`, which the objective is built to match rather than to
-    reproduce, and the `capex` objective leaves out the non-extendable capacities.
+    reproduce, and the `capex` objective leaves out the non-extendable capacities. A
+    capacity is reported as it stands while the objective moves only what the model
+    decides on, so that part is read again for the comparison.
 
     Parameters
     ----------
@@ -217,14 +220,16 @@ def check_objective(
             logger.info(message)
         return
 
-    # An objective whose coefficients say nothing about its units is normalised before
-    # it is solved, see `objective_scale`, and the measured feature is not
-    reported = variant_name(feature, parse_measure(alternative_objective))
-    value = (
-        parse_optimization_sense(alternative_objective)
-        * features[reported, country]
-        / objective_scale(n)
-    )
+    if measures_inequality(feature):
+        # An objective whose coefficients say nothing about its units is normalised
+        # before it is solved, see `objective_scale`, and the measured feature is not
+        reported = variant_name(feature, parse_measure(alternative_objective))
+        measured = features[reported, country] / objective_scale(n)
+    else:
+        measured = evaluate_weighted_feature(
+            n, features_config, feature, country, decisions=True
+        )
+    value = parse_optimization_sense(alternative_objective) * measured
     deviation = abs(value - n.objective) / max(abs(n.objective), 1.0)
 
     regularisation = (n.meta.get("mga") or {}).get("objective_regularisation")

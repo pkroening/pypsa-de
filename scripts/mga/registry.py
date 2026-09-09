@@ -186,6 +186,7 @@ def evaluate_weighted_feature(
     groupers: dict[str, pd.Series] | None = None,
     measure: str = "",
     population: pd.Series | None = None,
+    decisions: bool = False,
 ) -> float:
     """
     Measure a feature defined by carrier weights on the solved network.
@@ -211,6 +212,9 @@ def evaluate_weighted_feature(
     population : pd.Series | None
         People per region, what a feature spreading a quantity per head is measured
         against, see `INEQUALITY_DENOMINATORS`
+    decisions : bool
+        Whether a capacity counts only where the model decided on it, the counterpart
+        of the objective, see `weighted_contributions`
 
     Returns
     -------
@@ -229,11 +233,7 @@ def evaluate_weighted_feature(
         )
 
     contributions = weighted_contributions(
-        n,
-        weights_config,
-        feature,
-        country,
-        groupers,
+        n, weights_config, feature, country, groupers, decisions
     )
 
     return float(contributions.sum())
@@ -440,6 +440,7 @@ def weighted_feature_contributions(
     country: str | None,
     population: pd.Series | None = None,
     measure: str = QUADRATIC,
+    decisions: bool = False,
 ) -> pd.Series:
     """
     What every component contributes to a feature defined by carrier weights.
@@ -447,7 +448,8 @@ def weighted_feature_contributions(
     The per-component side of `evaluate_weighted_feature`, which adds the same
     contributions up. An inequality objective charges no fixed weight, so what it puts
     on a component is read off the gradient of its measure instead, see
-    `inequality_contributions`.
+    `inequality_contributions`. A capacity counts as it stands unless `decisions` asks
+    for what the model decided on, see `weighted_contributions`.
 
     Parameters
     ----------
@@ -464,6 +466,8 @@ def weighted_feature_contributions(
         against, see `INEQUALITY_DENOMINATORS`
     measure : str
         How an inequality objective spreads its quantity, see `parse_measure`
+    decisions : bool
+        Whether a capacity counts only where the model decided on it
 
     Returns
     -------
@@ -475,4 +479,6 @@ def weighted_feature_contributions(
             n, weights_config, feature, country, population, measure
         )
 
-    return weighted_contributions(n, weights_config, feature, country)
+    return weighted_contributions(
+        n, weights_config, feature, country, decisions=decisions
+    )
