@@ -47,7 +47,7 @@ from scripts.mga.features.investment import (
 )
 from scripts.mga.features.price import price_features
 from scripts.mga.features.weighted import weighted_contributions
-from scripts.mga.naming import parse_feature
+from scripts.mga.naming import QUADRATIC, parse_feature
 
 COST_OBJECTIVES: tuple[str, ...] = cost.OBJECTIVES
 """The objectives read off the cost of the network, as the cost family names them."""
@@ -439,13 +439,14 @@ def weighted_feature_contributions(
     feature: str,
     country: str | None,
     population: pd.Series | None = None,
+    measure: str = QUADRATIC,
 ) -> pd.Series:
     """
     What every component contributes to a feature defined by carrier weights.
 
     The per-component side of `evaluate_weighted_feature`, which adds the same
     contributions up. An inequality objective charges no fixed weight, so what it puts
-    on a component is read off the gradient of the dispersion instead, see
+    on a component is read off the gradient of its measure instead, see
     `inequality_contributions`.
 
     Parameters
@@ -461,6 +462,8 @@ def weighted_feature_contributions(
     population : pd.Series | None
         People per region, what a feature spreading a quantity per head is measured
         against, see `INEQUALITY_DENOMINATORS`
+    measure : str
+        How an inequality objective spreads its quantity, see `parse_measure`
 
     Returns
     -------
@@ -468,6 +471,8 @@ def weighted_feature_contributions(
         Contribution per component class and component
     """
     if measures_inequality(feature):
-        return inequality_contributions(n, weights_config, feature, country, population)
+        return inequality_contributions(
+            n, weights_config, feature, country, population, measure
+        )
 
     return weighted_contributions(n, weights_config, feature, country)

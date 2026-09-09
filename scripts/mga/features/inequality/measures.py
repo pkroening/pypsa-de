@@ -92,12 +92,19 @@ def inequality_gini(shares: pd.Series) -> float:
     )
 
 
-def inequality_marginal(shares: pd.Series) -> pd.Series:
+def inequality_marginal(shares: pd.Series, measure: str = QUADRATIC) -> pd.Series:
     """
     What one more unit in a region costs the objective spreading it: the gradient of
-    `inequality_dispersion`, `2 * N * (x_i - mean)`. Negative where a region carries
-    less than the others.
+    `inequality_dispersion`, `2 * N * (x_i - mean)`, or the subgradient of
+    `inequality_difference`, the regions below `i` less the ones above it. Negative
+    where a region carries less than the others.
     """
+    if measure == DIFFERENCE:
+        values = shares.to_numpy(dtype=float)
+        return pd.Series(
+            np.sign(values[:, None] - values[None, :]).sum(axis=1), index=shares.index
+        )
+
     return 2 * len(shares) * inequality_deviations(shares)
 
 

@@ -24,6 +24,7 @@ from scripts.mga.features.inequality.shares import (
     spread_against,
 )
 from scripts.mga.labels import INDEX, STATIC, TOTAL
+from scripts.mga.naming import QUADRATIC
 from scripts.mga.weights import solved_values
 from scripts.regional.components import location_grouper
 
@@ -156,13 +157,15 @@ def inequality_contributions(
     feature: str,
     country: str | None,
     population: pd.Series | None = None,
+    measure: str = QUADRATIC,
 ) -> pd.Series:
     """
     What every component contributes to an inequality feature, at the margin.
 
     An inequality objective charges no fixed weight but its gradient, see
-    `inequality_marginal`: times what the component contributes to the share of its
-    region it is what the objective puts on the component.
+    `inequality_marginal`, read with the measure the objective names: times what the
+    component contributes to the share of its region it is what the objective puts on
+    the component.
 
     Parameters
     ----------
@@ -176,6 +179,8 @@ def inequality_contributions(
         Country to measure, or None to measure the whole network
     population : pd.Series | None
         People per region, needed by the features spreading a quantity per head
+    measure : str
+        How the objective spreads the quantity, see `parse_measure`
 
     Returns
     -------
@@ -190,7 +195,7 @@ def inequality_contributions(
             population = population[home]
         per = parse_denominator(feature)
         shares = measured_investment_shares(n, per, population)
-        rate = inequality_marginal(shares) / spread_against(
+        rate = inequality_marginal(shares, measure) / spread_against(
             n, per, population, population.index
         )
         expanded = n.statistics.expanded_capex(groupby="name", groupby_method="sum")
@@ -209,7 +214,7 @@ def inequality_contributions(
             population=population,
         )
         assets = asset_shares(n, shares)
-        rate = inequality_marginal(assets.groupby("region")["value"].sum())
+        rate = inequality_marginal(assets.groupby("region")["value"].sum(), measure)
         contributions.append(assets["value"] * assets["region"].map(rate))
 
     if not contributions:
