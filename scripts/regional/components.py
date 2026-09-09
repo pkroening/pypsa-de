@@ -5,8 +5,10 @@
 Which country and which region a component belongs to.
 
 A component is attributed like its costs are: it belongs to the country of the bus
-it hangs off, and one hanging off buses in two countries is a connector between
-them rather than a component of either.
+it hangs off. One hanging off buses in two countries is a connector between them; it
+belongs to the country the study is about where it touches it, so that the cost row
+and the fix of the foreign countries take both ends of the border alike, and to the
+country of its first port elsewhere.
 """
 
 import pandas as pd
@@ -17,10 +19,13 @@ from scripts.regional.buses import get_buses_of_country
 
 def _grouper(n: pypsa.Network, c: str, attr: str) -> pd.Series:
     """
-    Group components by an attribute of their first port that carries one.
+    Group components by an attribute of their first port that carries one, a port in
+    the country the study is about taken first.
 
     Reading the ports in order lets a component anchored on a bus without the attribute
     fall through to the next one, which is what a single port would leave ungrouped.
+    The study country is `focus_country` of the config the network carries in `n.meta`;
+    without one, a connector goes with `bus0`.
 
     The two halves of a lossy bidirectional link are one asset sharing one capacity, so
     the reversed copy is grouped with its forward link rather than with whatever its
@@ -50,8 +55,11 @@ def _grouper(n: pypsa.Network, c: str, attr: str) -> pd.Series:
     if static.empty:
         return group.rename(attr)
 
-    for bus in sorted(f"bus{p}" for p in comp.ports):
-        group = group.where(group != "", static[bus].map(n.buses[attr]).fillna(""))
+    country = n.meta.get("focus_country")
+    home = [n.buses[attr].where(n.buses["country"] == country)] if country else []
+    for values in home + [n.buses[attr]]:
+        for bus in sorted(f"bus{p}" for p in comp.ports):
+            group = group.where(group != "", static[bus].map(values).fillna(""))
 
     backwards = static.index[static.index.str.contains("-reversed")]
     forwards = backwards.str.replace("-reversed", "")
