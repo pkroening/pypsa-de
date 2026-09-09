@@ -201,7 +201,7 @@ scenario:
   # - min-imports_PE_gross
   - min-imports_PE_net_carrier
   - min-imports_PE_fossil_net_carrier
-  # - min-imports_PE_electricity_net_carrier
+  - min-imports_PE_electricity_net_carrier
   # - min-imports_PE_synfuel_net_carrier
 
 
