@@ -12,7 +12,9 @@ between two of them is cut off, and a myopic pathway carries its own cost bound 
 horizon, so a point between two pathways is not by itself one that was solved. Read as
 what the study found, not as the near optimal space itself. Van Greevenbroek, Grochowicz,
 Zeyringer and Benth (2025), https://doi.org/10.1038/s41893-025-01556-2, approximate the
-space properly, with hundreds of directions drawn in the plane they project onto.
+space properly, with hundreds of directions drawn in the plane they project onto;
+Turan et al. (2026), https://doi.org/10.1016/j.compchemeng.2026.109630, bound it from
+inside and outside at once.
 
 The study measures far more features than a shape can be read in, and most of them
 answer a question of their own rather than spanning a design space with the others. So

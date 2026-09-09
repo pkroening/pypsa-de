@@ -5,47 +5,29 @@
 What enters the country, counted by the direction it crosses the border in.
 
 An import is the energy a country uses or stores, not everything that touches its
-border: what enters on one connector and leaves on another in the same hour is
-wheeled through and was never the country's to spend. How much of that is netted
-out is named by the feature itself, see `IMPORT_NETTINGS`:
+border: what is wheeled through in the same hour was never the country's to spend.
+How much of that is netted out is named by the feature, see `IMPORT_NETTINGS`:
 
 - `gross` counts every inflow on its own, whatever leaves elsewhere,
 - `net_carrier` nets the flows of one commodity against one another,
 - `net_total` nets every commodity against every other.
 
-Netting is taken within one snapshot and over the country as a whole, which is what
-`build_weighted_objective` bounds and what `weighted_contributions` reads back.
-Adding up the balance of every bus of one commodity inside the country turns the net
-inflow of a snapshot into `use + storage charging - production - discharge`, so
-`net_carrier` is the energy the country used or stored, where `gross` is what its
-wires carried. Three things that leaves:
+Netting is taken per snapshot and over the country as a whole, so `net_carrier` is
+`use + storage charging - production - discharge` of the hour. It nets neither a
+transit through a conversion (gas in, electricity out) nor one through a store
+(energy taken in one hour and given back in another), and it cancels a surplus in
+the north against a shortfall in the south whatever the grid between them carries;
+the `inequality` features are the ones splitting a quantity over the regions.
 
-1. Transit through a conversion. Gas imported, burnt and exported as electricity
-   nets in neither commodity: Under the primary energy of `imports_PE`, weighting
-   every commodity by one, `net_total` credits an exported megawatt hour of
-   electricity with a whole megawatt hour of the fuel it was made from, and what is
-   left standing as the import is the conversion loss.
-2. Transit through a store. Energy taken in one snapshot and given back in another
-   is counted when it arrives, the netting reaching no further than the hour. That
-   is the definition rather than a gap in it: what is stored was taken by the
-   country, whatever it is spent on later.
-3. The grid inside the country. The netting is over the country as a whole, so a
-   surplus exported in the north cancels a shortfall covered from abroad in the
-   south, however little the grid between the two can carry. What a region depends
-   on is not read off a national balance; the `inequality` features are the ones
-   splitting a quantity over the regions.
+`net_total` lets an export of one commodity pay for an import of another, so a part
+of a quantity (`imports_PE_fossil_net_total`) may come out larger than the whole
+(`imports_PE_net_total`); under `gross` and `net_carrier` a part stays bounded by it.
+A netting also cancels the flows of a group only where their weights agree, which the
+electricity equivalents, weighting every commodity by an efficiency, do not.
 
-Netting every commodity against every other also unmoors a part of a quantity from
-the whole it is taken from: `imports_PE_net_total` lets the electricity leaving the
-country pay for the gas entering it, where `imports_PE_fossil_net_total` has no
-export of a fuel to pay with, so the part may come out larger than the whole. Under
-`gross` and `net_carrier` a part stays bounded by it.
-
-A netting only says something where the weights of one group agree: it cancels the
-flows of the group against one another, so weighting two of them differently would
-have an export cancel more or less than the import it stands against. The
-electricity equivalents are the case to watch, every commodity being weighted by an
-efficiency of its own.
+The net inflow is the self-sufficiency of van Greevenbroek et al. (2025),
+https://doi.org/10.1038/s41893-025-01556-2, which reads it at the receiving bus; a
+lossy connector is read at its first bus here.
 """
 
 import re

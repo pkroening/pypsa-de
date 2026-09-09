@@ -6,7 +6,9 @@ A CO2 budget per country, and the emissions it bounds.
 
 The network-wide limit lets a country's savings be taken up by the rest of the
 model, which a national objective could meet by shifting emissions rather than
-avoiding them. One budget per country closes that at its source.
+avoiding them. One budget per country closes that at its source. Sasse and
+Trutnevyte (2023), https://doi.org/10.1016/j.energy.2023.128774, assign emissions to
+the producing country and read national targets under a common one the same way.
 """
 
 import logging

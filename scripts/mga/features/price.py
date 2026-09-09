@@ -6,7 +6,9 @@ What electricity costs in the country, read off the multipliers of a solved netw
 
 A price is a multiplier of the mga problem and is stated in currency again by
 dividing it by the rate the run trades its objective for currency at, see
-`scripts.mga.nearoptimal.near_optimal_mu`.
+`scripts.mga.nearoptimal.near_optimal_mu`. Brown and Reichenberg (2021),
+https://doi.org/10.1016/j.eneco.2021.105354, for the nodal price as the multiplier of
+the balance and the cost recovery it implies.
 """
 
 import logging

@@ -29,12 +29,15 @@ import pandas as pd
 import pypsa
 
 from scripts._helpers import configure_logging, set_scenario_config
+from scripts.mga.features.inequality.naming import measures_inequality
 from scripts.mga.naming import (
+    QUADRATIC,
     parse_feature,
+    parse_measure,
     parse_mga_wildcard,
     parse_optimization_sense,
 )
-from scripts.mga.nearoptimal import near_optimal_mu
+from scripts.mga.nearoptimal import near_optimal_mu, objective_scale
 from scripts.mga.population import read_population
 from scripts.mga.registry import (
     CO2_OBJECTIVES,
@@ -168,9 +171,18 @@ def objective_premium(
         contribution = group_contributions(
             n,
             weighted_feature_contributions(
-                n, weights_config, feature, country, population
+                n,
+                weights_config,
+                feature,
+                country,
+                population,
+                parse_measure(alternative_objective) or QUADRATIC,
             ),
         )
+        if measures_inequality(feature):
+            # An inequality objective is solved normalised by the rate it changes at,
+            # see `set_mga_objective`, so its weights are on that scale
+            contribution = contribution / objective_scale(n)
 
     return parse_optimization_sense(alternative_objective) * contribution / mu
 

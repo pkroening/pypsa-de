@@ -14,6 +14,7 @@ from scripts.mga.features.inequality.measures import (
     inequality_difference,
     inequality_dispersion,
     inequality_gini,
+    inequality_marginal,
 )
 from scripts.mga.features.inequality.naming import (
     INEQUALITY_INVESTMENT,
@@ -129,3 +130,11 @@ def test_dispersion_objective_reads_back_as_the_measure(shares):
             6.0, rel=1e-4
         )
     assert dispersion_scale(shares, 1.0) == pytest.approx(6.0)
+
+
+def test_the_marginal_follows_the_measure():
+    # dispersion: 2 N (x - mean) with mean 4/3; difference: regions below less above
+    quadratic = inequality_marginal(SHARES)
+    difference = inequality_marginal(SHARES, "difference")
+    assert quadratic.to_dict() == pytest.approx({"A": -8.0, "B": -2.0, "C": 10.0})
+    assert difference.to_dict() == pytest.approx({"A": -2.0, "B": 0.0, "C": 2.0})

@@ -6,7 +6,10 @@ Handing an alternate objective function to the family that builds it.
 
 Every objective goes through the same machinery whatever it is searched along: it
 is signed by the sense of the run, carries a whisper of cost so that a degenerate
-extreme is broken, and records what the evaluation needs to read it back.
+extreme is broken, and records what the evaluation needs to read it back. Searching
+one feature at a time to either extreme follows DeCarolis et al. (2016),
+https://doi.org/10.1016/j.envsoft.2015.11.019, and Neumann and Brown (2021),
+https://doi.org/10.1016/j.epsr.2020.106690.
 """
 
 import logging

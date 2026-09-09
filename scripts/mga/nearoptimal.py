@@ -1,6 +1,19 @@
 # SPDX-FileCopyrightText: Peter Kröning and Contributors to <https://github.com/koen-vg/eu-hydrogen>
 #
 # SPDX-License-Identifier: MIT
+"""
+The near cost optimal rows a run is held by, and how their multipliers are read back.
+
+The cost bound is the one of modelling to generate alternatives, DeCarolis et al.
+(2011), https://doi.org/10.1016/j.eneco.2010.05.002, drawn around the cost optimum the
+way Neumann and Brown (2021) draw the near-optimal feasible space,
+https://doi.org/10.1016/j.epsr.2020.106690; a myopic pathway is held per horizon as in
+van Greevenbroek et al. (2025), https://doi.org/10.1016/j.joule.2025.101974. On the
+slack levels found adequate: Trutnevyte (2016),
+https://doi.org/10.1016/j.energy.2016.03.038, and Fossas-Tenas et al. (2026),
+https://doi.org/10.1016/j.energy.2026.141552.
+"""
+
 import logging
 
 import pandas as pd
