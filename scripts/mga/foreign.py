@@ -43,7 +43,7 @@ def minimal_capacities(
     pypsa bounds them: the flow of a line either way, the dispatch, the charging and the
     state of charge of a storage unit, the level of a store. A lower limit below zero
     holds an asset running backwards and divides the same way; one above zero holds a
-    dispatch up rather than down, and no capacity covers it, so it is left alone.
+    dispatch up rather than down, and no capacity covers it, see `relax_floors`.
 
     Parameters
     ----------
@@ -75,6 +75,66 @@ def minimal_capacities(
     return minimal
 
 
+def relax_floors(n: pypsa.Network, assets: dict[str, pd.Index]) -> pd.Series:
+    """
+    Lower a floor above zero to what the dispatch of a solved network covers, per asset.
+
+    The counterpart of `minimal_capacities` for a limit holding a dispatch up rather
+    than down, `p >= p_nom * p_min_pu`: raising the capacity raises the floor with it,
+    so a dispatch that sat at the floor of the run, or a tolerance below it, is left
+    outside. The share is brought down to what the fixed capacity and the dispatch
+    cover, in the hours the asset is active and short, and no lower than zero, so that
+    a limit meant as a floor stays one.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Solved network, its capacities already fixed, modified in place
+    assets : dict[str, pd.Index]
+        Components to relax, per component class
+
+    Returns
+    -------
+    pd.Series
+        What the floor of an asset gave, per unit of its capacity, per component class
+        and asset, for the assets whose floor gave
+    """
+    given = {}
+    for component, names in assets.items():
+        c = n.components[component]
+        attr = nominal_attrs[component]
+        capacity = c.static.loc[names, attr]
+        capacity = capacity[capacity > 0]
+        if capacity.empty:
+            continue
+        active = c.get_activity_mask(n.snapshots, capacity.index)
+        for var in lookup.loc[component].query(OPERATIONAL).index:
+            lower = c.get_bounds_pu(var)[0].sel(name=capacity.index).to_pandas()
+            if not (lower > 0).to_numpy().any():
+                continue
+            dispatch = c.dynamic[var if var in c.dynamic else "p0"]
+            dispatch = dispatch.reindex(columns=capacity.index)
+            short = active & (lower > 0) & (lower.mul(capacity, axis=1) > dispatch)
+            relaxed = lower.where(
+                ~short, dispatch.div(capacity, axis=1).clip(lower=0.0)
+            )
+            gave = (lower - relaxed).max()
+            changed = gave.index[gave > 0]
+            if changed.empty:
+                continue
+            key = f"{attr.removesuffix('_nom')}_min_pu"
+            c.dynamic[key] = pd.concat(
+                [
+                    c.dynamic[key].drop(columns=changed, errors="ignore"),
+                    relaxed[changed],
+                ],
+                axis="columns",
+            )
+            given[component] = gave[changed]
+
+    return pd.concat(given) if given else pd.Series(dtype=float)
+
+
 def fix_capacities_with_headroom(
     n: pypsa.Network,
     atol: float = 1e-6,
@@ -98,6 +158,9 @@ def fix_capacities_with_headroom(
     the optimization and carries the same limit here as in the run it is taken from.
     An asset the cost optimum did not build keeps its zero as well, so that no room is
     made for a technology the optimum turned down.
+
+    A floor above zero, a must-run, is not covered by a capacity, which raises it, so
+    it is brought down to what the dispatch covers instead, see `relax_floors`.
 
     Parameters
     ----------
@@ -145,6 +208,14 @@ def fix_capacities_with_headroom(
         logger.warning(f"{message} That is a capacity built, not a tolerance covered.")
     else:
         logger.info(message)
+
+    floors = relax_floors(n, extendables)
+    if not floors.empty:
+        logger.info(
+            f"The floors of {len(floors)} assets are lowered to what their dispatch "
+            f"covers under the fixed capacity, by at most {floors.max():.3e} per unit "
+            f"on {floors.idxmax()[1]}."
+        )
 
 
 def fix_foreign_countries(
