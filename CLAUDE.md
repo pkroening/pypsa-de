@@ -190,10 +190,12 @@ its own scenario management, both of which the thesis run inherits:
   commodity chain they build for Germany. The split of renewable off fossil oil and gas
   they add on top is then absent, so the efuel export ban, the efuel term of pypsa-de's
   national CO2 budget and the h2 derivate import ceiling have nothing to read.
-- Germany carries two CO2 budgets, pypsa-de's KSG path `co2_limit-DE-{year}` and the
-  thesis' `CO2Limit_DE`. In the perfect run of 2026-09-05 the first binds in every
-  period, at 278, 1651 and 3869 EUR/t, and the second stays slack behind it while
-  binding for every other country. Which of the two should govern is open.
+- Germany carries one CO2 budget. Under `co2_constraint: regional` the thesis writes
+  one row per country, `co2_limit-{country}`, with `-{year}` per period under perfect
+  foresight, see `add_national_co2_limits`, and pypsa-de's `add_national_co2_budgets`
+  moves the right-hand side of Germany's to the KSG path rather than adding a row of
+  its own. It refuses a run without that row. The row-building code after its `raise`
+  is kept on purpose, for a low diff to upstream and as a fallback.
 
 ## Environment
 
