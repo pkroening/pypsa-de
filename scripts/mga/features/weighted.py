@@ -8,6 +8,9 @@ A weighted feature is the sum of what the components of a country carry, the
 capacities and the flows the config names. `objective_weights` puts the weights on
 the variables of the model and `weighted_contributions` reads the same weights off
 a solved network, so that what a run is optimized for is what is reported for it.
+A weight on a flow makes the objective an activity one, which Lau et al. (2024),
+https://doi.org/10.1088/2753-3751/ad7d10, find does not keep the least-cost
+dispatch; `evaluate_cost_recovery` reads it as a premium per unit delivered.
 """
 
 import pandas as pd

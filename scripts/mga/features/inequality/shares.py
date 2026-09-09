@@ -8,7 +8,9 @@ An inequality feature is not about how much of a quantity there is but about how
 evenly the regions carry it. Every weight of the mga config is therefore divided by
 what its region is measured against, one of `INEQUALITY_DENOMINATORS`, and the share
 that comes out is what `scripts.mga.features.inequality.objective` optimizes and
-`scripts.mga.features.inequality.measured` reads back.
+`scripts.mga.features.inequality.measured` reads back. The denominators follow the
+fair allocation principles of Vågerö et al. (2024),
+https://doi.org/10.1088/2753-3751/ad8e6a.
 """
 
 import logging

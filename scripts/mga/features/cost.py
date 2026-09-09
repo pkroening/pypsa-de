@@ -27,15 +27,11 @@ def build_cost_expression(
     cost_type: str,
 ) -> LinearExpression:
     """
-    Build the capital or operational expenditures of the network as a linear expression.
-
-    The counterpart of `n.statistics.capex`/`n.statistics.opex`, grouped by country in
-    the same way, see `country_grouper`. What is already built moves no decision
-    variable and rides along as the constant term of the expression, which linopy
-    subtracts from the right hand side of a constraint built from it.
-
-    A perfect foresight network spends over a whole pathway, so its investment periods
-    are summed up the way the objective sums them, see `sum_expression_over_periods`.
+    The capital or operational expenditures of the network as a linear expression,
+    grouped by component and country the way `n.statistics.capex`/`opex` are, see
+    `country_grouper`. What is already built rides along as the constant term. A
+    perfect foresight network is summed over its periods the way the objective sums
+    them, see `sum_expression_over_periods`.
 
     Parameters
     ----------
@@ -43,11 +39,6 @@ def build_cost_expression(
         Network to be optimized
     cost_type : str
         Either "capex" or "opex"
-
-    Returns
-    -------
-    LinearExpression
-        Expenditures grouped by component and country
     """
     expr = getattr(n.optimize.expressions, cost_type)(groupby=country_grouper)
 
@@ -56,21 +47,9 @@ def build_cost_expression(
 
 def cost_features(n: pypsa.Network) -> dict[str, pd.Series]:
     """
-    Measure what the network spends, per country.
-
-    The counterpart of the cost rows `set_mga_constraints` keeps near the optimum.
-    Unlike the `capex` objective these cover the non-extendable capacities as well,
-    which are a constant of the horizon rather than something the optimization moves.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Solved network
-
-    Returns
-    -------
-    dict[str, pd.Series]
-        Expenditures per country, per feature
+    What the network spends, per country, the counterpart of the cost rows
+    `set_mga_constraints` keeps near the optimum. Unlike the `capex` objective these
+    cover the non-extendable capacities as well.
     """
     capex = n.statistics.capex(
         groupby=country_grouper, aggregate_across_components=True

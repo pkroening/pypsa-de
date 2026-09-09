@@ -10,14 +10,10 @@ import pandas as pd
 
 def read_population(path: str, country: str | None = None) -> pd.Series:
     """
-    Read how many people live in every region off the clustered population layout.
-
-    The layout counts them in thousands, per node of the clustered network, which is
-    the region an inequality feature spreads a quantity over. Whatever hangs off a
-    nationalised commodity pool rather than off a node, see `national_buses`, belongs
-    to no region and is left out of such a feature: spreading it over the regions by
-    their population would add the same amount per head to each of them and leave every
-    deviation from the mean where it was.
+    People per node of the clustered network, off the clustered population layout,
+    which counts them in thousands. Whatever hangs off a nationalised commodity pool,
+    see `national_buses`, belongs to no node and is left out of a feature spread per
+    head.
 
     Parameters
     ----------
@@ -25,11 +21,6 @@ def read_population(path: str, country: str | None = None) -> pd.Series:
         Path of the clustered population layout
     country : str | None
         Country to keep the regions of, or None for all of them
-
-    Returns
-    -------
-    pd.Series
-        People per region
     """
     layout = pd.read_csv(path, index_col=0)
     if country:

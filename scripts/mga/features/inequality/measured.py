@@ -158,13 +158,11 @@ def inequality_contributions(
     population: pd.Series | None = None,
 ) -> pd.Series:
     """
-    Measure what every component contributes to an inequality feature, at the margin.
+    What every component contributes to an inequality feature, at the margin.
 
-    An inequality objective is quadratic, so what a region is charged for a unit more is
-    not a weight of the objective but its gradient, see `inequality_marginal`: the
-    further a region lies above the mean the dearer whatever puts it there, and a region
-    below the mean is paid for the same unit. Times what the component contributes to
-    the share of its region it is what the objective puts on the component.
+    An inequality objective charges no fixed weight but its gradient, see
+    `inequality_marginal`: times what the component contributes to the share of its
+    region it is what the objective puts on the component.
 
     Parameters
     ----------
