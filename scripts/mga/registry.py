@@ -24,6 +24,7 @@ from scripts.mga.features.imports import (
     IMPORT_NETTINGS,
     base_import_feature,
     carries_imports,
+    import_contributions,
     import_weights_config,
     measures_imports,
     netted_feature,
@@ -135,9 +136,10 @@ def evaluate_weighted_feature(
     """
     Measure a feature defined by carrier weights on the solved network: how far the
     regions lie apart for an inequality feature, read with `measure`, the sum of what
-    the weighted components contribute otherwise. `groupers` keeps the country of every
-    component grouped so far, extended in place; `decisions` counts a capacity only
-    where the model decided on it, see `weighted_contributions`.
+    the weighted components contribute otherwise, an import feature by its family, see
+    `import_contributions`. `groupers` keeps the country of every component grouped so
+    far, extended in place; `decisions` counts a capacity only where the model decided
+    on it, see `weighted_contributions`.
     """
     weights_config = get_feature_weights(features_config, feature)
 
@@ -150,9 +152,14 @@ def evaluate_weighted_feature(
             INEQUALITY_MEASURES[measure](shares) if not shares.empty else float("nan")
         )
 
-    contributions = weighted_contributions(
-        n, weights_config, feature, country, groupers, decisions
-    )
+    if measures_imports(feature):
+        contributions = import_contributions(
+            n, weights_config, feature, country, groupers
+        )
+    else:
+        contributions = weighted_contributions(
+            n, weights_config, country, groupers, decisions
+        )
 
     return float(contributions.sum())
 
@@ -273,14 +280,16 @@ def weighted_feature_contributions(
     What every component contributes to a feature defined by carrier weights, the per-
     component side of `evaluate_weighted_feature`. An inequality objective charges no
     fixed weight, so what it puts on a component is the gradient of its measure, see
-    `inequality_contributions`; a capacity counts as it stands unless `decisions` asks
-    for what the model decided on.
+    `inequality_contributions`, and an import feature is measured by its family, see
+    `import_contributions`; a capacity counts as it stands unless `decisions` asks for
+    what the model decided on.
     """
     if measures_inequality(feature):
         return inequality_contributions(
             n, weights_config, feature, country, population, measure
         )
 
-    return weighted_contributions(
-        n, weights_config, feature, country, decisions=decisions
-    )
+    if measures_imports(feature):
+        return import_contributions(n, weights_config, feature, country)
+
+    return weighted_contributions(n, weights_config, country, decisions=decisions)

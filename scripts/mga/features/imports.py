@@ -28,16 +28,24 @@ electricity equivalents, weighting every commodity by an efficiency, do not.
 The net inflow is the self-sufficiency of van Greevenbroek et al. (2025),
 https://doi.org/10.1038/s41893-025-01556-2, read at the receiving bus as there: what
 a connector loses on the way stays with the exporter, see `arrival_efficiency`, the
-way `trade_matrix` follows the electricity trade.
+way `trade_matrix` follows the electricity trade. Both sides of the family are built
+here, the objective by `build_import_objective` and the measurement by
+`import_contributions`, off the one set of weights of `import_weights`.
 """
 
 import re
 
 import pandas as pd
 import pypsa
+from linopy import merge
+from linopy.expressions import LinearExpression
 
-from scripts.mga.labels import DYNAMIC
-from scripts.mga.weights import constant_port_efficiency
+from scripts.mga.labels import DYNAMIC, INDEX
+from scripts.mga.weights import (
+    constant_port_efficiency,
+    solved_values,
+    weighted_expressions,
+)
 from scripts.regional.buses import get_buses_of_country
 from scripts.regional.components import get_cross_border_components, in_country
 
@@ -401,3 +409,123 @@ def import_weights(
             weights[(DYNAMIC, component, attr)] = w
 
     return weights
+
+
+def build_import_objective(
+    n: pypsa.Network,
+    weights_config: dict,
+    alternative_objective: str,
+    country: str | None,
+    sense: int,
+) -> LinearExpression:
+    """
+    Build an objective counting what enters the country: the positive part of the
+    weighted flows, see `import_weights`, bounded from below by a variable per
+    snapshot, per component under `gross`, per commodity under `net_carrier` and over
+    all of them under `net_total`, see `netting_groups`, so that what leaves the
+    country cannot pay for what enters it beyond the group the netting cancels within.
+    Minimized only, the positive part bounding the flows from above the other way
+    round; `import_contributions` reads it the same way off the solved network.
+    """
+    netting = parse_netting(alternative_objective)
+    if sense < 0:
+        raise NotImplementedError(
+            "Maximizing imports is not supported: the positive part taken below "
+            "only bounds the flows from above when the objective is minimized."
+        )
+    if not country:
+        raise ValueError(
+            "For optimization of cross border components a country has to be defined in the mga config."
+        )
+
+    weights = import_weights(n, weights_config, country)
+
+    terms, grouped = [], {}
+    for (_, component, _), expr in weighted_expressions(n, weights, sense).items():
+        groups = netting_groups(n, component, netting, weights_config)
+        if groups is None:
+            terms.append(expr)
+            continue
+
+        # A netting bounds the flows of a group where they meet rather than one by
+        # one, so they are added up over the country before the positive part below
+        members = groups[expr.indexes["name"]]
+        for group, names in members.groupby(members):
+            grouped.setdefault(group, []).append(expr.sel(name=names.index).sum("name"))
+
+    if not terms and not grouped:
+        raise ValueError(
+            f"None of the weights of {alternative_objective} apply to a component "
+            "of the network, inside the country."
+        )
+
+    if grouped:
+        # One expression per group, on a dimension of its own
+        commodities = pd.Index(sorted(grouped), name=COMMODITY)
+        flows = merge(
+            [merge(grouped[c], join="outer") for c in commodities], dim=COMMODITY
+        ).assign_coords({COMMODITY: commodities})
+    else:
+        flows = merge(terms, join="outer")
+
+    m = n.model
+    imports = m.add_variables(name="imports", coords=flows.coords, lower=0)
+    m.add_constraints(flows - imports <= 0, name="imports_sign")
+
+    return imports.sum()
+
+
+def import_contributions(
+    n: pypsa.Network,
+    weights_config: dict,
+    feature: str,
+    country: str | None,
+    groupers: dict[str, pd.Series] | None = None,
+) -> pd.Series:
+    """
+    Measure what every component contributes to an import feature, per component class
+    and component: the positive part of every flow per snapshot over whatever the
+    netting of the feature cancels within, the way `build_import_objective` bounds the
+    flows. A group takes nothing in the snapshots its flows cancel in, and what its
+    components carry in the others is what they contribute, an export counting against
+    its group; the components keep an account of their own, which
+    `evaluate_cost_recovery` reads the premium off.
+    """
+    netting = parse_netting(feature)
+    weights = import_weights(n, weights_config, country, groupers)
+
+    flows, classes = [], []
+    for (kind, component, attr), w in weights.items():
+        values = solved_values(n, component, attr, kind)
+        flows.append(
+            values[w.index]
+            .mul(w, axis="columns")
+            .mul(n.snapshot_weightings.objective, axis="index")
+        )
+        classes.append(component)
+
+    if not flows:
+        return pd.Series(dtype=float)
+
+    flows = pd.concat(flows, axis="columns", keys=classes, names=INDEX, sort=False)
+    # A component weighted twice contributes to the same flow, so the positive part is
+    # taken once the weights it carries are added up
+    if flows.columns.has_duplicates:
+        flows = flows.T.groupby(level=INDEX).sum().T
+    if netting == GROSS:
+        flows = flows.clip(lower=0)
+    else:
+        # A netted group takes nothing in the snapshots its flows cancel in, and what
+        # its components carry in the others is what they contribute, an export
+        # counting against the group the way the objective nets it
+        groups = pd.concat(
+            {
+                component: netting_groups(n, component, netting, weights_config)
+                for component in flows.columns.unique(level=INDEX[0])
+            },
+            names=INDEX,
+        ).reindex(flows.columns)
+        netted = flows.T.groupby(groups).transform("sum").T
+        flows = flows.where(netted > 0, 0.0)
+
+    return flows.sum().groupby(level=INDEX).sum()

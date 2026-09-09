@@ -19,6 +19,7 @@ import pandas as pd
 import pypsa
 
 from scripts.mga.features.cost import build_cost_expression
+from scripts.mga.features.imports import build_import_objective, measures_imports
 from scripts.mga.features.inequality.naming import measures_inequality
 from scripts.mga.features.inequality.objective import (
     build_inequality_objective,
@@ -140,10 +141,11 @@ def set_mga_objective(
 
     Costs and emissions come from the expressions the near optimal rows are built from,
     everything else from the carrier weights of the mga config, see
-    `build_weighted_objective`. An inequality objective asks for a quantity to fall
-    evenly on the regions, by the measure it names, see `build_inequality_objective`;
-    named with a range it minimizes the cost of holding the regions within it instead,
-    see `constrain_inequality_range`. All but `co2_emissions_total` measure the country
+    `build_weighted_objective` and, for what enters the country,
+    `build_import_objective`. An inequality objective asks for a quantity to fall evenly
+    on the regions, by the measure it names, see `build_inequality_objective`; named
+    with a range it minimizes the cost of holding the regions within it instead, see
+    `constrain_inequality_range`. All but `co2_emissions_total` measure the country
     alone: the network-wide CO2 limit would let the rest of the model emit what the
     country saves, which `co2_constraint: regional` rules out, and the total rewards the
     neighbours' redispatch too. Under perfect foresight an emission is summed over the
@@ -222,7 +224,12 @@ def set_mga_objective(
             OBJECTIVE_SCALE: scale,
         }
     else:
-        n.model.objective = build_weighted_objective(
+        build = (
+            build_import_objective
+            if measures_imports(alternative_objective)
+            else build_weighted_objective
+        )
+        n.model.objective = build(
             n, weights_config, alternative_objective, country, sense
         )
         return {

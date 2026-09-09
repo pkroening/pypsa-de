@@ -11,14 +11,17 @@ import pytest
 from scripts.mga.features.imports import (
     base_import_feature,
     bought_outside,
+    build_import_objective,
     carries_imports,
     import_commodity,
+    import_contributions,
     import_weights,
     import_weights_config,
     netted_feature,
     netting_groups,
     parse_netting,
 )
+from test.mga_networks import solved_two_countries
 
 WEIGHTS = {
     "imports": {"AC": 1, "H2": 0.5},
@@ -150,3 +153,21 @@ def test_a_weight_on_anything_else_is_refused(network):
         import_weights(network, {"static": {}}, "DE")
     with pytest.raises(ValueError, match="country"):
         import_weights(network, WEIGHTS, None)
+
+
+@pytest.mark.parametrize("netting", ["gross", "net_carrier"])
+def test_the_objective_reads_back_as_the_measure(netting):
+    """Held to its optimal capacities, Germany still needs the line in the windless hour."""
+    n = solved_two_countries()
+    n.optimize.fix_optimal_capacities()
+    n.optimize.create_model()
+    weights = {"imports": {"AC": 1}}
+    feature = f"imports_AC_{netting}"
+    n.model.objective = build_import_objective(n, weights, f"min-{feature}", "DE", 1)
+    status, condition = n.optimize.solve_model(solver_name="highs")
+    assert (status, condition) == ("ok", "optimal")
+
+    measured = import_contributions(n, weights, feature, "DE")
+    assert measured.index.to_list() == [("Line", "DE0 0-FR0 0")]
+    assert measured.sum() == pytest.approx(n.objective)
+    assert n.objective > 0

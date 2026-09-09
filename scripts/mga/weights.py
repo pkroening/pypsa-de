@@ -11,9 +11,11 @@ holds for them.
 
 import pandas as pd
 import pypsa
+from linopy.expressions import LinearExpression
 from pypsa.statistics import port_efficiency
 
 from scripts.mga.labels import STATIC
+from scripts.mga.periods import weigh_snapshots
 
 
 def carrier_weights(static: pd.DataFrame, carriers: dict | None) -> pd.Series:
@@ -122,3 +124,28 @@ def solved_values(
         return c.dynamic["p0"]
 
     return c.dynamic[attr]
+
+
+def weighted_expressions(
+    n: pypsa.Network, weights: dict[tuple[str, str, str], pd.Series], sense: int
+) -> dict[tuple[str, str, str], LinearExpression]:
+    """
+    The weighted variables of the model, per key of `weights`: the weight on every
+    component the model holds a variable of, a flow summed over the pathway under the
+    years of its period, see `weigh_snapshots`, signed by `sense`. A key none of whose
+    components the model holds is left out.
+    """
+    m = n.model
+    expressions = {}
+    for (kind, component, attr), w in weights.items():
+        variable = m[f"{component}-{attr}"]
+        w = w.reindex(variable.indexes["name"], fill_value=0)
+        w = w[w != 0]
+        if w.empty:
+            continue
+        expr = variable.sel(name=w.index) * w
+        if "snapshot" in variable.dims:
+            expr = expr * weigh_snapshots(n)
+        expressions[(kind, component, attr)] = expr * sense
+
+    return expressions
