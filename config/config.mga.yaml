@@ -34,10 +34,6 @@ run:
     - plot_projections
     - plot_flexibility
 
-pypsa-de:
-  use_internal_db: false
-  reference_scenario: KN2045_Mix
-
 # Pathway study
 foresight: perfect
 # The year the pathway ends in: the last planning horizon stands for the years up to
