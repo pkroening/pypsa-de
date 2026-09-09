@@ -60,10 +60,11 @@ clustering:
 
 solving:
   # High to not get killed, low to be queued higher and accounted fewer
-  # A full c23mm node for one measurement of the perfect solve: the `Factor NZ` line of
-  # the solver log prints before the factorisation and sizes the study either way
-  mem_mb: 500000
-  runtime: 59min
+  # Measured on 2026-09-09 at 27 clusters, 730seg and four periods: the peak of 174 GB
+  # sits right after presolve, the iterations run flat at 111 GB and take 170 s each,
+  # so with 15 % headroom 40 cores of c23mm and the partition's full twelve hours
+  mem_mb: 208400
+  runtime: 12h
   options:
     # Would perturb the near-optimal cost rows, and not by the same draw on both
     # sides: the bound is read off the cost-optimal network, the expression built here
