@@ -103,6 +103,9 @@ scenario:
   - min-co2_emissions   # National (Scope 1)
   # - min-co2_emissions_total   # EU (whole network)
 
+  # Land (weights -> features)
+  - min-land
+
   # Capacities (weights -> features)
   - min-capac_pv
   - min-capac_wind_on
@@ -114,9 +117,6 @@ scenario:
   - max-usage_wind_on
   - max-usage_wind_off
   - max-usage_H2_El
-
-  # Land (weights -> features)
-  - min-land
 
   # Regional inequality (weights -> features)
   #   min-inequality_{quantity}_{denominator}_{quadratic|difference|R{range}}
