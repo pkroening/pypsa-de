@@ -152,8 +152,8 @@ scenario:
   # Onshore wind
   # - min-inequality_wind_potential_quadratic # potential understated
   - min-inequality_wind_yield_quadratic
-  - min-inequality_wind_capita_quadratic
-  - min-inequality_wind_industry_quadratic
+  # - min-inequality_wind_capita_quadratic
+  # - min-inequality_wind_industry_quadratic
   # - min-inequality_wind_potential_difference
   # - min-inequality_wind_yield_difference
   # - min-inequality_wind_capita_difference
@@ -164,7 +164,7 @@ scenario:
 
   # # Solar
   # - min-inequality_solar_potential_quadratic
-  # - min-inequality_solar_yield_quadratic
+  - min-inequality_solar_yield_quadratic
   # - min-inequality_solar_capita_quadratic
   # - min-inequality_solar_industry_quadratic
   # - min-inequality_solar_potential_difference
