@@ -26,8 +26,9 @@ A netting also cancels the flows of a group only where their weights agree, whic
 electricity equivalents, weighting every commodity by an efficiency, do not.
 
 The net inflow is the self-sufficiency of van Greevenbroek et al. (2025),
-https://doi.org/10.1038/s41893-025-01556-2, which reads it at the receiving bus; a
-lossy connector is read at its first bus here.
+https://doi.org/10.1038/s41893-025-01556-2, read at the receiving bus as there: what
+a connector loses on the way stays with the exporter, see `arrival_efficiency`, the
+way `trade_matrix` follows the electricity trade.
 """
 
 import re
@@ -36,6 +37,8 @@ import pandas as pd
 import pypsa
 
 from scripts.mga.labels import DYNAMIC
+from scripts.mga.weights import constant_port_efficiency
+from scripts.regional.buses import get_buses_of_country
 from scripts.regional.components import get_cross_border_components, in_country
 
 IMPORTS: str = "imports"
@@ -204,8 +207,8 @@ def import_commodity(
     """
     The commodity the weighted flow of every component is measured in.
 
-    A connector crossing the border joins two buses of one carrier and is measured at
-    the first of them, and what is bought outside the model arrives at the bus its
+    A connector crossing the border joins two buses of one carrier, read off the
+    first of them, and what is bought outside the model arrives at the bus its
     efficiency delivers to, see `import_weights`. The carrier of that bus is what the
     flow is weighted and netted by: electricity reaches a country over both a line and
     a dc link, hydrogen over a pipeline and its retrofit, and a fuel bought abroad over
@@ -268,6 +271,56 @@ def netting_groups(
     return import_commodity(n, component, weights_config)
 
 
+def arrival_efficiency(n: pypsa.Network, sign: pd.Series, country: str) -> pd.Series:
+    """
+    What a link entering the country delivers of what it carries, per link.
+
+    A connector is weighted on its flow at its first bus, which for a link entering
+    the country is what the neighbour sends. An import is what arrives: the weight is
+    scaled by the efficiency of the port the link delivers to inside the country, the
+    one carrying the commodity read off the first bus, so that the losses on the way
+    stay with the exporter. A link leaving the country, or one crossing no border, is
+    read at its first bus as it is, which is the country's own port or none.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Network to be optimized or measured
+    sign : pd.Series
+        Direction per link, see `get_cross_border_components`
+    country : str
+        Country the border belongs to
+
+    Returns
+    -------
+    pd.Series
+        Factor per link, one wherever the flow is read where it is
+    """
+    static = n.links
+    factor = pd.Series(1.0, index=static.index)
+    entering = static.index[sign.reindex(static.index).fillna(0) > 0]
+    if entering.empty:
+        return factor
+
+    home, _ = get_buses_of_country(n, country)
+    carriers = n.buses["carrier"]
+    commodity = static.loc[entering, "bus0"].map(carriers)
+    for port in n.components["Link"].ports:
+        column = f"bus{port}"
+        if port == "0" or column not in static:
+            continue
+        buses = static.loc[entering, column]
+        arriving = entering[
+            buses.isin(home).to_numpy() & (buses.map(carriers) == commodity).to_numpy()
+        ]
+        if not arriving.empty:
+            factor[arriving] = constant_port_efficiency(
+                n, "Link", port, arriving
+            ).to_numpy()
+
+    return factor
+
+
 def import_weights(
     n: pypsa.Network,
     weights_config: dict,
@@ -279,7 +332,8 @@ def import_weights(
 
     A connector crossing the border is weighted by the commodity it carries, see
     `import_commodity`, and signed by the direction it crosses in, see
-    `get_cross_border_components`. A fuel bought outside the model crosses no border:
+    `get_cross_border_components`; one entering the country counts what arrives, see
+    `arrival_efficiency`. A fuel bought outside the model crosses no border:
     its connector hangs off the atmosphere it takes the embedded carbon from, which
     belongs to no country, and reading a direction off that would make every foreign
     import an export of the country. Such a connector counts wherever it arrives in the
@@ -332,6 +386,8 @@ def import_weights(
         if component in cross_border:
             commodity = import_commodity(n, component, weights_config)
             w = commodity.map(crossing).fillna(0.0) * cross_border[component]
+            if component == "Link":
+                w = w * arrival_efficiency(n, cross_border[component], country)
         if outside.any():
             bought = static["carrier"].map(purchases).fillna(0.0) * in_country(
                 n, component, country, groupers

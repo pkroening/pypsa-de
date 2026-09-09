@@ -69,13 +69,22 @@ def network() -> pypsa.Network:
     )
     n.add("Bus", "co2 atmosphere", carrier="co2", country="", location="")
     n.add("Line", "DE0-FR0", bus0="DE0", bus1="FR0", carrier="AC", s_nom=1.0, x=0.1)
-    n.add("Link", "FR0-DE0 DC", bus0="FR0", bus1="DE0", carrier="DC", p_nom=1.0)
+    n.add(
+        "Link",
+        "FR0-DE0 DC",
+        bus0="FR0",
+        bus1="DE0",
+        carrier="DC",
+        efficiency=0.9,
+        p_nom=1.0,
+    )
     n.add(
         "Link",
         "DE0-FR0 H2 pipeline",
         bus0="DE0 H2",
         bus1="FR0 H2",
         carrier="H2 pipeline",
+        efficiency=0.95,
         p_nom=1.0,
     )
     n.add(
@@ -115,10 +124,11 @@ def test_weights_follow_the_commodity_and_the_direction(network):
         ("dynamic", "Link", "p"),
         ("dynamic", "Generator", "p"),
     }
-    # the line leaves the country as seen from its first bus, the dc link enters it
+    # the line leaves the country as seen from its first bus; the dc link enters it
+    # and counts what arrives, the pipeline leaves it and counts what is sent
     assert weights[("dynamic", "Line", "s")].to_dict() == {"DE0-FR0": -1.0}
     assert weights[("dynamic", "Link", "p")].to_dict() == pytest.approx(
-        {"FR0-DE0 DC": 1.0, "DE0-FR0 H2 pipeline": -0.5, "DE0 import oil": 0.35 * 0.9}
+        {"FR0-DE0 DC": 0.9, "DE0-FR0 H2 pipeline": -0.5, "DE0 import oil": 0.35 * 0.9}
     )
     # the biomass is not bought outside and carries no weight
     assert weights[("dynamic", "Generator", "p")].to_dict() == {"DE0 gas primary": 1.0}
