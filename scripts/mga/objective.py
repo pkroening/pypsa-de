@@ -69,15 +69,18 @@ def regularise_with_cost(
     whole network singles out the cheapest design attaining the same feature value. The
     cost is scaled so that its largest coefficient is `delta` times the largest of the
     objective, or times `scale` where the objective hands one in, so the feature is
-    given up by that share at most. A term falling under `tolerance`, the reduced cost
-    the solver resolves, is dropped rather than carried, and an objective on a scale so
-    small that nothing clears it is refused: what steers nothing must not be reported as
-    steering.
+    given up by that share at most. Every term is carried, the ones under `tolerance`,
+    the reduced cost the solver resolves, included: the barrier method the study solves
+    with steers by a coefficient however small, through its complementarity, and a term
+    dropped for its size left the store it priced free to fill the budget of a run whose
+    feature was saturated (test run of 2026-09-09). The tolerance is what the multiplier
+    of the cost row has to stand out against instead, see `annotate_cost_row`.
 
-    The cost and emission objectives are left alone, no more degenerate than the cost
-    optimum and read back by `check_objective` as one term. An inequality objective
-    hands in its own scale, see `dispersion_scale` and `difference_scale`, its
-    coefficients saying nothing about the units of its shares.
+    A cost or an emission objective carries the whisper like any other: it leaves one
+    layer of the cost, or the dispatch of the neighbours, unpriced, which is degenerate
+    where the cost optimum is not. An inequality objective hands in its own scale, see
+    `dispersion_scale` and `difference_scale`, its coefficients saying nothing about the
+    units of its shares.
 
     Returns the weight the cost went in with, zero where it was left alone: what the run
     prices cost with of its own accord, which the multiplier of the cost row has to
@@ -102,26 +105,15 @@ def regularise_with_cost(
 
     weight = delta * scale / cost_scale
     weighted = abs(weight * cost.coeffs.values)
-    carried = weighted > 0
-    # The solver tells a reduced cost from zero by an amount, not by a share of the
-    # objective, so a term has to clear the tolerance itself as well as its share of it
-    resolved = np.flatnonzero(carried & (weighted >= max(tolerance, tolerance * scale)))
-    if not resolved.size:
-        raise ValueError(
-            f"Weighted by {weight:.3e}, no cost of the network reaches the reduced cost "
-            f"of {tolerance:.3e} the solver tells apart from zero, so there is nothing "
-            "left to single out the cheapest design by. An objective changing at "
-            f"{scale:.3e} per unit of a decision leaves at most {delta * scale:.3e} on "
-            "a cost; normalise it, or leave it unregularised and read its design as one "
-            "of the many attaining the same value."
-        )
+    carried = np.flatnonzero(weighted > 0)
+    under = int((weighted[carried] < tolerance).sum())
 
     logger.info(
-        f"Regularising the objective with {weight:.3e} of the network cost, on the "
-        f"{resolved.size} of {np.count_nonzero(carried)} terms it puts a coefficient "
-        "on that the solver resolves."
+        f"Regularising the objective with {weight:.3e} of the network cost, on "
+        f"{carried.size} terms, {under} of them under the {tolerance:.3e} the solver "
+        "resolves a reduced cost at."
     )
-    n.model.objective = objective + weight * cost.isel(_term=resolved)
+    n.model.objective = objective + weight * cost.isel(_term=carried)
 
     return weight
 
@@ -167,8 +159,8 @@ def set_mga_objective(
     -------
     dict[str, float]
         What the cost row of the country is annotated with, see `annotate_cost_row`:
-        the weight of the cost, what the objective prices the capital cost of the
-        country with itself, and the rate it was normalised by
+        the weight of the cost, what the objective prices the cost of the country
+        with itself, one on a range run, and the rate it was normalised by
     """
     sense = parse_optimization_sense(alternative_objective)
     objective = parse_feature(alternative_objective)
@@ -192,8 +184,8 @@ def set_mga_objective(
             objective_range,
             population,
         )
-        # The cost of the country is what is left to optimize, and it is no more
-        # degenerate than the cost optimum itself, so no whisper of it is added
+        # The cost of the country is what is left to optimize; the whisper prices what
+        # it leaves out, the dispatch of the neighbours
         home = [
             split_expression_by_country(build_cost_expression(n, kind), country)[0]
             if country
@@ -201,7 +193,11 @@ def set_mga_objective(
             for kind in ("capex", "opex")
         ]
         n.model.objective = sum(expr.sum() for expr in home).reset_const()
-        return {COST_WEIGHT: 0.0, COST_OBJECTIVE: 1.0, OBJECTIVE_SCALE: 1.0}
+        return {
+            COST_WEIGHT: regularise_with_cost(n, regularisation, tolerance),
+            COST_OBJECTIVE: 1.0,
+            OBJECTIVE_SCALE: 1.0,
+        }
     elif measures_inequality(objective):
         expression, scale = build_inequality_objective(
             n,
@@ -244,10 +240,11 @@ def set_mga_objective(
     # An objective takes no constant, and the capex of what is already built is one
     n.model.objective = expr.sum().reset_const() * sense
 
-    # A capex objective is the capital cost of the country, so it prices it once over
-    # on top of the cost row; an opex or an emissions one leaves that cost to the row
+    # A cost objective names one layer of the cost and is read on the other, see
+    # `near_optimal_mu`, so it prices the cost of the country no more than an emission
+    # objective does; both carry the whisper on what they leave unpriced
     return {
-        COST_WEIGHT: 0.0,
-        COST_OBJECTIVE: float(objective == "capex"),
+        COST_WEIGHT: regularise_with_cost(n, regularisation, tolerance),
+        COST_OBJECTIVE: 0.0,
         OBJECTIVE_SCALE: 1.0,
     }
