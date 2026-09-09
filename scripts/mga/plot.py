@@ -26,21 +26,8 @@ GRID_PANEL_SIZE: tuple[float, float] = (6, 2.2)
 
 def objective_styles(objectives: list[str]) -> dict[str, dict]:
     """
-    One colour per feature and one line style per optimization sense.
-
-    Most features are searched in both directions, so a colour per objective would run
-    through the palette twice as fast as it has to and pull the two ends of the same
-    feature apart.
-
-    Parameters
-    ----------
-    objectives : list[str]
-        Names of the alternate objective functions
-
-    Returns
-    -------
-    dict[str, dict]
-        Line properties per objective
+    One colour per feature and one line style per optimization sense, per objective, so
+    that the two ends of a feature share a colour and the palette lasts twice as long.
     """
     features = list(dict.fromkeys(parse_feature(o) for o in objectives))
     palette = dict(zip(features, plt.get_cmap("tab20")(np.arange(len(features)) % 20)))

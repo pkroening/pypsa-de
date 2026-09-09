@@ -43,23 +43,10 @@ FEATURES: str = "features"
 
 def read_pathway(file_path: str, index_cols: int) -> pd.DataFrame:
     """
-    Read what was measured of one pathway, with its planning horizons in the columns.
-
-    A file carrying the horizons in its index is turned around, which moves the
-    quantities it measures into the index in their place. Counts come back as floats
-    that way, the price of holding them next to the multipliers they belong to.
-
-    Parameters
-    ----------
-    file_path : str
-        Measurements of one pathway, see `evaluate_features` and its siblings
-    index_cols : int
-        Number of index columns the file carries, see `INDEX_COLS`
-
-    Returns
-    -------
-    pd.DataFrame
-        Value per measured row and planning horizon
+    What was measured of one pathway, per measured row and planning horizon: a file
+    carrying the horizons in its index is turned around, the quantities it measures
+    moving into the index, and counts come back as floats beside the multipliers they
+    belong to.
     """
     pathway = pd.read_csv(file_path, index_col=list(range(index_cols)))
     pathway.index = named_rows(pathway.index)

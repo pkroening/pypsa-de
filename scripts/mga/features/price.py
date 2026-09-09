@@ -37,23 +37,9 @@ UNITS: dict[str, str] = {
 
 def transmission_bus(n: pypsa.Network) -> pd.Series:
     """
-    The bus every electricity bus is supplied from one grid layer up.
-
-    A load hangs off a low voltage bus wherever the distribution grid is modelled, and
-    the price there carries the annuity of that grid on top of the one of the
-    transmission bus feeding it. Mapping the one onto the other prices the same energy
-    at both layers. A bus feeding itself is what a network without the grid leaves, and
-    the two prices then coincide.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Solved network
-
-    Returns
-    -------
-    pd.Series
-        Bus the energy of an electricity bus is drawn from, per electricity bus
+    The bus every electricity bus is supplied from one grid layer up, per electricity
+    bus: the transmission bus feeding a distribution bus, so that the same energy is
+    priced at both layers, and the bus itself where no grid feeds it.
     """
     buses = electricity_buses(n)
     upstream = pd.Series(buses, index=buses)
@@ -67,24 +53,9 @@ def transmission_bus(n: pypsa.Network) -> pd.Series:
 
 def net_electricity_imports(n: pypsa.Network, country: str) -> pd.Series:
     """
-    What a country draws over its borders in electricity, per snapshot.
-
-    Signed by `get_cross_border_components`, positive into the country, and restricted
-    to the connectors electricity itself crosses on: every line, and the links running
-    between two electricity buses. What a neighbour delivers in another carrier is
-    priced on that carrier and does not set the price of a kilowatt hour.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Solved network
-    country : str
-        Country to measure
-
-    Returns
-    -------
-    pd.Series
-        Net import in MW, per snapshot, negative while the country exports
+    What a country draws over its borders in electricity per snapshot, positive into the
+    country, over the lines and the links between two electricity buses alone: what a
+    neighbour delivers in another carrier does not set the price of a kilowatt hour.
     """
     net = pd.Series(0.0, index=n.snapshots)
     for component, sign in get_cross_border_components(country, n).items():
@@ -106,48 +77,18 @@ def net_electricity_imports(n: pypsa.Network, country: str) -> pd.Series:
 
 def price_features(n: pypsa.Network) -> dict[str, pd.Series]:
     """
-    Measure what a MWh of electricity costs the consumers of a country.
+    What a MWh of electricity costs the consumers of a country, per feature.
 
-    The nodal prices of an mga run are multipliers of its own objective and are divided
-    by the multiplier of the near optimal cost row to become prices again, see
-    `near_optimal_mu`: what comes out is the price of the market whose cost optimum the
-    alternative is. A run whose row does not bind is left without prices.
-
-    Averaged over what the loads on the electricity buses of a country pay, so that an
-    hour weighs as much as is consumed in it.
-
-    Only the country the study is about is priced this way. A national objective leaves
-    the costs of a neighbour in the run only through the row bounding them, see
-    `set_mga_constraints`, so its prices come out scaled by the ratio of the two
-    multipliers rather than in currency, and are far below what a market would pay
-    wherever that row is slack. `evaluate_constraints` reports the ratio.
-
-    A total is the price over all of them and is therefore one only where they share a
-    scale, see `near_optimal_country`: over the whole network of a cost optimal run, and
-    of a run held near the cost optimum by a row over that whole network. Averaging the
-    countries of a national run would divide what they pay in currency by what its
-    neighbours pay on a scale of their own, so that run reports no total.
-
-    The price is reported at both grid layers. A load hangs off the distribution grid
-    wherever it is modelled, so what it pays carries the annuity of that grid; the same
-    energy priced at the bus feeding it, see `transmission_bus`, is what a wholesale
-    market would charge for it. The difference between the two is that annuity.
-
-    How much of the demand was consumed while the country was importing is reported
-    along with them, see `net_electricity_imports`. It bounds what the scale of a
-    neighbour can be doing to a price: in those hours the unit setting it sits abroad
-    and is priced by the row of its own country rather than by the one this run is read
-    against, so the two scales differ by whatever the two multipliers do.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Solved network
-
-    Returns
-    -------
-    dict[str, pd.Series]
-        Price per country, per feature
+    The nodal prices of an mga run are divided by `near_optimal_mu` to become prices
+    again and averaged over what the loads pay, so that an hour weighs as much as is
+    consumed in it. Only the country the study is about is priced this way: the prices
+    of a neighbour come out scaled by the ratio of the multipliers of the two rows, see
+    `set_mga_constraints`, and a national run reports no total, see
+    `near_optimal_country`. The price is reported at both grid layers, see
+    `transmission_bus`, the difference being the annuity of the distribution grid, and
+    beside them the share of the demand consumed while the country was importing, see
+    `net_electricity_imports`, which bounds what the scale of a neighbour can do to the
+    price.
     """
     consumers = {
         "components": ["Load"],

@@ -60,25 +60,9 @@ them. Everything else is built from the carrier weights of the mga config, see
 
 def defining_feature(features_config: dict, feature: str) -> str:
     """
-    The name a variant of a feature is defined under.
-
-    One quantity is read several ways and named after the way it is read, so the
-    weights are defined once and borrowed by every variant: `inequality_wind_capita`
-    and `imports_PE_net_carrier` carry the weights of `inequality_wind` and of
-    `imports_PE`. A name defined in its own right keeps them, so a variant may always
-    override what it would otherwise borrow.
-
-    Parameters
-    ----------
-    features_config : dict
-        Features of the mga config
-    feature : str
-        Name of the feature, e.g. "imports_PE_net_carrier"
-
-    Returns
-    -------
-    str
-        Name the weights are defined under
+    The name a variant of a feature is defined under: `inequality_wind_capita` and
+    `imports_PE_net_carrier` borrow the weights of `inequality_wind` and `imports_PE`,
+    unless the variant is defined in its own right.
     """
     if feature in (features_config or {}):
         return feature
@@ -91,40 +75,17 @@ def defining_feature(features_config: dict, feature: str) -> str:
 
 def carries_weights(spec: dict | None) -> bool:
     """
-    Whether a feature of the mga config is defined by carrier weights.
-
-    A feature carries them under `weights`, or names what enters the country, see
-    `carries_imports`; one that carries neither is measured by a function reserving
-    its name, see `built_in_features`.
-
-    Parameters
-    ----------
-    spec : dict | None
-        What the mga config holds for the feature
-
-    Returns
-    -------
-    bool
-        Whether the feature is measured from carrier weights
+    Whether a feature of the mga config is defined by carrier weights, under `weights`
+    or by what enters the country; one that is neither is measured by a function
+    reserving its name, see `built_in_features`.
     """
     return "weights" in (spec or {}) or carries_imports(spec)
 
 
 def get_feature_weights(features_config: dict, feature: str) -> dict:
     """
-    Look up the carrier weights a feature is defined by.
-
-    Parameters
-    ----------
-    features_config : dict
-        Features of the mga config
-    feature : str
-        Name of the feature, e.g. "imports_PE_net_carrier"
-
-    Returns
-    -------
-    dict
-        Weights per component, split into "static" and "dynamic" attributes
+    The carrier weights a feature is defined by, per attribute kind and component, see
+    `defining_feature`.
     """
     features = features_config or {}
     name = defining_feature(features, feature)
@@ -142,27 +103,10 @@ def get_feature_weights(features_config: dict, feature: str) -> dict:
 
 def get_objective_weights(mga_config: dict, alternative_objective: str) -> dict:
     """
-    Look up the carrier weights an alternate objective function is built from.
-
-    An objective without weights of its own, given under `mga: alternative_objectives:`,
-    optimizes for the feature of the same name, so that a study measuring a quantity can
-    search along it without defining it twice.
-    The costs and the emissions are measured by an expression of the network instead,
-    see `set_mga_objective`, and carry no weights at all, which is what an empty mapping
-    stands for.
-
-    Parameters
-    ----------
-    mga_config : dict
-        Configuration for mga study
-    alternative_objective : str
-        Name of the alternate objective function, e.g. "min-imports_PE_net_carrier"
-
-    Returns
-    -------
-    dict
-        Weights per component, split into "static" and "dynamic" attributes, empty
-        where the objective is built from an expression rather than from weights
+    The carrier weights an alternate objective is built from: its own under `mga:
+    alternative_objectives:`, else those of the feature of the same name. Empty for the
+    costs and the emissions, which are expressions of the network, see
+    `set_mga_objective`.
     """
     objectives = mga_config.get("alternative_objectives", None) or {}
     objective = objectives.get(alternative_objective, None) or {}
@@ -189,37 +133,11 @@ def evaluate_weighted_feature(
     decisions: bool = False,
 ) -> float:
     """
-    Measure a feature defined by carrier weights on the solved network.
-
-    An inequality feature reports how far the regions lie apart in the share of their
-    potential they take up, everything else the sum of what the weighted components
-    contribute.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Solved network
-    features_config : dict
-        Features of the mga config
-    feature : str
-        Name of the feature
-    country : str | None
-        Country to measure, or None to measure the whole network
-    groupers : dict[str, pd.Series] | None
-        Country per component of the classes grouped so far, extended in place
-    measure : str
-        How an inequality feature is read off its shares, see `INEQUALITY_MEASURES`
-    population : pd.Series | None
-        People per region, what a feature spreading a quantity per head is measured
-        against, see `INEQUALITY_DENOMINATORS`
-    decisions : bool
-        Whether a capacity counts only where the model decided on it, the counterpart
-        of the objective, see `weighted_contributions`
-
-    Returns
-    -------
-    float
-        Value of the feature
+    Measure a feature defined by carrier weights on the solved network: how far the
+    regions lie apart for an inequality feature, read with `measure`, the sum of what
+    the weighted components contribute otherwise. `groupers` keeps the country of every
+    component grouped so far, extended in place; `decisions` counts a capacity only
+    where the model decided on it, see `weighted_contributions`.
     """
     weights_config = get_feature_weights(features_config, feature)
 
@@ -244,27 +162,10 @@ def built_in_features(
     features_config: dict | None = None,
 ) -> dict[str, Callable[[pypsa.Network], dict[str, pd.Series]]]:
     """
-    The features measured by a function of their own rather than by carrier weights.
-
-    Their names are reserved: a feature of the mga config is measured this way unless it
-    carries weights. Features sharing a function are measured in one go, so that leaving
-    one of them in the config is enough to pay for the whole group.
-
-    The investment of a technology is the one of them the config names itself, so that a
-    study may price as many of them as it compares, see `priced_technologies`. They
-    share the one function all the same.
-
-    Parameters
-    ----------
-    population : pd.Series
-        People per region, see `read_population`
-    features_config : dict | None
-        Features of the mga config, what the named ones are read off
-
-    Returns
-    -------
-    dict[str, Callable[[pypsa.Network], dict[str, pd.Series]]]
-        Function measuring the feature, per feature
+    The features measured by a function of their own rather than by carrier weights, per
+    name. The names are reserved unless the config gives one weights, and features
+    sharing a function are measured in one go. The investments are the ones the config
+    names itself, see `priced_technologies`.
     """
     technologies = priced_technologies(features_config)
     priced = partial(technology_investments, technologies=technologies)
@@ -294,43 +195,18 @@ def built_in_features(
 
 def built_in_units() -> dict[str, str]:
     """
-    The unit every built-in feature is measured in, as its family states it.
-
-    A family owns the unit of what it measures the way it owns the measurement, so that
-    the two cannot drift apart: a family changing what it reports changes the unit
-    beside it. A feature measured from carrier weights is worth whatever those weights
-    make of the variables they apply to and is named by the mga config instead, see
-    `feature_units`.
-
-    An inequality feature is left out: what it reports is a spread, whose unit differs
-    by the measure it is read with, see `INEQUALITY_MEASURES`, rather than by the
-    family.
-
-    Returns
-    -------
-    dict[str, str]
-        Unit per feature
+    The unit every built-in feature is measured in, as its family states it, so that the
+    two cannot drift apart. A weighted feature is worth whatever its weights make of the
+    variables and is named by the config instead, see `feature_units`; an inequality
+    feature reports a spread whose unit follows the measure, see `INEQUALITY_MEASURES`.
     """
     return cost.UNITS | carbon.UNITS | price.UNITS
 
 
 def configured_units(features_config: dict) -> dict[str, str]:
     """
-    The unit of every feature the mga config names but a family measures.
-
-    An investment carries the currency of the family pricing it however the study names
-    it, see `technology_investments`, rather than the unit of the weights of a feature,
-    which only the config can state.
-
-    Parameters
-    ----------
-    features_config : dict
-        Features of the mga config
-
-    Returns
-    -------
-    dict[str, str]
-        Unit per feature
+    The unit of every feature the mga config names but a family measures: an investment
+    carries the currency of the family pricing it, see `technology_investments`.
     """
     return dict.fromkeys(priced_technologies(features_config), investment.UNIT)
 
@@ -342,35 +218,13 @@ def variant_name(feature: str, measure: str) -> str:
 
 def feature_variants(feature: str, weighted: bool = True) -> list[tuple[str, str]]:
     """
-    Every way a feature is measured, so a run searched along one is reported on all.
-
-    A family reading one quantity several ways names every reading, and names it the way
-    an objective searching along it would be: an inequality feature is taken per every
-    denominator its family spreads it over and read with every measure, an import
-    feature under every netting of what crosses the border. Everything else is measured
-    once, under its own name.
-
-    A netting re-reads the carrier weights a feature is defined by, so only a feature
-    carrying them is netted. A denominator and a measure apply to
-    `INEQUALITY_INVESTMENT` as well, which carries none: its family says what it is
-    spread over, see `inequality_denominators`. Saying whether a feature carries weights
-    is what keeps a built-in feature out of the netted names: `measures_imports` asks
-    whether a name mentions an import at all, which `co2_electricity_imported` and
-    `electricity_import_share` do without belonging to the family.
-
-    Parameters
-    ----------
-    feature : str
-        Name of the feature, as the mga config asks for it
-    weighted : bool
-        Whether the feature is defined by carrier weights, see `carries_weights`
-
-    Returns
-    -------
-    list[tuple[str, str]]
-        The name a variant is measured under and the measure it is read with, the latter
-        empty wherever a family reads its quantity one way. `variant_name` puts the two
-        together into the name the variant is reported under.
+    Every way a feature is measured, named the way an objective searching along it would
+    be, so that a run searched along one is reported on all: an inequality feature per
+    denominator and measure, a weighted import feature per netting, everything else
+    once. Only a feature carrying weights is netted: `measures_imports` asks whether a
+    name mentions an import at all, which `co2_electricity_imported` does without
+    belonging to the family. Returns the name of every variant and the measure it is
+    read with, empty where a family reads one way; `variant_name` joins the two.
     """
     if measures_inequality(feature):
         return [
@@ -388,45 +242,18 @@ def feature_variants(feature: str, weighted: bool = True) -> list[tuple[str, str
 def carries_total(feature: str) -> bool:
     """
     Whether what a feature measures per country adds up to one value for the network.
-
-    Imports are the one quantity that does not: what a country buys from a neighbour is
-    not something the network as a whole imports, and adding the countries up would
-    count every flow inside the model twice. Asked of a feature defined by carrier
-    weights, the only kind the family owns, see `feature_variants`.
-
-    Parameters
-    ----------
-    feature : str
-        Name of the feature, defined by carrier weights
-
-    Returns
-    -------
-    bool
-        Whether the countries add up to a total
+    Imports do not: what a country buys from a neighbour the network as a whole does not
+    import.
     """
     return not measures_imports(feature)
 
 
 def built_into_objective(features_config: dict, feature: str) -> bool:
     """
-    Whether an objective searching along a feature is built from that feature itself.
-
-    A feature measured from carrier weights and an inequality one are put into the
-    objective as the very quantity they measure, so the two sides can be read against
-    one another, see `check_objective`. Another built-in feature is read off
-    `n.statistics`, which the objective is built to match rather than to reproduce.
-
-    Parameters
-    ----------
-    features_config : dict
-        Features of the mga config
-    feature : str
-        Name of the feature the objective searches along
-
-    Returns
-    -------
-    bool
-        Whether the objective and the measurement are the same expression
+    Whether an objective searching along a feature is built from the feature itself, so
+    the two sides can be read against one another, see `check_objective`: a weighted and
+    an inequality feature are, another built-in one is read off `n.statistics`, which
+    the objective matches rather than reproduces.
     """
     spec = (features_config or {}).get(defining_feature(features_config, feature)) or {}
 
@@ -443,36 +270,11 @@ def weighted_feature_contributions(
     decisions: bool = False,
 ) -> pd.Series:
     """
-    What every component contributes to a feature defined by carrier weights.
-
-    The per-component side of `evaluate_weighted_feature`, which adds the same
-    contributions up. An inequality objective charges no fixed weight, so what it puts
-    on a component is read off the gradient of its measure instead, see
-    `inequality_contributions`. A capacity counts as it stands unless `decisions` asks
-    for what the model decided on, see `weighted_contributions`.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Solved network
-    weights_config : dict
-        Carrier weights the feature is defined by
-    feature : str
-        Name of the feature
-    country : str | None
-        Country to measure, or None to measure the whole network
-    population : pd.Series | None
-        People per region, what a feature spreading a quantity per head is measured
-        against, see `INEQUALITY_DENOMINATORS`
-    measure : str
-        How an inequality objective spreads its quantity, see `parse_measure`
-    decisions : bool
-        Whether a capacity counts only where the model decided on it
-
-    Returns
-    -------
-    pd.Series
-        Contribution per component class and component
+    What every component contributes to a feature defined by carrier weights, the per-
+    component side of `evaluate_weighted_feature`. An inequality objective charges no
+    fixed weight, so what it puts on a component is the gradient of its measure, see
+    `inequality_contributions`; a capacity counts as it stands unless `decisions` asks
+    for what the model decided on.
     """
     if measures_inequality(feature):
         return inequality_contributions(

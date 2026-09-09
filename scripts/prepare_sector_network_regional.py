@@ -24,21 +24,7 @@ logger = logging.getLogger(__name__)
 
 
 def bus_attrs(n: pypsa.Network, bus: str) -> dict:
-    """
-    Read the attributes a national copy of a bus inherits.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Network to be optimized
-    bus : str
-        Name of the bus to copy from
-
-    Returns
-    -------
-    dict
-        Carrier, unit and coordinates of the bus
-    """
+    """The carrier, unit and coordinates a national copy of a bus inherits."""
     source = n.buses.loc[bus]
 
     return {attr: source[attr] for attr in ("carrier", "unit", "x", "y")}
@@ -53,22 +39,8 @@ def copy_to_country(
     overrides: dict | None = None,
 ) -> None:
     """
-    Copy EU-wide components to a country, pointing them at its own buses.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Network to be regionalised, modified in place
-    component : str
-        Name of the component class
-    names : pd.Index
-        Components to copy
-    country : str
-        Country to copy them to
-    bus_map : dict[str, str]
-        Where each EU-wide bus of the chain sits in that country
-    overrides : dict | None
-        Attributes to set on the copies
+    Copy EU-wide components to a country, their ports pointed at its own buses by
+    `bus_map` and `overrides` set on the copies.
     """
     comp = n.components[component]
     static = comp.static.reindex(names)
@@ -94,30 +66,12 @@ def add_producer_layer(
     p_nom: float,
 ) -> tuple[str, str]:
     """
-    Split what the countries produce off the pool they draw on.
-
-    A country buys the supply of a commodity for itself, so what it delivers into the
-    pool has to be told apart from what it takes out again. Traded off the bus it
-    consumes from, a country could sell on the supply it just bought and hand the
-    emissions of refining it to whichever neighbour has the cheapest budget left.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Network to be regionalised, modified in place
-    eu_bus : str
-        Name of the bus the pool hangs off
-    producers : pd.Index
-        Links delivering a country's own production into the pool
-    out_ports : list[str]
-        Bus columns a link delivers out of
-    p_nom : float
-        Headroom of the link carrying the production into the pool
-
-    Returns
-    -------
-    tuple[str, str]
-        Name of the bus the production is delivered to, name of that link
+    Split what the countries produce off the pool they draw on: a country buys the
+    supply of a commodity for itself, so what it delivers into the pool has to be told
+    apart from what it takes out again, or it could sell on what it just bought and hand
+    the emissions of refining it to whichever neighbour has the cheapest budget left.
+    The producers are moved onto a layer of their own, joined to the pool by one link of
+    `p_nom` headroom. Returns the layer and that link.
     """
     carrier = f"renewable {n.buses.at[eu_bus, 'carrier']}"
     layer = f"EU {carrier}"
@@ -153,17 +107,8 @@ def add_producer_layer(
 
 def eu_pool_buses(n: pypsa.Network) -> list[str]:
     """
-    Find the EU-wide buses that a commodity pool hangs off.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Network to be regionalised
-
-    Returns
-    -------
-    list[str]
-        Names of the buses to nationalise
+    The EU-wide buses a commodity pool hangs off: the ones something is attached to and
+    nothing EU-wide feeds into.
     """
     attached = set()
     for c in n.components:
@@ -181,19 +126,7 @@ def eu_pool_buses(n: pypsa.Network) -> list[str]:
 
 
 def eu_commodity_buses(n: pypsa.Network) -> pd.Index:
-    """
-    Find the EU-wide buses that carry a commodity.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Network to be regionalised
-
-    Returns
-    -------
-    pd.Index
-        Names of the EU-wide buses, without the ones accounting for co2
-    """
+    """The EU-wide buses carrying a commodity, the ones accounting for co2 left out."""
     return n.buses.index[
         (n.buses["location"] == "EU") & ~n.buses.index.str.contains("co2|atmosphere")
     ]
@@ -203,27 +136,17 @@ def regionalise_eu_buses(n: pypsa.Network, unsplit: list[str] | None = None) -> 
     """
     Give every country its own copy of the EU-wide commodity chains.
 
-    A country that already holds the pool's bus keeps the chain it has, along with
-    whatever already wires it to the pool.
-
-
-    PyPSA-Eur pools commodities on a single EU-wide bus that every consumer draws from
-    directly, and buys the primary energy there on behalf of the whole model. Its cost
-    then belongs to no country.
-    Therefore, each country gets its own supply chain: the primary energy generator,
-    the conversion links above it and the commodity store, all pointing at a national
-    commodity bus.
-
-    The EU-wide bus is kept as a trade hub for the commodities that some country
-    produces, the supply it buys for itself stays home.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Network to be regionalised, modified in place
-    unsplit : list[str] | None
-        Carriers traded off the national bus itself rather than off a layer of the
-        country's own production
+    PyPSA-Eur pools a commodity on one EU-wide bus every consumer draws from and buys
+    the primary energy there on behalf of the whole model, so its cost belongs to no
+    country. Every country gets the chain instead, the primary energy generator, the
+    conversion links above it and the store, pointing at a national commodity bus; a
+    country holding the pool's bus already keeps the chain it has. The EU-wide bus stays
+    as a trade hub for a commodity some country produces, behind a layer of the
+    countries' own production, see `add_producer_layer`, unless the carrier is in
+    `unsplit`; the supply a country buys for itself stays home, and a link delivering
+    into the pool from no country of its own comes from outside the model. A fixed
+    stock, an import quota, is split evenly over the countries. Refused where a cost-
+    bearing asset would be left on a bus without a country.
     """
     unsplit = unsplit or []
     eu_buses = eu_commodity_buses(n)

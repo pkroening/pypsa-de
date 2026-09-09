@@ -43,49 +43,16 @@ def objective_weights(
     decisions: bool = True,
 ) -> dict[tuple[str, str, str], pd.Series]:
     """
-    Spread the carrier weights of the mga config over the components.
-
-    An import feature is spread by its family, over the connectors crossing the border
-    and what is bought outside the model, see `import_weights`; everything else
-    weights components by their carrier.
-
-    A weight on the flow at a port is moved over to the variable that flow follows and
-    is scaled by the efficiency of the port, see `port_weights`. Weights meeting on the
-    same variable that way are added up.
-
-    Only the country is measured. Capacities abroad are fixed to the cost optimum
-    anyway, but their dispatch stays free, so without the restriction a national
-    objective would be met by redispatching the rest of the model.
-
-    A capacity is weighted as it stands, or only where the model decides on it, which
-    is what an objective moves and what a premium is charged on, see `decisions`.
-
-    Components left without a weight, by their carrier or by the region, are dropped
-    rather than carried along at zero: they would add nothing but one variable per
-    snapshot to the positive part an import objective is taken over. A component that is
-    switched off is dropped the same way, the model holding no variable of it at all.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Network to be optimized or measured
-    weights_config : dict
-        Weights per component, see `get_objective_weights`
-    country : str | None
-        Country the study is about, or None for a study without one
-    imports : bool
-        Whether the weights define what enters the country, see `import_weights`
-    groupers : dict[str, pd.Series] | None
-        Country per component of the classes grouped so far, extended in place
-    decisions : bool
-        Whether a capacity is weighted only where it is extendable, the part the model
-        holds a variable of, rather than as it stands
-
-    Returns
-    -------
-    dict[tuple[str, str, str], pd.Series]
-        Weight per component, keyed by attribute kind, component class and the variable
-        the weight applies to
+    Spread the carrier weights of the mga config over the components, keyed by attribute
+    kind, component class and the variable the weight applies to. An import feature is
+    spread by its family, see `import_weights`; everything else weights components by
+    their carrier, a weight on the flow at a port moved to the variable that flow
+    follows and scaled by the efficiency of the port, see `port_weights`. Only the
+    country is measured: capacities abroad are fixed anyway, and a national objective
+    would otherwise be met by redispatching the rest of the model. A capacity is
+    weighted as it stands, or only where the model decides on it under `decisions`,
+    which is what an objective moves and a premium is charged on. A component without a
+    weight, or one switched off, is dropped rather than carried at zero.
     """
     if imports:
         return import_weights(n, weights_config, country, groupers)
@@ -134,40 +101,13 @@ def build_weighted_objective(
     sense: int,
 ) -> LinearExpression:
     """
-    Build an objective function from the carrier weights given in the mga config.
-
-    The weights are spread over the decision variables by `objective_weights`, which
-    `evaluate_features` reads the same way off the solved network.
-
-    An import objective counts what enters the country and nothing of what leaves it,
-    which a variable bounding the weighted flows from below stands for. What is
-    bounded together is named by the objective: every component on its own, the
-    components carrying one commodity, or all of them, see `netting_groups`.
-
-    A flow is summed over the whole pathway under the years every investment period
-    stands for, see `weigh_snapshots`, so that a period counts for as long as it lasts
-    rather than for the representative year it is solved over. A capacity is left as it
-    stands: a decision to build is taken once, in the period it is taken, whatever the
-    asset then goes on to serve. The positive part of an import is taken per snapshot as
-    ever, the years scaling every side of that bound alike.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Network to be optimized
-    weights_config : dict
-        Carrier weights of the alternate objective function
-    alternative_objective : str
-        Name of the alternate objective function
-    country : str | None
-        Country the study is about, or None for a study without one
-    sense : int
-        Optimization sense of alternate objective function
-
-    Returns
-    -------
-    LinearExpression
-        Alternate objective function
+    Build an objective from the carrier weights of the mga config, see
+    `objective_weights`, which `evaluate_features` reads the same way off the solved
+    network. An import objective counts the positive part of what enters the country,
+    bounded per component, per commodity or over all of them as its netting names, see
+    `netting_groups`, and cannot be maximized. A flow is summed over the pathway under
+    the years a period stands for, see `weigh_snapshots`; a capacity is left as it
+    stands, a decision taken once.
     """
     m = n.model
 
@@ -251,41 +191,15 @@ def weighted_contributions(
     decisions: bool = False,
 ) -> pd.Series:
     """
-    Measure what every component contributes to a quantity defined by carrier weights.
-
-    A capacity is read as it stands unless `decisions` asks for what the model decided
-    on, the counterpart of the objective, see `objective_weights`.
-
-    Import features count only the positive part of every flow, taken per snapshot
-    over whatever the netting of the feature cancels within, the way
-    `build_weighted_objective` bounds the flows. A netting leaves a group of
-    components where a gross count leaves one, and what it drops is the snapshots the
-    group takes nothing in: what every component of a group carries in the remaining
-    ones is what it contributes, an export counting against its group as it does in
-    the objective. The two come to the same total, the group being what is netted, and
-    the components keep an account of their own, which `evaluate_cost_recovery` reads
-    the premium of an objective off.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Solved network
-    weights_config : dict
-        Weights per component, of a feature or of an objective function
-    feature : str
-        Name of the feature or of the objective function measuring it, which says
-        whether the weights count what crosses the border and how it is netted
-    country : str | None
-        Country to measure, or None to measure the whole network
-    groupers : dict[str, pd.Series] | None
-        Country per component of the classes grouped so far, extended in place
-    decisions : bool
-        Whether a capacity counts only where the model decided on it
-
-    Returns
-    -------
-    pd.Series
-        Contribution per component class and component
+    Measure what every component contributes to a quantity defined by carrier weights,
+    per component class and component. A capacity is read as it stands unless
+    `decisions` asks for what the model decided on, see `objective_weights`. An import
+    feature counts the positive part of every flow per snapshot over whatever its
+    netting cancels within, the way `build_weighted_objective` bounds the flows: a group
+    takes nothing in the snapshots its flows cancel in, and what its components carry in
+    the others is what they contribute, an export counting against its group. The
+    components keep an account of their own, which `evaluate_cost_recovery` reads the
+    premium off.
     """
     imports = measures_imports(feature)
     netting = parse_netting(feature) if imports else GROSS

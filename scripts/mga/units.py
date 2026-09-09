@@ -44,24 +44,9 @@ ZERO_SPAN: float = 1e-9
 
 def feature_units(features_config: dict) -> dict[str, str]:
     """
-    The unit every feature is measured in, as far as it is known.
-
-    A built-in feature is measured by a function of its own and carries the unit the
-    family owning that function states, see `built_in_units` and `configured_units`. A
-    feature defined by carrier weights is measured in whatever those weights make of the
-    variables they apply to, which the config either names with a `unit` of its own or
-    leaves unlabelled. A `unit` always wins, so a study may say what its own weights are
-    worth.
-
-    Parameters
-    ----------
-    features_config : dict
-        Features of the mga config
-
-    Returns
-    -------
-    dict[str, str]
-        Unit per feature, absent where nothing names one
+    The unit every feature is measured in, as far as one is known: a built-in feature
+    carries what its family states, see `built_in_units` and `configured_units`, a
+    weighted one what the config names under `unit`, which always wins.
     """
     configured = {
         feature: (spec or {}).get("unit")
@@ -87,25 +72,11 @@ def magnitude(values) -> int:
 
 def scale_label(exponent: int, unit: str | None) -> str:
     """
-    How much of which unit the values of a feature are written in.
-
-    A unit carrying a magnitude already is folded together with the one the values are
-    written in, so that megawatts counted in the millions read as terawatts rather than
-    as megamegawatts. One that would run off the end of `SI_PREFIXES` keeps its own and
-    states the rest as a power, and so does an area or a volume, whose prefix is
-    squared or cubed and takes no other in front of it.
-
-    Parameters
-    ----------
-    exponent : int
-        Power of ten the values are written in, see `magnitude`
-    unit : str | None
-        Unit the feature is measured in, or None where nothing names one
-
-    Returns
-    -------
-    str
-        What one unit of the axis is worth, empty where neither is known
+    How much of which unit the values of a feature are written in, for an axis label. A
+    unit carrying a magnitude is folded together with the one the values are written in,
+    megawatts in the millions reading as terawatts; one running off `SI_PREFIXES`, or an
+    area or a volume, keeps its own and states the rest as a power. Empty where neither
+    is known.
     """
     if unit in SCALED_UNITS:
         stated, base = SCALED_UNITS[unit]
@@ -138,23 +109,9 @@ def feature_labels(frame: pd.DataFrame, units: dict[str, str]) -> list[str]:
 
 def shared_unit(features: list[str], units: dict[str, str]) -> str | None:
     """
-    The one unit a projection space is measured in.
-
-    A width of one feature is only worth putting next to the width of another where the
-    two are counted in the same thing, see `mean_widths`, so a space claiming otherwise
-    is measured in nothing and says so.
-
-    Parameters
-    ----------
-    features : list[str]
-        Features spanning the space, see `projection_spaces`
-    units : dict[str, str]
-        Unit per feature, see `feature_units`
-
-    Returns
-    -------
-    str | None
-        The unit they share, None where they do not name one or do not agree
+    The one unit a projection space is measured in, None with a warning where its
+    features name none or do not agree: a width of one feature is only worth putting
+    next to another's in the same unit, see `mean_widths`.
     """
     stated = {units.get(feature) for feature in features}
     if len(stated) > 1:
@@ -169,21 +126,9 @@ def shared_unit(features: list[str], units: dict[str, str]) -> str | None:
 
 def normalized(frame: pd.DataFrame) -> pd.DataFrame:
     """
-    Place every scenario in the range the study spans, feature by feature.
-
-    Zero at the lowest value a feature takes over the scenarios and one at the highest,
-    which is what puts quantities of different units on one axis. A feature the study
-    cannot move carries no position within its range and comes out empty.
-
-    Parameters
-    ----------
-    frame : pd.DataFrame
-        Value per scenario and feature
-
-    Returns
-    -------
-    pd.DataFrame
-        Position within the range, per scenario and feature
+    Place every scenario in the range the study spans, feature by feature, zero at the
+    lowest value and one at the highest; a feature the study cannot move comes out
+    empty.
     """
     low, high = frame.min(), frame.max()
     span = (high - low).where(lambda s: s > ZERO_SPAN * frame.abs().max())
