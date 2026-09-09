@@ -188,11 +188,12 @@ def fix_foreign_countries(
         "SubNetwork",
     }
 
-    # Components are attributed like their costs are, so that the part of the network
-    # taken from `n_opt` matches the part of the cost bound taken from it. Assets on an
-    # EU-wide bus belong to no country and are shared, so they stay with `n`. Buses have
-    # no country of their own and are split directly. Assigned up front because the
-    # removals below drop the buses the country of a component is read from.
+    # Components are attributed like their costs are, the connectors touching the
+    # country included, so that the part of the network taken from `n_opt` matches
+    # the part of the cost bound taken from it. Assets on an EU-wide bus belong to no
+    # country and are shared, so they stay with `n`. Buses have no country of their
+    # own and are split directly. Assigned up front because the removals below drop
+    # the buses the country of a component is read from.
     names = [c.name for c in n.components if c.name not in components_to_skip]
     partition = {}
     for name in names:
