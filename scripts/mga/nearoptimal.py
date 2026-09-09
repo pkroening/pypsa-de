@@ -353,7 +353,7 @@ def set_mga_constraints(
                 expr,
                 calc_cost_bound(
                     pd.Series(0),  # just on opex
-                    opex_opt_foreign.get(foreign),
+                    opex_opt_foreign.get(foreign, pd.Series(0)),
                     slack_foreign,
                 ),
                 FOREIGN_COST_OPTIMALITY,
