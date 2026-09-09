@@ -24,11 +24,11 @@ co2_constraint: regional
 clustering:
   temporal:
     # Reduction for faster computing
-    resolution_sector: 730seg  # 365*2
+    resolution_sector: 730seg  # 365days * 2segments/day
 
 solving:
-  # To be queued higher
-  runtime: 3h
+  mem_mb: 220000  # not tested
+  runtime: 24h
   options:
     # Would perturb the near-optimal cost rows, and not by the same draw on both
     # sides: the bound is read off the cost-optimal network, the expression built here
@@ -42,13 +42,7 @@ solving:
     options: "gurobi-default"
   solver_options:
     "gurobi-default":
-      # # For myopic
-      # # fix 'Numerical trouble encountered … Consider BarHomogeneous'
-      # BarHomogeneous: 1
-      # # # fix infeasibilities due to numerical solve tolerance
-      # # # disabled due to increase computational time
-      # # # instead `fix_capacities_with_headroom` is used
-      # # crossover: -1
+      threads: 44
       # increase speed by loosening tolerances, costs precision (duals -> el. price)
       BarConvTol: 1.0e-4
       # keep default: `reduced_cost_tolerance` clips the cost regularisation by it
