@@ -12,22 +12,12 @@ freest and zero where the choice pins everything else down.
 
 The indicator is a property of the study rather than of a solved network, the hull of
 every pathway a slack holds being what it is measured on, so it is written where the
-study first exists in one frame, see `make_pathway_summary`, and not beside the features
-a network is evaluated for. It lands in the same rows and columns as those features,
-named `flex_` after the feature it holds fixed, so that every reader of the summary
-picks it up unchanged. A space is measured as a whole beside its features, named
-`flex_` after the space, which is the one number a horizon of a pathway is read by.
-
-The cost optimal pathway is held by every slack, so it is measured in each of them and
-carries a column per slack of its own, the one place a scenario is written more than
-once. What a reader wants of it is the flexibility left at the slack it compares the
-alternatives at, see `scenario_frame`.
-
-The value is read off the swept curve rather than measured at the point itself. An
-alternative sits on the boundary of the hull by construction, which is where a slice
-either resolves a whole facet or collapses to nothing, see `mean_widths`; taking it off
-the curve also keeps the summary and the sweeps of `plot_flexibility` telling the same
-story.
+study first exists in one frame, see `make_pathway_summary`, in the same rows and
+columns as the features, named `flex_` after the feature held fixed and after the space
+as a whole. The cost optimal pathway is held by every slack and carries a column per
+slack, see `scenario_frame`. The value is read off the swept curve rather than at the
+point itself: an alternative sits on the boundary of the hull, where a slice either
+resolves a whole facet or collapses, see `mean_widths`.
 """
 
 import logging
@@ -57,22 +47,9 @@ def indicator_name(feature: str) -> str:
 
 def measured_pathways(cloud: pd.DataFrame, objectives: list[str]) -> list[str]:
     """
-    The pathways of a cloud that are written at the slack it was pooled for.
-
-    A pathway found by a tighter search says something about the shape of a wider space,
-    see `clouds_of`, but is written where it was found, in the column of its own slack.
-
-    Parameters
-    ----------
-    cloud : pd.DataFrame
-        Value per scenario and feature, see `pooled_cloud`
-    objectives : list[str]
-        Names of the alternate objective functions
-
-    Returns
-    -------
-    list[str]
-        Names of the scenarios the slack searched itself, the cost optimal one included
+    The pathways of a cloud written at the slack it was pooled for, the cost optimal one
+    included: a pathway of a tighter search says something about a wider space, see
+    `clouds_of`, but is written in the column of its own slack.
     """
     return [
         scenario
@@ -88,29 +65,10 @@ def cloud_flexibility(
     levels: int,
 ) -> pd.DataFrame:
     """
-    The flexibility every pathway of one cloud leaves in every feature of its space.
-
-    A space is measured as a whole beside its features, by the mean of them: whichever
-    of its features a pathway is committed to, that is what it leaves the rest of the
-    space on average. It leads the features it is taken over, one number to read a
-    horizon by before the four it is made of.
-
-    Parameters
-    ----------
-    cloud : pd.DataFrame
-        Value per scenario and feature, see `pooled_cloud`
-    spaces : dict[str, list[str]]
-        Features per space, see `projection_spaces`
-    objectives : list[str]
-        Names of the alternate objective functions
-    levels : int
-        Number of values a feature is swept over
-
-    Returns
-    -------
-    pd.DataFrame
-        Share of the widest mean width, per scenario and indicator, one indicator per
-        feature and one per space
+    The flexibility every pathway of one cloud leaves in every feature of its space, the
+    share of the widest mean width per scenario and indicator, read off the swept curve
+    of `flexibility` at the value the pathway takes. A space is measured as a whole
+    beside its features, by the mean over them, one number to read a horizon by.
     """
     scenarios = measured_pathways(cloud, objectives)
     indicators: dict[str, pd.Series] = {}
@@ -154,24 +112,8 @@ def study_flexibility(
     features: pd.DataFrame, spaces: dict[str, list[str]], study: Study, levels: int
 ) -> pd.DataFrame:
     """
-    Measure every pathway of a study, see `cloud_flexibility`.
-
-    Parameters
-    ----------
-    features : pd.DataFrame
-        Value per feature and scenario of one region, see `read_features`
-    spaces : dict[str, list[str]]
-        Features per space, see `projection_spaces`
-    study : Study
-        Axes the summary spans
-    levels : int
-        Number of values a feature is swept over
-
-    Returns
-    -------
-    pd.DataFrame
-        Share of the widest mean width, per indicator and scenario, the cost optimal
-        pathway carried once per slack
+    Measure every pathway of a study, see `cloud_flexibility`, per indicator and
+    scenario, the cost optimal pathway carried once per slack.
     """
     scenarios = by_scenario(features, study.horizons)
     columns = {}
@@ -203,24 +145,9 @@ def with_flexibility(
     levels: int = SLICE_LEVELS,
 ) -> pd.DataFrame:
     """
-    Write the flexibility of every pathway underneath the features it was measured for.
-
-    Parameters
-    ----------
-    summary : pd.DataFrame
-        Value per feature, region and scenario, see `make_pathway_summary`
-    projections_config : dict
-        Features per space, given under `mga: projections:`
-    region : str
-        Country the study explores, the one a design space is read in
-    levels : int
-        Number of values a feature is swept over
-
-    Returns
-    -------
-    pd.DataFrame
-        The summary with one row per indicator, unchanged where the study spans no
-        space to measure one in
+    Write the flexibility of every pathway of `region` underneath the features it was
+    measured for, one row per indicator; the summary unchanged where the study spans no
+    space to measure one in.
     """
     study = Study.spanned_by(summary.columns)
     if not study.spans_alternatives:

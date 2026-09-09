@@ -7,7 +7,10 @@ The names a run of the mga study is known by.
 One run is one objective at one slack over one pathway, named twice: by the `{mga}`
 wildcard the workflow carries it under and by the objective function it is searched
 along. Both are built and read back here, so the workflow and everything reading the
-results split them the same way.
+results split them the same way. The tags at the end of a name are read by three
+parsers, a family parsing what is its own: `RANGE` and `MEASURE` here, `NETTING` in
+`features/imports.py` and the denominator by `parse_denominator` in
+`features/inequality/naming.py`.
 """
 
 import re

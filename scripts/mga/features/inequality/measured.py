@@ -31,24 +31,10 @@ from scripts.regional.components import location_grouper
 
 def asset_shares(n: pypsa.Network, shares: pd.DataFrame) -> pd.DataFrame:
     """
-    What every asset contributes to the share of its region, per asset.
-
-    The weights of `inequality_shares` on the capacities a solve came out with. Summing
-    the value over the regions gives what a region carries, see `measured_shares`, and
-    holding it per asset is what `inequality_contributions` charges the objective by, so
-    the rate and what it is applied to are read off one product.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Solved network
-    shares : pd.DataFrame
-        Region, weight and extendability per component, see `inequality_shares`
-
-    Returns
-    -------
-    pd.DataFrame
-        Contribution and region per component and component name
+    What every asset contributes to the share of its region, per component: the weights
+    of `inequality_shares` on the capacities a solve came out with, summed over a region
+    by `measured_shares` and charged per asset by `inequality_contributions`, so that
+    the rate and what it applies to are read off one product.
     """
     columns = ["value", "region"]
     if shares.empty:
@@ -84,31 +70,9 @@ def measured_shares(
     population: pd.Series | None = None,
 ) -> pd.Series:
     """
-    Measure the share every region takes up of what it is measured against.
-
-    The counterpart of the expressions `build_inequality_objective` spreads a quantity
-    over the regions with, read off the optimized capacities.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Solved network
-    weights_config : dict
-        Weights per component, of a feature or of an objective function
-    country : str | None
-        Country to measure, or None to measure the whole network
-    groupers : dict[str, pd.Series] | None
-        Country per component of the classes grouped so far, extended in place
-
-    per : str
-        Name of what a region is measured against, see `INEQUALITY_DENOMINATORS`
-    population : pd.Series | None
-        People per region, what the denominator spreading a quantity per head counts
-
-    Returns
-    -------
-    pd.Series
-        Share taken up, per region
+    The share every region takes up of what it is measured against, read off the
+    optimized capacities, the counterpart of the expressions of
+    `build_inequality_objective`.
     """
     shares = inequality_shares(n, weights_config, country, groupers, per, population)
     if shares.empty:
@@ -121,27 +85,10 @@ def measured_investment_shares(
     n: pypsa.Network, per: str, population: pd.Series
 ) -> pd.Series:
     """
-    Measure what every region invested in the horizon, per what it is measured against.
-
-    The counterpart of the expressions `build_investment_shares` spreads the investment
-    over the regions with, read off the optimized capacities. Whatever hangs off a
-    nationalised commodity pool rather than off a node belongs to no region and is left
-    out, see `read_population`.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Solved network
-    per : str
-        What the investment is taken per, see `INEQUALITY_DENOMINATORS`
-    population : pd.Series
-        People per region, see `read_population`
-
-    Returns
-    -------
-    pd.Series
-        Annuity of the capacity the horizon decided on, per region, over what the
-        region is measured against, see `spread_against`
+    What every region invested in the horizon per what it is measured against, the
+    counterpart of `build_investment_shares` read off `expanded_capex`; whatever hangs
+    off a nationalised pool rather than a node belongs to no region and is left out, see
+    `read_population`.
     """
     expanded = n.statistics.expanded_capex(
         groupby=location_grouper, aggregate_across_components=True
@@ -160,32 +107,10 @@ def inequality_contributions(
     measure: str = QUADRATIC,
 ) -> pd.Series:
     """
-    What every component contributes to an inequality feature, at the margin.
-
-    An inequality objective charges no fixed weight but its gradient, see
-    `inequality_marginal`, read with the measure the objective names: times what the
-    component contributes to the share of its region it is what the objective puts on
-    the component.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Solved network
-    weights_config : dict
-        Weights per component, of a feature or of an objective function
-    feature : str
-        Name of the inequality feature
-    country : str | None
-        Country to measure, or None to measure the whole network
-    population : pd.Series | None
-        People per region, needed by the features spreading a quantity per head
-    measure : str
-        How the objective spreads the quantity, see `parse_measure`
-
-    Returns
-    -------
-    pd.Series
-        Contribution per component class and component
+    What every component contributes to an inequality feature at the margin, per
+    component class and component: an inequality objective charges no fixed weight but
+    its gradient, see `inequality_marginal`, read with the `measure` the objective
+    names, times what the component contributes to the share of its region.
     """
     contributions = []
 
@@ -227,28 +152,11 @@ def investment_features(
     n: pypsa.Network, population: pd.Series
 ) -> dict[str, pd.Series]:
     """
-    Measure how unevenly the investment of a horizon falls on the regions of a country.
-
-    The counterpart of the `inequality_investment` objectives, how far the regions of a
-    country lie apart in what they invest per head, per what industry draws or as it
-    stands, read every way an inequality feature is measured, see
-    `INEQUALITY_MEASURES`. A country is measured on its own regions, the way the
-    objective takes it, since a denominator is put relative to the average region. The
-    total is taken over the regions of the whole network, where the capacities of the
-    countries whose dispatch alone is a decision sit at their cost optimum rather than
-    anywhere the objective put them.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Solved network
-    population : pd.Series
-        People per region, see `read_population`
-
-    Returns
-    -------
-    dict[str, pd.Series]
-        Spread per country, per feature and measure
+    How unevenly the investment of a horizon falls on the regions, the counterpart of
+    the `inequality_investment` objectives, per denominator and measure of
+    `INEQUALITY_MEASURES`: per country on its own regions, the way the objective takes
+    it, and the total over the regions of the whole network, where the countries whose
+    dispatch alone is a decision sit at their cost optimum.
     """
     countries = n.buses["country"].reindex(population.index)
 

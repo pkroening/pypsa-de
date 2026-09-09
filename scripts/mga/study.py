@@ -54,18 +54,8 @@ class Study(NamedTuple):
     @classmethod
     def spanned_by(cls, columns: pd.MultiIndex) -> "Study":
         """
-        Read the axes off the columns of a summary, see `make_global_summary`.
-
-        Parameters
-        ----------
-        columns : pd.MultiIndex
-            Columns of the summary, one per scenario and planning horizon
-
-        Returns
-        -------
-        Study
-            Runs, horizons, objectives and slacks the summary holds, the cost optimal
-            run left out of the latter two
+        Read the axes off the columns of a summary, see `make_global_summary`, the cost
+        optimal run left out of the objectives and slacks.
         """
         levels = ["planning_horizon", "alternative_objectives", "slack"]
 
@@ -107,25 +97,10 @@ class Study(NamedTuple):
         self, scenarios: dict[tuple, pd.DataFrame], run: tuple
     ) -> tuple[dict[str, pd.DataFrame], dict[tuple[str, str], pd.DataFrame]]:
         """
-        The cost optimal pathway of one run and the near optimal ones beside it.
-
-        The cost optimal pathway comes back once per slack. Most of what is measured of
-        it is a property of the one network that was solved and reads the same at every
-        slack; what is measured of the study around it does not, see
-        `cost_optimal_pathway`.
-
-        Parameters
-        ----------
-        scenarios : dict[tuple, pd.DataFrame]
-            Row by horizon frame per scenario, see `by_scenario`
-        run : tuple
-            Cluster and options the scenarios belong to
-
-        Returns
-        -------
-        tuple[dict[str, pd.DataFrame], dict[tuple[str, str], pd.DataFrame]]
-            Cost optimal pathway per slack, empty where the run holds none, and the
-            near optimal ones keyed by the objective and slack they were searched under
+        The cost optimal pathway of one run, once per slack, and the near optimal ones
+        keyed by the objective and slack they were searched under. Most of what is
+        measured of the cost optimum reads the same at every slack; what is measured of
+        the study around it does not, see `cost_optimal_pathway`.
         """
         optimal = {
             slack: pathway
@@ -143,19 +118,8 @@ class Study(NamedTuple):
 
 def read_features(file_path: str, region: str) -> pd.DataFrame:
     """
-    Read the features measured for one region back off the summary.
-
-    Parameters
-    ----------
-    file_path : str
-        Summary of all pathways, see `make_pathway_summary`
-    region : str
-        Country the features are read for
-
-    Returns
-    -------
-    pd.DataFrame
-        Value per feature and scenario, the features the region does not carry dropped
+    The features measured for one region, per feature and scenario, read off the summary
+    of `make_pathway_summary`; the features the region does not carry dropped.
     """
     features = pd.read_csv(file_path, index_col=[0, 1], header=list(range(len(LEVELS))))
     features.columns = clean_columns(features.columns)
@@ -171,28 +135,9 @@ def scenario_frame(
     aggregate,
 ) -> pd.DataFrame:
     """
-    Reduce the pathway of every scenario searched at one slack to a row of features.
-
-    The cost optimal pathway leads, so that the range a feature is placed in holds it
-    as well and the plots can set it apart from the alternatives.
-
-    Parameters
-    ----------
-    scenarios : dict[tuple, pd.DataFrame]
-        Feature by horizon frame per scenario, see `by_scenario`
-    run : tuple
-        Cluster and options the scenarios belong to
-    slack : str
-        Slack the alternatives are searched at
-    objectives : list[str]
-        Names of the alternate objective functions
-    aggregate : Callable[[pd.DataFrame], pd.Series]
-        Reduction of a feature by horizon frame to one value per feature
-
-    Returns
-    -------
-    pd.DataFrame
-        Value per scenario and feature
+    Reduce the pathway of every scenario searched at one slack to a row of features by
+    `aggregate`, the cost optimal pathway leading so that the range a feature is placed
+    in holds it and the plots can set it apart.
     """
     pathways = {COST_OPTIMAL: cost_optimal_pathway(scenarios, run, slack)} | {
         objective: scenarios.get((*run, objective, slack)) for objective in objectives
@@ -211,26 +156,10 @@ def cost_optimal_pathway(
     scenarios: dict[tuple, pd.DataFrame], run: tuple, slack: str
 ) -> pd.DataFrame | None:
     """
-    The cost optimal pathway of one run, read against the slack it is compared at.
-
-    Most of what is measured of the cost optimum is a property of the one network that
-    was solved, which no slack moves. What is measured of the study around it is not,
-    see `with_flexibility`, and is written once per slack; a row the slack asked for
-    carries is read from there and the rest off the one column the network wrote.
-
-    Parameters
-    ----------
-    scenarios : dict[tuple, pd.DataFrame]
-        Row by horizon frame per scenario, see `by_scenario`
-    run : tuple
-        Cluster and options the scenarios belong to
-    slack : str
-        Slack the alternatives are compared at
-
-    Returns
-    -------
-    pd.DataFrame | None
-        Row by horizon frame, absent where the run holds no cost optimal pathway
+    The cost optimal pathway of one run, read against the slack it is compared at. What
+    is measured of the study around it is written once per slack, see
+    `with_flexibility`, and overrides the one column the network wrote; None where the
+    run holds no cost optimal pathway.
     """
     pathway = scenarios.get((*run, "", ""))
     per_slack = scenarios.get((*run, "", slack))
@@ -257,31 +186,15 @@ def clouds_of(
     """
     The pathways of one run as a point cloud per planning horizon and slack.
 
-    A slack holds the pathways searched at it and every pathway searched at a tighter
-    one. The near optimal rows of a horizon are written against the cost optimal network
-    of that horizon, see `set_mga_constraints`, which no slack and no objective moves,
-    and the slack of a horizon grows with the nominal one, see `calculate_slack_myopic`.
-    A pathway of a tighter search therefore satisfies every row of a wider one, its own
-    history along with it, so it belongs to the wider space and says something about its
-    shape. It says a lot: the search runs along one feature at a time, which leaves the
-    hull of a slack with flat facets a tighter run is found outside of.
-
-    A pathway is named after the objective that found it and, where that was a tighter
-    search than the one it is pooled into, after the slack it was found at.
-
-    Parameters
-    ----------
-    scenarios : dict[tuple, pd.DataFrame]
-        Feature by horizon frame per scenario, see `by_scenario`
-    study : Study
-        Axes the summary spans
-    run : tuple
-        Cluster and options the scenarios belong to
-
-    Returns
-    -------
-    dict[str, dict[str, pd.DataFrame]]
-        Value per scenario and feature, per horizon and slack
+    A slack holds the pathways searched at it and every one searched at a tighter slack:
+    the rows of a horizon are written against its cost optimal network, see
+    `set_mga_constraints`, which no slack and no objective moves, and the slack of a
+    horizon grows with the nominal one, see `calculate_slack_myopic`, so a pathway of a
+    tighter search satisfies every row of a wider one, its history along with it. It
+    says a lot about the shape: the search runs along one feature at a time, which
+    leaves the hull of a slack with flat facets a tighter run is found outside of. A
+    pathway is named after the objective that found it and, where pooled into a wider
+    search, after the slack it was found at.
     """
     return {
         horizon: {
@@ -300,26 +213,8 @@ def pooled_cloud(
     slack: str,
 ) -> pd.DataFrame:
     """
-    Every pathway of one horizon that a slack holds, see `clouds_of`.
-
-    Parameters
-    ----------
-    scenarios : dict[tuple, pd.DataFrame]
-        Feature by horizon frame per scenario, see `by_scenario`
-    study : Study
-        Axes the summary spans
-    run : tuple
-        Cluster and options the scenarios belong to
-    horizon : str
-        Planning horizon the pathways are read at
-    slack : str
-        Widest slack the pathways were searched at
-
-    Returns
-    -------
-    pd.DataFrame
-        Value per scenario and feature, the cost optimal pathway leading and carried
-        once however many searches hold it
+    Every pathway of `horizon` that `slack` holds, see `clouds_of`, the cost optimal
+    pathway leading and carried once however many searches hold it.
     """
 
     def reduce(pathway: pd.DataFrame) -> pd.Series:

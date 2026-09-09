@@ -26,22 +26,8 @@ def get_buses_of_country(
     eu_assignment: str | None = None,
 ) -> tuple[pd.Index, pd.Index]:
     """
-    Get the buses of the country and those of the foreign ones.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Network to be optimized
-    country : str
-        Country the study is about
-    eu_assignment : str | None
-        Whether to assign the EU-wide buses to "home", to "foreign" or, if None,
-        to neither
-
-    Returns
-    -------
-    tuple[pd.Index, pd.Index]
-        Buses of the country, buses of the foreign countries
+    The buses of the country and those of the foreign ones, the EU-wide buses assigned
+    to "home", to "foreign" or, under None, to neither.
     """
     eu = n.buses["location"] == "EU"
     home = (n.buses["country"] == country) & ~eu
@@ -57,48 +43,19 @@ def get_buses_of_country(
 
 def national_name(name: str, country: str) -> str:
     """
-    Name of the national copy of an EU-wide bus or asset.
-
-    Every EU-wide name a name is built from is replaced, so that a link named after the
-    two buses it connects comes out naming both copies rather than only the first one.
-
-    Parameters
-    ----------
-    name : str
-        Name of the EU-wide component, e.g. "EU renewable oil -> EU oil"
-    country : str
-        Country the copy belongs to
-
-    Returns
-    -------
-    str
-        Name of the copy, e.g. "DE renewable oil -> DE oil"
+    The name of the national copy of an EU-wide bus or asset, every `EU ` in it
+    replaced, so that a link named after two buses comes out naming both copies: `EU
+    renewable oil -> EU oil` becomes `DE renewable oil -> DE oil`.
     """
     return re.sub(r"\bEU ", f"{country} ", name)
 
 
 def national_buses(n: pypsa.Network, bus: str, nodes: pd.Index) -> pd.Series:
     """
-    Resolve an EU-wide commodity bus to the national copy each node draws from.
-
-    Nodes keep the EU-wide bus where its carrier was not nationalised at all. Once
-    it was, every node has to resolve: a node falling back would draw on a pool that
-    is either gone or belongs to no country, and pypsa-eur silently recreates a bare
-    bus for the first case.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Network the buses belong to
-    bus : str
-        Name of the EU-wide commodity bus, e.g. "EU coal"
-    nodes : pd.Index
-        Nodes of the assets drawing from the bus
-
-    Returns
-    -------
-    pd.Series
-        Bus to draw from, per node
+    The national copy of an EU-wide commodity bus every node draws from, per node; the
+    bus itself where its carrier was not nationalised, and refused where some copies
+    exist and others do not, pypsa-eur silently recreating a bare bus for a node falling
+    back.
     """
     national = (
         nodes.to_series()
@@ -127,20 +84,8 @@ def electricity_carriers(n: pypsa.Network) -> list[str]:
 
 def electricity_buses(n: pypsa.Network) -> pd.Index:
     """
-    Get the buses making up the national electricity pools.
-
-    Transmission and distribution are taken as one pool per country: the link between
-    them never crosses a border, so which of the two an asset hangs on does not matter
-    for the trade between countries, and rooftop generation is not left out.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Solved network
-
-    Returns
-    -------
-    pd.Index
-        Names of the electricity buses
+    The buses making up the national electricity pools: transmission and distribution
+    are taken as one pool per country, the link between them never crossing a border, so
+    that rooftop generation is not left out.
     """
     return n.buses.index[n.buses["carrier"].isin(ELECTRICITY_CARRIERS)]

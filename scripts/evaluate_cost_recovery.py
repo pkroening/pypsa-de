@@ -60,14 +60,7 @@ LEVELS: list[str] = ["component", "country", "carrier"]
 
 
 def no_contributions() -> pd.Series:
-    """
-    An empty measurement, grouped the way the statistics of a network are.
-
-    Returns
-    -------
-    pd.Series
-        Nothing, per component class, country and carrier
-    """
+    """An empty measurement, per component class, country and carrier."""
     return pd.Series(
         dtype=float, index=pd.MultiIndex.from_arrays([[], [], []], names=LEVELS)
     )
@@ -75,19 +68,8 @@ def no_contributions() -> pd.Series:
 
 def group_contributions(n: pypsa.Network, contributions: pd.Series) -> pd.Series:
     """
-    Group what the components contribute the way the statistics of the network are.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Solved network
-    contributions : pd.Series
-        Contribution per component class and component, see `weighted_contributions`
-
-    Returns
-    -------
-    pd.Series
-        Contribution per component class, country and carrier
+    Group what the components contribute, per class and component, the way the
+    statistics of the network are: per class, country and carrier.
     """
     grouped = []
     for component, values in contributions.groupby(level="component"):
@@ -119,41 +101,16 @@ def objective_premium(
     population: pd.Series | None = None,
 ) -> pd.Series:
     """
-    Measure the premium the alternate objective function puts on what it weights.
-
-    The weight of a decision variable, divided by the multiplier of the cost row, is the
-    change in unit costs that makes the alternative the cost optimum of a market: a
-    charge on what a `min-` objective holds down and a support for what a `max-` one
-    calls for. Times the value the variable takes it is what the assets of a carrier are
-    charged or paid over the horizon.
-
-    Read off whatever the objective is built from, the way `set_mga_objective` builds
-    it: the costs and the emissions of the country for the objectives named after them,
-    see `COST_OBJECTIVES` and `CO2_OBJECTIVES`, and the carrier weights of the mga
-    config for the rest, see `weighted_feature_contributions`, on the capacities the
-    run decided on alone, the rest of the fleet standing outside the objective. Nothing
-    on a range run, whose objective is the cost itself.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Solved network
-    weights_config : dict
-        Carrier weights of the alternate objective function
-    country : str | None
-        Country the study is about, or None for a study without one
-    alternative_objective : str
-        Name of the alternate objective function the network was optimized for, empty
-        on the cost optimal run
-    mu : float
-        Multiplier of the near optimal cost row, see `near_optimal_mu`
-    population : pd.Series | None
-        People per region, needed by the objectives spreading a quantity per head
-
-    Returns
-    -------
-    pd.Series
-        Premium per component class, country and carrier
+    The premium the alternate objective puts on what it weights, per component class,
+    country and carrier: the weight of a decision variable divided by the multiplier of
+    the cost row is the change in unit costs that makes the alternative the cost optimum
+    of a market, a charge on what a `min-` objective holds down and a support for what a
+    `max-` one calls for, times the value the variable takes. Read off whatever the
+    objective is built from, the way `set_mga_objective` builds it: the costs and the
+    emissions of the country for `COST_OBJECTIVES` and `CO2_OBJECTIVES`, the carrier
+    weights for the rest, see `weighted_feature_contributions`, on the capacities the
+    run decided on alone. Nothing on the cost optimal run, and on a range run, whose
+    objective is the cost itself.
     """
     if not alternative_objective or parse_range(alternative_objective) is not None:
         return no_contributions()
@@ -204,31 +161,10 @@ def evaluate_cost_recovery(
     population: pd.Series | None = None,
 ) -> pd.DataFrame:
     """
-    Check the assets of one solved network against the prices they face.
-
-    The revenue of an asset is what it sells minus what it buys, both at the prices of
-    the run, so a converter is left with the spread it earns and a store with what it
-    makes on the price it moves energy across.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Solved network
-    weights_config : dict
-        Carrier weights of the alternate objective function
-    country : str | None
-        Country the study is about, or None for a study without one
-    alternative_objective : str
-        Name of the alternate objective function the network was optimized for, empty
-        on the cost optimal run
-    population : pd.Series | None
-        People per region, needed by the objectives spreading a quantity per head
-
-    Returns
-    -------
-    pd.DataFrame
-        Revenue, expenditure, premium and what is left over, per component class,
-        country and carrier
+    Revenue, expenditure, premium and what is left over, per component class, country
+    and carrier of one solved network. The revenue is what an asset sells minus what it
+    buys at the prices of the run, so a converter is left with the spread it earns and a
+    store with what it makes on the price it moves energy across.
     """
     mu = near_optimal_mu(n)
 

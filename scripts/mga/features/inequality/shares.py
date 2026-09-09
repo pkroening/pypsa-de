@@ -47,58 +47,19 @@ def inequality_shares(
 ) -> pd.DataFrame:
     """
     Spread the carrier weights of the mga config over the regions a quantity is shared
-    out between.
-
-    An inequality feature is not about how much of a quantity there is but about how
-    evenly the regions carry it, so every weight is divided by what its region could
-    host at most. A region then contributes the share of its own potential that is
-    taken up, which is comparable across regions of different size and wind resource,
-    and the weights stay constants of a linear expression, see
-    `build_inequality_objective`.
-
-    The potential of a region is the potential of what may still be built there plus
-    what already stands: the land use constraint takes the existing capacity off the
-    potential of the extendable asset, so the two add up to the land the region has.
-    Whatever is already built is part of the fleet a region carries and is counted with
-    it, the way `objective_weights` counts a capacity as it stands.
-
-    The vintages a perfect foresight run splits an extendable asset into carry that same
-    potential each, the land being theirs together rather than each: the land use
-    constraint bounds what they add up to, see `add_land_use_constraint_perfect`. It is
-    counted on the earliest of them and left off the rest, so that a region is measured
-    against the land it has and not against as many copies of it as the pathway has
-    horizons.
-
-    Only static nominal capacities are measured this way. A region hosting a share of
-    the turbines is what the feature is about, and a flow has no potential to be
-    measured against.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Network to be optimized or measured
-    weights_config : dict
-        Weights per component, see `get_objective_weights`
-    country : str | None
-        Country the study is about, or None for a study without one
-    groupers : dict[str, pd.Series] | None
-        Country per component of the classes grouped so far, extended in place
-    per : str
-        Name of what a region is measured against, see `INEQUALITY_DENOMINATORS`
-    population : pd.Series | None
-        People per region, what the denominator spreading a quantity per head counts
-    period : int | None
-        Investment period the shares are read in, or None for the one horizon of the
-        network. A perfect foresight network holds every vintage of the pathway, and
-        only the ones standing in the period carry a share or the potential, so that
-        the objective is normalised the way the horizon is measured back
-
-    Returns
-    -------
-    pd.DataFrame
-        Region, weight and extendability per component, keyed by component class,
-        attribute and component, the weights normalised by what the region is measured
-        against
+    out between: region, weight and extendability per component class, attribute and
+    component, the weights divided by what the region is measured against, `per` of
+    `INEQUALITY_DENOMINATORS`. A region then contributes the share it takes up,
+    comparable across regions of different size and resource, and the weights stay
+    constants of a linear expression. The potential of a region is what may still be
+    built there plus what stands: the land use constraint takes the existing capacity
+    off the potential of the extendable asset, and what stands is counted with the
+    fleet, the way `objective_weights` counts a capacity as it stands. The vintages a
+    perfect foresight run splits an asset into share one potential, counted on the
+    earliest, see `add_land_use_constraint_perfect`; `period` reads the vintages
+    standing in one period alone, so that the objective is normalised the way the
+    horizon is measured back. Only static nominal capacities are measured this way, a
+    flow having no potential.
     """
     columns = ["region", "weight", "extendable"]
     unknown = set(weights_config) - {STATIC}
@@ -181,26 +142,9 @@ def on_average_region(
     counted: pd.Series | None, regions: pd.Index, what: str
 ) -> pd.Series:
     """
-    A count of something a region holds, taken relative to the average region.
-
-    What divides a share is then the order of one however many people or megawatt hours
-    it counts, which leaves the share in the unit of the quantity rather than of the
-    count. The ratios between the regions are untouched, so every measure reads the
-    same spread, and the objective is spared a scale of its own from the units.
-
-    Parameters
-    ----------
-    counted : pd.Series | None
-        What every region holds, per region
-    regions : pd.Index
-        Regions a share is spread over
-    what : str
-        Name of the count, for the error where none of it is known
-
-    Returns
-    -------
-    pd.Series
-        Count of the region over that of the average one, per region
+    A count of something a region holds, relative to the average region, so that a share
+    stays in the unit of the quantity and every measure reads the same spread; empty,
+    with a warning, where none of `what` is known.
     """
     against = (
         pd.Series(dtype=float)
@@ -219,25 +163,10 @@ def on_average_region(
 
 def industrial_electricity(n: pypsa.Network, period: int | None = None) -> pd.Series:
     """
-    What industry draws from the grid in a year, per region.
-
-    A denominator of its own for the inequality features, see `INEQUALITY_DENOMINATORS`,
-    which spreads a capacity over what industry there is to serve rather than over the
-    land there is to build on. Read off the loads rather than off their dispatch, so
-    that it is the same constant before a solve and after one.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Network, solved or not
-    period : int | None
-        Investment period to read, or None for the one horizon of the network; what
-        industry draws moves along the pathway, so a horizon is measured against its own
-
-    Returns
-    -------
-    pd.Series
-        Electricity industry draws over the horizon, per region
+    What industry draws from the grid in a year, per region, a denominator of
+    `INEQUALITY_DENOMINATORS`; read off the loads rather than their dispatch, so that it
+    is the same constant before a solve and after one, and per `period` under perfect
+    foresight.
     """
     loads = n.loads[n.loads["carrier"] == "industry electricity"]
     if loads.empty:
@@ -342,30 +271,9 @@ def spread_against(
     period: int | None = None,
 ) -> pd.Series:
     """
-    What a quantity hosting no potential is measured against, per region.
-
-    The denominators read the regions off the shares of a weighted feature; the
-    investment of a horizon has regions and nothing else, and no potential of its own
-    to be taken per. A region measured against nothing carries no share and is left
-    out, as it is by `inequality_shares`.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Network the regions belong to
-    per : str
-        What the quantity is taken per, see `INEQUALITY_DENOMINATORS`
-    population : pd.Series | None
-        People per region, what the quantity is taken per head by
-    regions : pd.Index
-        Regions the quantity is spread over
-    period : int | None
-        Investment period the quantity is read in, see `inequality_shares`
-
-    Returns
-    -------
-    pd.Series
-        What the region is measured against, per region carrying a share
+    What a quantity hosting no potential, the investment of a horizon, is measured
+    against, per region of `regions`; a denominator of `HOSTED` is refused, and a region
+    measured against nothing is left out, as by `inequality_shares`.
     """
     if per in HOSTED:
         raise ValueError(

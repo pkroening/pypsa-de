@@ -45,29 +45,13 @@ def evaluate_features(
     n: pypsa.Network, features_config: dict, population: pd.Series
 ) -> pd.Series:
     """
-    Measures what the mga config asks for, in the order it asks for it. A feature
-    carrying weights is measured from them, everything else by the function reserving
-    its name, see `built_in_features`.
-
-    Imports are the one quantity that has no total: what a country buys from a
-    neighbour is not something the network as a whole imports, and adding the countries
-    up would count every flow inside the model twice. A built-in feature that cannot be
-    added up either, a price among them, carries the total it is measured with.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Solved network
-    features_config : dict
-        Features of the mga config
-    population : pd.Series
-        People per region, see `read_population`
-
-    Returns
-    -------
-    pd.Series
-        Value per feature and region, the regions being the countries of the network,
-        the assets belonging to none, and the whole network
+    Measure every feature of the mga config on one solved network, per feature and
+    region, the regions being the countries, the assets belonging to none and the whole
+    network. A feature without weights is read from the function reserving its name,
+    features sharing one measured in one go; a weighted one per country and, where its
+    countries add up, see `carries_total`, over the whole network. Every variant of a
+    feature is reported under the name it would be searched under, see
+    `feature_variants`.
     """
     countries = sorted(filter(None, n.buses["country"].dropna().unique()))
     regions = [*countries, NO_COUNTRY, TOTAL]
@@ -159,40 +143,16 @@ def check_objective(
     population: pd.Series | None = None,
 ) -> None:
     """
-    Log how far the measured feature is from the objective value it was optimized for.
-
-    The two are the same quantity read off either side of the optimization, so they
-    agree up to what the solver leaves between the flows and the variable bounding them.
-    An objective carrying a whisper of cost, see `regularise_with_cost`, holds one more
-    term than the feature does, and the two part by what that term is worth at the
-    solution: what is reported is then the share of the objective the cost carries,
-    which is how far the run was pulled off the extreme it is named after. An inequality
-    objective carries one too, sized by `dispersion_scale` or `difference_scale` rather
-    than by its own coefficients, and parts from the measured spread the same way; it is
-    also normalised by the rate it changes at, see `objective_scale`, which the measured
-    spread, read with the measure the objective names, is put on before the two are
-    compared. Only the features the objective is built from are checked this way, the
-    ones measured from their weights and the inequality ones: another built-in feature
-    is read off `n.statistics`, which the objective is built to match rather than to
-    reproduce, and the `capex` objective leaves out the non-extendable capacities. A
-    capacity is reported as it stands while the objective moves only what the model
-    decides on, so that part is read again for the comparison.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Solved network
-    features_config : dict
-        Features of the mga config
-    country : str | None
-        Country the study is about, or None for a study without one
-    alternative_objective : str
-        Name of the alternate objective function the network was optimized for
-    features : pd.Series
-        Measured features, see `evaluate_features`
-    population : pd.Series | None
-        People per region, what a feature spreading a quantity per head is measured
-        against, see `INEQUALITY_DENOMINATORS`
+    Log how far the measured feature lies from the objective value the run was optimized
+    for. The two are one quantity read off either side of the optimization and agree up
+    to the tolerance of the solver; a whisper of cost, see `regularise_with_cost`, parts
+    them by what it is worth at the solution, reported then as the share of the
+    objective the cost carries. An inequality objective is normalised by
+    `objective_scale`, which the measured spread, read with the measure it names, is put
+    on first; a range run is checked on whether the range it bought holds. Only the
+    features the objective is built from are checked, see `built_into_objective`; a
+    capacity is reported as it stands while the objective moves what the model decides
+    on, so that part is read again for the comparison.
     """
     feature = parse_feature(alternative_objective)
     if not country or not built_into_objective(features_config, feature):

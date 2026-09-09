@@ -34,16 +34,11 @@ def prepare_mga(
     snakemake,
 ) -> None:
     """
-    Prepare the network for modelling to generate alternatives by restricting costs and introducing a new objective method.
-
-    Parameters
-    ----------
-    n: pypsa.Network
-        Network to be optimized
-    snapshots : pd.DatetimeIndex
-        Unused. Kept for needed form of custom_extra_functionality
-        The snapshots of the network
-    snakemake
+    Prepare the network for one run of the study, called by `solve_network` as its
+    custom extra functionality: the cost rows, see `set_mga_constraints`, at the slack
+    of the horizon under myopic foresight, the objective, see `set_mga_objective`, and
+    the reading of the cost row, see `annotate_cost_row`. `snapshots` is the signature
+    the caller uses.
     """
     country = snakemake.params.country
     tolerance = reduced_cost_tolerance(snakemake.params.solving)

@@ -51,59 +51,25 @@ OBJECTIVE_SCALE: str = "objective_scale"
 
 def near_optimal_mu(n: pypsa.Network) -> float:
     """
-    Read the rate a solved network trades its objective for currency at.
+    The rate a solved network trades its objective for currency at, Finke, Weber and
+    Bertsch (2026), https://doi.org/10.1016/j.ejor.2026.03.032: dividing a multiplier of
+    the mga problem by it states it in currency again, a nodal price as a price per MWh,
+    the weight of the objective on a variable as the premium per unit that makes the
+    alternative the cost optimum of a market.
 
-    The scale everything the mga problem measures is on. Dividing a multiplier of the
-    mga problem by it states the same quantity in currency again: a nodal price becomes
-    a price per MWh, and the weight an objective puts on a decision variable becomes the
-    premium per unit that makes the alternative the cost optimum of a market. Finke,
-    Weber and Bertsch (2026), https://doi.org/10.1016/j.ejor.2026.03.032.
+    What a run pays for a unit of capital is the multiplier of the cost row of the
+    country, the weight the regularisation prices cost with, see `regularise_with_cost`,
+    and what the objective prices it with itself, see `COST_OBJECTIVE`, all three read
+    off the row and added. The rate belongs to the capital layer, so `min-capex` and
+    `min-opex`, pricing one layer alone, leave what is read off the other a factor away.
+    An objective that is the cost of the country prices it at one, its row slack by
+    construction. A cost optimal run carries no row and its multipliers are prices
+    already, the neutral factor of one.
 
-    What a run pays for a unit of capital is what stationarity puts on it: the
-    multiplier of the cost row of the country, the weight the regularisation already
-    prices cost with, see `regularise_with_cost`, and what the objective prices it with
-    of its own accord, see `COST_OBJECTIVE`. Dividing by the multiplier alone overstates
-    every price by the share the others carry, so all three are read and added.
-
-    The capital layer is the one a price is read off: a system carrying no fuel prices
-    a megawatt hour by what the capacity serving it costs, not by what it burns. An
-    objective naming one layer of the cost and not the other, `min-capex` pricing
-    capital and `min-opex` operation, leaves the two a factor apart, and what is read
-    off the layer this rate does not belong to is out by it. Every other objective
-    weighs the two alike and carries no such split.
-
-    An objective that is itself the cost of the country prices it at one, and the rate
-    stands on that whatever the budget does. Its row is slack by construction, a cost
-    being minimized under a bound above its own minimum, and carries the multiplier of
-    zero that goes with it; the bound is kept all the same, so that a level of evenness
-    the budget cannot pay for comes back as an infeasibility rather than as a premium.
-
-    A cost optimal run carries no such row and its multipliers are prices already, which
-    is what the neutral factor of one stands for.
-
-    A multiplier at zero is the answer wherever the budget buys no improvement any more,
-    the feature held by a floor of its own rather than by what a euro can move. The row
-    is then tight without carrying a price, an active constraint of multiplier zero, so
-    a run cannot be told by whether its costs reach the bound. What passes for zero is
-    written onto the row when the run is set up, see `MU_FLOOR`: below it a multiplier
-    is either under what the solver tells apart from zero or under the weight the
-    objective already prices cost with itself, and states nothing either way. The gate
-    is on the multiplier alone: the weight is positive whatever the budget does, and a
-    rate resting on it would price a run by the term that breaks its degeneracy rather
-    than by its budget. A network solved before the rows carried their type or their
+    A multiplier under `MU_FLOOR`, written onto the row when the run is set up, states
+    nothing: the budget then buys no improvement and the feature is held by a floor of
+    its own, so nan is returned. A network solved before the row carried its type or its
     reading is refused rather than mistaken for a cost optimal one.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Solved network
-
-    Returns
-    -------
-    float
-        Rate the objective is traded for currency at, in objective units per unit of
-        currency, one on a cost optimal network and nan where the budget carries no
-        price of its own
     """
     rows = n.global_constraints
     home = rows.index[rows["type"] == NEAR_COST_OPTIMALITY]
@@ -163,24 +129,11 @@ def near_optimal_mu(n: pypsa.Network) -> float:
 
 def near_optimal_country(n: pypsa.Network) -> str | None:
     """
-    The country a solved network is held near the cost optimum of.
-
-    What `near_optimal_mu` states in currency and, with it, the one region of the run a
-    price may be read for: a neighbour enters the objective only through the row
-    bounding its own costs, see `set_mga_constraints`, so its multipliers come out on a
-    scale of their own. A row over the whole network prices every country alike and
-    names none, which is what the missing country stands for, and so does a cost optimal
-    run carrying no row at all.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Solved network
-
-    Returns
-    -------
-    str | None
-        Country the run belongs to, none where every country is on the same scale
+    The country a solved network is held near the cost optimum of, the one region a
+    price may be read for, see `near_optimal_mu`: a neighbour enters the objective only
+    through the row bounding its own costs, see `set_mga_constraints`, and comes out on
+    a scale of its own. None where every country is on one scale, under a row over the
+    whole network or on a cost optimal run.
     """
     rows = n.global_constraints
     home = rows.index[rows["type"] == NEAR_COST_OPTIMALITY]
@@ -192,30 +145,11 @@ def near_optimal_country(n: pypsa.Network) -> str | None:
 
 def objective_scale(n: pypsa.Network) -> float:
     """
-    The rate the objective of a solved network was normalised by.
-
-    An objective whose coefficients say nothing about the units its quantity is measured
-    in is divided by the rate it changes at before it is solved, see
-    `build_inequality_objective`, so that a share of it means the same as on an
-    objective naming a capacity. What is measured off the solved network is on the scale
-    of the quantity itself, so dividing it by this is what compares the two.
-
-    A cost optimal run carries no cost row and no objective of its own to normalise,
-    which is what the neutral factor of one stands for. A run whose row carries no scale
-    was solved before it was written, and is refused the way `near_optimal_mu` refuses
-    one: the four annotations of the row are written in one go, so a missing scale says
-    the same as a missing floor, and a feature measured against an objective on another
-    scale states a deviation that is all scale.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Solved network
-
-    Returns
-    -------
-    float
-        Rate the objective was divided by, one where it was left as it stands
+    The rate the objective of a solved network was normalised by, see
+    `build_inequality_objective`, what a feature measured off the network is divided by
+    to be compared with the objective. One on a cost optimal run; a row without the
+    scale was solved before it was written and is refused, the way `near_optimal_mu`
+    refuses one.
     """
     rows = n.global_constraints
     home = rows.index[rows["type"] == NEAR_COST_OPTIMALITY]
@@ -240,26 +174,9 @@ def calculate_slack_myopic(
     planning_horizons: list[int],
 ) -> float:
     """
-    Calculate slack for modelling to generate alternatives objective constraint
-
-    We gradually increase slack from an initial fraction of the nominal slack at the first planning horizon linearly to the full slack at the last planning horizon.
-    This is helpful to avoid infeasible optimization problems and/or bad system designs, where the model would lean heavily in one technology in early optimization horizons.
-
-    Parameters
-    ----------
-    slack_nom : float
-        The nomial slack of the objective
-    slack_initial_fraction : float
-        The fraction by which is the nominal slack reduced in the first horizon
-    current_horizon : int
-        The current planning horizon year
-    planning_horizons : list[int]
-        All planing horizons for myopic foresight
-
-    Returns
-    -------
-    float
-        slack for the current horizon
+    The slack of one horizon of a myopic pathway: `slack_initial_fraction` of the
+    nominal slack at the first horizon, rising linearly to the full slack at the last,
+    so that an early horizon neither leans into one technology nor turns infeasible.
     """
     planning_horizon_frac = (current_horizon - min(planning_horizons)) / (
         max(planning_horizons) - min(planning_horizons)
@@ -281,23 +198,15 @@ def set_mga_constraints(
     constraint_factor: float,
 ) -> None:
     """
-    Constrain the system costs to stay within the slack around the cost optimum.
+    Hold the costs within the slack around the cost optimum, one row per country.
 
-    Parameters
-    ----------
-    n : pypsa.Network
-        Network to be optimized
-    network_opt : str
-        Path of the cost-optimal network the bounds are read off, opened here and
-        dropped again rather than held next to the model
-    country : str | None
-        Country the study is about, or None for a study without one
-    slack : float
-        Room the country gets to deviate from its cost optimum, of the horizon
-    slack_foreign : float | None
-        Room a neighbour gets, or None to give it the room of the country
-    constraint_factor : float
-        Scaling of the rows
+    The cost optimal network is opened here and dropped again rather than held next to
+    the model, so the file is read twice, once more by `fix_foreign_countries`. The
+    country gets `slack` on its capital and operational cost, every neighbour
+    `slack_foreign` on its operational cost alone, its capacities being fixed already;
+    without a country one row bounds the whole network. The rows are scaled by
+    `constraint_factor` against a large right hand side, the bound recorded on the
+    GlobalConstraint staying unscaled, see `unscale_constraint_duals`.
     """
     m = n.model
 
@@ -395,39 +304,16 @@ def annotate_cost_row(
     annotations: dict[str, float],
 ) -> None:
     """
-    Record how the multiplier of the near optimal cost row is to be read.
-
-    What a run puts on cost is the multiplier of its budget and the weight the
-    regularisation prices cost with anyway, see `regularise_with_cost`, so
-    `near_optimal_mu` adds the two rather than dividing by the multiplier alone. The
-    weight is written onto the row of the country for it, `COST_WEIGHT`, and with it
-    what the multiplier has to stand out against before it is read at all, `MU_FLOOR`.
-
-    An objective holding the capital cost of the country prices it at one on top of the
-    row, which is what `COST_OBJECTIVE` carries, and its multiplier is then read
-    whatever the floor says: the rate rests on the objective rather than on the budget.
-    The bound stays on the row all the same, so that a run the budget cannot pay for is
-    infeasible rather than expensive.
-
-    The floor is the larger of two amounts a multiplier says nothing below. The solver
-    resolves a reduced cost down to `tolerance`, on the row as it is scaled,
-    so `unscale_constraint_duals` carries that into a multiplier of
-    `tolerance` times the factor; under it the sign is a coin toss, a barrier having no
-    basis to put an inactive row exactly at zero. And under the weight itself the budget
-    moves the design less than a term added to break a degeneracy does, so what a rate
-    resting on it converts are the prices of that term.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Network to be optimized, its cost rows already added
-    tolerance : float
-        Reduced cost the solver still tells apart from zero, see
-        `reduced_cost_tolerance`
-    constraint_factor : float
-        Scaling factor of the cost rows
-    annotations : dict[str, float]
-        What the objective leaves behind for the evaluation, see `set_mga_objective`
+    Record on the cost row of the country how its multiplier is to be read, see
+    `near_optimal_mu`: `COST_WEIGHT`, what the regularisation prices cost with,
+    `COST_OBJECTIVE`, what the objective prices the capital cost with itself,
+    `OBJECTIVE_SCALE`, and `MU_FLOOR`, what the multiplier has to stand out against
+    before it is read at all. The floor is the larger of the reduced cost the solver
+    resolves, `tolerance` times the factor the row is scaled by, under which the sign of
+    a multiplier is a coin toss, and the weight itself, under which the budget moves the
+    design less than the term breaking its degeneracy does. An objective holding the
+    cost of the country is read whatever the floor says, the rate resting on the
+    objective rather than on the budget.
     """
     rows = n.global_constraints
     home = rows.index[rows["type"] == NEAR_COST_OPTIMALITY]
@@ -454,16 +340,7 @@ def annotate_cost_row(
 
 
 def unscale_constraint_duals(n: pypsa.Network, constraint_factor: float) -> None:
-    """
-    Undo the scaling of `set_mga_constraints` on the shadow prices.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Solved network
-    constraint_factor : float
-        Scaling factor of the cost rows
-    """
+    """Undo the scaling of `set_mga_constraints` on the multipliers of the cost rows."""
     gcs = n.global_constraints
     if gcs.empty:
         return

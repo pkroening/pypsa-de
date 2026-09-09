@@ -32,19 +32,7 @@ CO2_LIMIT_PREFIX: str = "co2_limit"
 
 
 def national_co2_limit_name(country: str) -> str:
-    """
-    Name of the CO2 budget of one country.
-
-    Parameters
-    ----------
-    country : str
-        Country the budget belongs to
-
-    Returns
-    -------
-    str
-        Name of its GlobalConstraint, e.g. "co2_limit-DE"
-    """
+    """The name of the CO2 budget of one country, e.g. "co2_limit-DE"."""
     return f"{CO2_LIMIT_PREFIX}-{country}"
 
 
@@ -73,25 +61,11 @@ class _ExpressionsByName(StatisticExpressionsAccessor):
 
 def build_co2_expression(n: pypsa.Network) -> LinearExpression:
     """
-    Build the net CO2 emissions of the network as a linear expression.
-
-    What the emitting links put into the atmosphere, less what direct
-    air capture and biogenic capture take back out again.
-
-    Only the ports on a co2 bus enter the grouping: grouping every port of every
-    link first pads each group to the largest one over all snapshots, which is
-    what exhausts the memory of a full-resolution perfect foresight run.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Network to be optimized
-
-    Returns
-    -------
-    LinearExpression
-        Emissions grouped by component and country, one term per investment period
-        where the network spans several
+    The net CO2 emissions of the network as a linear expression grouped by component and
+    country, one term per investment period: what the links put into the atmosphere less
+    what direct air and biogenic capture take out. Only the ports on a co2 bus enter the
+    grouping: grouping every port pads each group to the largest one over all snapshots,
+    which exhausts the memory of a full-resolution perfect foresight run.
     """
     links = n.components["Link"]
     static = links.static
@@ -109,28 +83,13 @@ def build_co2_expression(n: pypsa.Network) -> LinearExpression:
 
 def add_national_co2_limits(n: pypsa.Network) -> None:
     """
-    Bound the emissions of every country by its own share of the CO2 budget.
-
-    Replaces the network-wide limit `add_co2_atmosphere_constraint` puts on the level of
-    the atmosphere store. Under a single budget abatement lands wherever it is cheapest
-    and whatever one country saves frees the same amount for its neighbours; under one
-    budget each it has to happen where the emissions are. The budgets are written per
-    country by `add_co2limit`, so this is a no-op on a network carrying the
-    network-wide limit instead.
-
-    The atmosphere store starts empty and only links reach its bus, so the emissions
-    measured here add up to exactly the store level the network-wide limit bounds.
-
-    Under perfect foresight a budget belongs to the period it was read for, the one
-    `prepare_perfect_foresight` wrote into its constraint and appended to its name, and
-    bounds the emissions of that period alone. It is then the national counterpart of
-    `add_carbon_constraint`, which bounds what the whole model adds to the atmosphere
-    over the same period.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Network to be optimized, modified in place
+    Bound the emissions of every country by its own share of the CO2 budget, in place of
+    the network-wide limit of `add_co2_atmosphere_constraint`: under one budget
+    abatement lands wherever it is cheapest and what a country saves frees the same for
+    its neighbours, under one each it happens where the emissions are. The budgets are
+    written per country by `add_co2limit`, so this is a no-op under the network-wide
+    limit. Under perfect foresight a budget belongs to the period
+    `prepare_perfect_foresight` appended to its name and bounds that period alone.
     """
     glcs = n.global_constraints[n.global_constraints["type"] == NATIONAL_CO2_LIMIT]
     if glcs.empty:

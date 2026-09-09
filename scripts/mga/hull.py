@@ -5,28 +5,23 @@
 The shape the explored near optimal pathways span, a few features at a time.
 
 Every alternative pushes a pathway to the extreme of one feature, so the pathways of a
-study are points on the boundary of the near optimal space and the convex hull of them
-is what the study has shown to be reachable. It is an inner approximation twice over:
-the search runs along the features it names rather than in every direction, so a corner
-between two of them is cut off, and a myopic pathway carries its own cost bound per
-horizon, so a point between two pathways is not by itself one that was solved. Read as
-what the study found, not as the near optimal space itself. Van Greevenbroek, Grochowicz,
-Zeyringer and Benth (2025), https://doi.org/10.1038/s41893-025-01556-2, approximate the
-space properly, with hundreds of directions drawn in the plane they project onto;
-Turan et al. (2026), https://doi.org/10.1016/j.compchemeng.2026.109630, bound it from
-inside and outside at once.
+study are points on the boundary of the near optimal space and their convex hull is what
+the study has shown to be reachable. It is an inner approximation twice over: the search
+runs along the named features rather than in every direction, so a corner between two of
+them is cut off, and a myopic pathway carries its own cost bound per horizon, so a point
+between two pathways was not itself solved. Read as what the study found, not as the
+space itself. Van Greevenbroek, Grochowicz, Zeyringer and Benth (2025),
+https://doi.org/10.1038/s41893-025-01556-2, approximate the space with hundreds of
+directions drawn in the plane they project onto; Turan et al. (2026),
+https://doi.org/10.1016/j.compchemeng.2026.109630, bound it from inside and outside at
+once.
 
-The study measures far more features than a shape can be read in, and most of them
-answer a question of their own rather than spanning a design space with the others. So
-the dimensions are named rather than collected: the mga config gives one list per space,
-see `projection_spaces`, and both the projections and the indicators read within a
-space. Every space holds one unit, which is what lets a width of one dimension be put
-next to a width of another; the reference does the same, pricing all eight of its axes
-in billions of euro.
-
-A pair of features carries values orders of magnitude apart even in one unit, and qhull
-works off one tolerance for all of them, so the points are put on the unit square before
-the hull is taken and the vertices are read back off the points themselves.
+The dimensions are named rather than collected: the mga config gives one list per space,
+see `projection_spaces`, every space holding one unit so that a width of one dimension
+can be put next to a width of another, the way the reference prices all of its axes in
+billions of euro. Two features lie orders of magnitude apart even in one unit and qhull
+works off one tolerance, so the points are put on the unit square before the hull is
+taken and the vertices are read back off the points themselves.
 """
 
 import logging
@@ -48,20 +43,8 @@ def projection_spaces(
     projections_config: dict, measured: pd.Index
 ) -> dict[str, list[str]]:
     """
-    The features spanning every space the study is looked at in.
-
-    Parameters
-    ----------
-    projections_config : dict
-        Features per space, given under `mga: projections:`
-    measured : pd.Index
-        Features the study holds, see `evaluate_features`
-
-    Returns
-    -------
-    dict[str, list[str]]
-        Features per space, the ones the study did not measure dropped and a space
-        left without a plane to span with them
+    The features spanning every space of `mga: projections:`, the ones the study did not
+    measure dropped and a space left with fewer than two skipped.
     """
     spaces = {}
     for space, dims in (projections_config or {}).items():
@@ -84,41 +67,17 @@ def dimension_pairs(dims: list[str]) -> list[tuple[str, str]]:
 
 def projection(cloud: pd.DataFrame, dims: tuple[str, ...]) -> pd.DataFrame:
     """
-    The pathways of a study in a few of their features.
-
-    Parameters
-    ----------
-    cloud : pd.DataFrame
-        Value per scenario and feature, see `scenario_frame`
-    dims : tuple[str, ...]
-        The features spanning the space
-
-    Returns
-    -------
-    pd.DataFrame
-        Value per scenario and feature, the pathways missing any one of them dropped
+    The pathways of a study in the features `dims`, the ones missing any of them
+    dropped.
     """
     return cloud.reindex(columns=list(dims)).dropna()
 
 
 def hull_polygon(points: pd.DataFrame) -> pd.DataFrame:
     """
-    Walk the outline of a projected set of pathways.
-
-    A study whose points fall on a line or on top of one another spans no area, and
-    qhull refuses to build a hull of it; what is drawn then is the segment its two
-    extremes span, which is the outline just the same.
-
-    Parameters
-    ----------
-    points : pd.DataFrame
-        Value per scenario and feature, in exactly two features, see `projection`
-
-    Returns
-    -------
-    pd.DataFrame
-        The scenarios sitting on the outline, in the order they are walked, open: the
-        last vertex is not the first one again
+    The scenarios on the outline of a plane, in the order they are walked, open. Points
+    on a line or on top of one another span no area, which qhull refuses; the segment
+    between the two extremes is the outline then.
     """
     if len(points.columns) != 2:
         raise ValueError(
@@ -163,18 +122,8 @@ def principal_direction(scaled: pd.DataFrame) -> np.ndarray:
 
 def hull_halfspaces(points: pd.DataFrame) -> tuple[np.ndarray, np.ndarray] | None:
     """
-    The hull of a space as the inequalities `A x <= b` bounding it.
-
-    Parameters
-    ----------
-    points : pd.DataFrame
-        Value per scenario and feature, see `projection`
-
-    Returns
-    -------
-    tuple[np.ndarray, np.ndarray] | None
-        Left and right hand side of the inequalities, None where the pathways span no
-        body of the space they are read in
+    The hull of a space as the inequalities `A x <= b` bounding it, None where the
+    pathways span no body of the space.
     """
     try:
         hull = ConvexHull(points.to_numpy())
@@ -194,28 +143,10 @@ def slice_widths(
     at: float,
 ) -> pd.Series:
     """
-    How far the space still reaches in every other feature once one is fixed.
-
-    The width of a slice in a feature is what a linear program run both ways over the
-    inequalities of the hull reaches, see `hull_halfspaces`. A slice the space does not
-    reach is empty and carries no width, the convention of the reference, and neither
-    does one it only touches.
-
-    Parameters
-    ----------
-    halfspaces : tuple[np.ndarray, np.ndarray]
-        Inequalities bounding the space, see `hull_halfspaces`
-    columns : pd.Index
-        The features spanning it, in the order the inequalities are written in
-    dim : str
-        Feature held fixed
-    at : float
-        Value it is held at
-
-    Returns
-    -------
-    pd.Series
-        Width per remaining feature
+    How far the space reaches in every other feature once `dim` is held at `at`: a
+    linear program run both ways over the inequalities of the hull, the columns in the
+    order the inequalities are written in. A slice the space does not reach, or only
+    touches, carries no width, the convention of the reference.
     """
     left, right = halfspaces
     fixed = np.eye(len(columns))[columns.get_loc(dim)]
@@ -248,39 +179,14 @@ def mean_widths(
     points: pd.DataFrame, dim: str, levels: int = SLICE_LEVELS
 ) -> pd.Series:
     """
-    The mean width of the explored space as one of its features is swept.
-
-    Equation (5) of the reference, read on the one region the study explores: one
-    feature is held at a value, and what is left of the space is measured by the mean
-    of its widths in the features that are not. A space holds one unit, see
-    `projection_spaces`, which is what those widths are averaged in.
-
-    The hull is put on one scale before it is cut, the same for every feature, so that
-    the shape it is measured on is the one the study found.
-
-    The sweep stops short of the two ends, `SLICE_INSET` of the way in, the way the
-    reference does. A cut laid exactly on the extreme of a feature sits on the boundary
-    of the hull, where a facet either resolves or collapses depending on how the
-    inequalities condition: the same cut of a hull and of a hull built from more points
-    was seen to read a whole facet in one case and nothing in the other. What that
-    would cost is not one stray value but the whole curve, the widest mean width being
-    what `flexibility` divides by.
-
-    Parameters
-    ----------
-    points : pd.DataFrame
-        Value per scenario and feature, see `projection`
-    dim : str
-        Feature held fixed, swept between the lowest and the highest value the study
-        reached, stopping `SLICE_INSET` short of either
-    levels : int
-        Number of values it is held at
-
-    Returns
-    -------
-    pd.Series
-        Mean width per value the feature is held at, in the unit of the space, empty
-        where the study spans no body
+    The mean width of the explored space as `dim` is swept, equation (5) of the
+    reference on the one region the study explores: the feature is held at `levels`
+    values between the lowest and the highest it reached and what is left of the space
+    is the mean of its widths in the other features, in the unit of the space. The hull
+    is put on one scale before it is cut. The sweep stops `SLICE_INSET` short of both
+    ends: a cut on the boundary of the hull resolves or collapses with the conditioning
+    of the inequalities, and the widest mean width is what `flexibility` divides by.
+    Empty where the study spans no body.
     """
     scale = float(np.abs(points.to_numpy()).max()) or 1.0
     halfspaces = hull_halfspaces(points / scale)
@@ -304,25 +210,10 @@ def flexibility(
     points: pd.DataFrame, dim: str, levels: int = SLICE_LEVELS
 ) -> pd.Series:
     """
-    How much of the design flexibility of a study is left at a value of one feature.
-
-    Equation (6) of the reference: the mean width of the space, see `mean_widths`,
-    against the widest it gets over the feature swept. One where the study is freest in
-    everything else, zero where fixing this feature leaves it nothing.
-
-    Parameters
-    ----------
-    points : pd.DataFrame
-        Value per scenario and feature, see `projection`
-    dim : str
-        Feature held fixed
-    levels : int
-        Number of values it is held at
-
-    Returns
-    -------
-    pd.Series
-        Share of the widest mean width, per value the feature is held at
+    How much of the design flexibility is left at a value of `dim`, equation (6) of the
+    reference: the mean width of the space, see `mean_widths`, against the widest it
+    gets over the sweep. One where the study is freest in everything else, zero where
+    fixing the feature leaves it nothing.
     """
     widths = mean_widths(points, dim, levels)
     widest = widths.max()

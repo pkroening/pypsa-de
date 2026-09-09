@@ -32,14 +32,8 @@ PERIOD_SUFFIX: re.Pattern = re.compile(r"-\d{4}$")
 
 def flatten_snapshots(n: pypsa.Network) -> None:
     """
-    Drop the investment period off the snapshots of a single period network.
-
-    The snapshots keep their order, so the index is relabelled rather than reindexed.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Network of one investment period, its snapshots a multi index
+    Drop the investment period off the snapshots of a single period network, relabelling
+    rather than reindexing so that the order stays.
     """
     timesteps = n.snapshots.get_level_values("timestep").rename("snapshot")
 
@@ -53,26 +47,12 @@ def flatten_snapshots(n: pypsa.Network) -> None:
 
 def unweigh_duals(m: pypsa.Network, weighting: float) -> None:
     """
-    Take the discount factor of the period off the multipliers of its constraints.
-
-    A perfect foresight run prices a period in the money of the pathway: relaxing a
-    limit of one period is worth what it saves over every year that period stands for,
-    discounted, which is the weight the objective gives it. Pypsa takes that weight back
-    off a nodal price, see `assign_duals`, but leaves the multiplier of a global
-    constraint as the solver reports it, so the two are a discount factor apart and a
-    horizon reads a shadow price several times the one a myopic run reads.
-
-    Dividing it out leaves what a limit costs in the money of its own period, which is
-    what the myopic pathway reports and what the postprocessing reads either under.
-    The rows of the pathway itself, the near optimal cost bounds, belong to no period
-    and keep their multiplier, see `near_optimal_mu`.
-
-    Parameters
-    ----------
-    m : pypsa.Network
-        Network of one investment period, its foreign periods already dropped
-    weighting : float
-        Weight the objective gives the period, `investment_period_weightings`
+    Take the discount factor of the period off the multipliers of its global
+    constraints: a perfect foresight run prices a period in the money of the pathway,
+    and pypsa takes that weight back off a nodal price, see `assign_duals`, but not off
+    a global constraint, so a horizon would read a shadow price a discount factor above
+    the one a myopic run reads. The rows of the pathway itself, the cost bounds, belong
+    to no period and keep theirs, see `near_optimal_mu`.
     """
     if "mu" not in m.global_constraints or not weighting:
         return
@@ -83,25 +63,11 @@ def unweigh_duals(m: pypsa.Network, weighting: float) -> None:
 
 def select_period_duals(m: pypsa.Network, period: int) -> None:
     """
-    Keep the multipliers a global constraint of this period carries per snapshot.
-
-    Asked for every dual it can assign, see `solving: assign_all_duals`, pypsa writes
-    the multiplier of a global constraint that spans the snapshots onto the component
-    class as a frame of its own, named after the constraint and spread over every
-    constraint there is. Under perfect foresight that name carries the period the
-    constraint was written for, see `prepare_perfect_foresight`, so a horizon inherits
-    the frames of the periods beside it as well as its own.
-
-    The ones of another period go the way that period's constraints went, and the ones
-    that are left are renamed along with the constraints they belong to, so that what a
-    horizon carries is named as a myopic one names it.
-
-    Parameters
-    ----------
-    m : pypsa.Network
-        Network of one investment period, its constraints already renamed
-    period : int
-        Investment period the network holds
+    Keep the multipliers a global constraint of `period` carries per snapshot: asked for
+    every dual, pypsa writes them onto the class as one frame per constraint, named with
+    the period under perfect foresight, see `prepare_perfect_foresight`, so a horizon
+    inherits the frames of the other periods too. Those go, and the rest are renamed the
+    way a myopic horizon names them.
     """
     dynamic = m.components["GlobalConstraint"].dynamic
     suffix = f"-{period}"
@@ -121,24 +87,10 @@ def select_period_duals(m: pypsa.Network, period: int) -> None:
 
 def extract_horizon(n: pypsa.Network, period: int) -> pypsa.Network:
     """
-    Slice the network of one investment period out of a multi period network.
-
-    A global constraint is named after the period it was written for, see
-    `prepare_perfect_foresight`, and that period is the whole of this network now, so
-    the suffix comes back off. What is left is the name a myopic horizon carries, which
-    is what the postprocessing looks the constraint up under, see `make_summary`.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Solved network of the whole planning horizon
-    period : int
-        Investment period to extract
-
-    Returns
-    -------
-    pypsa.Network
-        Network of the assets active in `period` over the snapshots of `period`
+    Slice the network of one investment period out of a multi period one: the assets
+    active in it over its snapshots, its own global constraints alone, renamed without
+    the period `prepare_perfect_foresight` appended, which is the name the
+    postprocessing looks a constraint up under, see `make_summary`.
     """
     snapshots = n.snapshots[n.snapshots.get_level_values("period") == period]
     m = n.copy(snapshots=snapshots, investment_periods=[period])

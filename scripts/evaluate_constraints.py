@@ -45,21 +45,9 @@ def summarize_duals(
     duals: np.ndarray, weights: np.ndarray | None = None
 ) -> dict[str, float]:
     """
-    Reduce the multipliers of a group of rows to how hard the group binds.
-
-    Parameters
-    ----------
-    duals : np.ndarray
-        Multiplier per row of the group
-    weights : np.ndarray | None
-        What a row is worth to the mean, broadcast against `duals`. Left out, every row
-        counts the same; a group whose weights are all zero has no mean.
-
-    Returns
-    -------
-    dict[str, float]
-        Number of rows, number of active ones, the largest multiplier by magnitude and
-        the weighted mean over the active rows
+    Reduce the multipliers of a group of rows to how hard the group binds: the number of
+    rows, the active ones, the largest multiplier by magnitude and the mean over the
+    active rows weighted by `weights`, every row counting the same without them.
     """
     duals = np.asarray(duals, dtype=float)
     if weights is None:
@@ -86,20 +74,8 @@ def global_constraint_duals(
     n: pypsa.Network,
 ) -> dict[tuple[str, str], dict[str, float]]:
     """
-    Read the multiplier of every global constraint, each of them a row of its own.
-
-    These carry the bounds the mga study puts on the network, whose row scaling
-    `unscale_constraint_duals` has already taken off `mu`.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Solved network
-
-    Returns
-    -------
-    dict[tuple[str, str], dict[str, float]]
-        Summarized multipliers, per constraint and carrier
+    The multiplier of every global constraint, each a row of its own, the scaling of the
+    mga rows already taken off by `unscale_constraint_duals`.
     """
     return {
         (f"GlobalConstraint-{name}", ""): summarize_duals(np.array([mu]))
@@ -109,21 +85,9 @@ def global_constraint_duals(
 
 def nodal_price_duals(n: pypsa.Network) -> dict[tuple[str, str], dict[str, float]]:
     """
-    Read the nodal prices pypsa wrote back onto the buses, grouped by carrier.
-
-    The price of a bus is the multiplier of its balance, the one row pypsa scales back
-    by the snapshot weightings, so it is a price per unit rather than per weighted
-    snapshot.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Solved network
-
-    Returns
-    -------
-    dict[tuple[str, str], dict[str, float]]
-        Summarized prices, per constraint and carrier
+    The nodal prices pypsa wrote onto the buses, summarised per carrier and weighed by
+    the energy the bus carries; a price is the multiplier of the balance, the one row
+    pypsa scales back to a price per unit.
     """
     prices = n.buses_t.marginal_price
     if prices.empty:
@@ -149,18 +113,9 @@ def nodal_price_duals(n: pypsa.Network) -> dict[tuple[str, str], dict[str, float
 
 def evaluate_constraints(n: pypsa.Network) -> pd.DataFrame:
     """
-    Rank the constraints of one solved network by the multiplier they carry.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Solved network
-
-    Returns
-    -------
-    pd.DataFrame
-        Summarized multipliers per constraint and carrier, in the units of the run and
-        in currency, the ones binding hardest first
+    Rank the constraints of one solved network by the multiplier they carry, per
+    constraint and carrier, in the units of the run and in currency, the ones binding
+    hardest first.
     """
     duals = global_constraint_duals(n) | nodal_price_duals(n)
     constraints = pd.DataFrame(

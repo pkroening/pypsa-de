@@ -38,29 +38,11 @@ total one measures the whole network, the other the country alone."""
 
 def port_injections(n: pypsa.Network) -> pd.DataFrame:
     """
-    The power injected into the electricity buses, per component port and snapshot.
-
-    `n.statistics.energy_balance` signs the ports for us: a one-port component injects
-    its dispatch and a branch injects whatever it does not withdraw, so the two ports
-    of a lossy connector differ by its losses. A connector between two electricity
-    buses appears once per port, which is what tells a cross-border one apart, see
-    `trade_matrix`. Negative values are withdrawals.
-
-    The statistics accessor rounds to `params.statistics.round`, five decimals by
-    default, which is applied per snapshot and would accumulate over the hours summed
-    here: a small flow came out a tenth beside itself. `SNAPSHOT_DECIMALS` leaves the
-    values as the solver wrote them. The other two options are pinned for the same
-    reason, so that what a caller set globally cannot change what is measured.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Solved network
-
-    Returns
-    -------
-    pd.DataFrame
-        Snapshots by a ("component", "name", "country") column index
+    The power injected into the electricity buses per component port and snapshot,
+    signed by `n.statistics.energy_balance`, withdrawals negative; a connector between
+    two electricity buses appears once per port, see `trade_matrix`. Read unrounded,
+    `SNAPSHOT_DECIMALS`, the rounding per snapshot accumulating over the hours summed
+    here.
     """
     balance = n.statistics.energy_balance(
         bus_carrier=electricity_carriers(n),
@@ -86,24 +68,10 @@ def port_injections(n: pypsa.Network) -> pd.DataFrame:
 
 def electricity_emissions(n: pypsa.Network) -> pd.DataFrame:
     """
-    Calculate the CO2 emitted while generating electricity, per country and snapshot.
-
-    A link that emits is charged to electricity in proportion to the energy it delivers
-    to an electricity bus, the usual energy allocation for cogeneration: a gas CHP is
-    split over power and heat, a gas boiler drops out and a plain turbine counts whole.
-    Ports on a CO2 bus stay out of the split, so what a plant captures neither dilutes
-    nor is charged to its output. Direct air capture delivers no energy at all and is
-    therefore left out of the power sector, with the country's own emissions.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Solved network
-
-    Returns
-    -------
-    pd.DataFrame
-        Snapshots by country, in tCO2 per hour
+    The CO2 emitted while generating electricity, per country and snapshot: an emitting
+    link is charged to electricity in proportion to the energy it delivers to an
+    electricity bus, the usual allocation for cogeneration, ports on a CO2 bus staying
+    out of the split; direct air capture delivers no energy and is left out.
     """
     atmosphere = n.buses.index[n.buses["carrier"] == "co2"]
     carbon = n.buses.index[n.buses["carrier"].str.startswith("co2")]
@@ -134,24 +102,11 @@ def trade_matrix(
     n: pypsa.Network, injections: pd.DataFrame
 ) -> tuple[list[str], pd.DataFrame, np.ndarray]:
     """
-    Split the injections into what a country generates and what it imports.
-
-    A connector is cross-border when its electricity ports sit in more than one
-    country; everything else supplies the country it stands in. Imports are read off
-    the receiving port, so the losses on the way stay with the exporter.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Solved network
-    injections : pd.DataFrame
-        Injections into the electricity buses, see `port_injections`
-
-    Returns
-    -------
-    tuple[list[str], pd.DataFrame, np.ndarray]
-        Countries, generation as snapshots by country, and imports as an array of
-        snapshots by importing by exporting country
+    Split the injections into what a country generates and what it imports, per
+    snapshot: a connector is cross-border when its electricity ports sit in more than
+    one country, and imports are read off the receiving port so that the losses stay
+    with the exporter. Returns the countries, the generation per country and the imports
+    per importing by exporting country.
     """
     countries = sorted(injections.columns.get_level_values("country").unique())
     position = {country: i for i, country in enumerate(countries)}
@@ -192,28 +147,11 @@ def consumption_intensity(
     generation: pd.DataFrame, imports: np.ndarray, emissions: pd.DataFrame
 ) -> pd.DataFrame:
     """
-    Solve for the CO2 intensity of the electricity each country consumes.
-
-    Average participation: a country hands on a single mix, so what a neighbour buys
-    carries the intensity of everything that flowed in, the country's own generation
-    and its own imports alike. The intensities are therefore the solution of a linear
-    system per snapshot rather than a quantity to be read off, and that is what settles
-    transit: power reaching a country over a neighbour keeps the intensity of wherever
-    it was generated.
-
-    Parameters
-    ----------
-    generation : pd.DataFrame
-        Domestic generation, snapshots by country
-    imports : np.ndarray
-        Imports, snapshots by importing by exporting country
-    emissions : pd.DataFrame
-        Emissions of the domestic generation, snapshots by country
-
-    Returns
-    -------
-    pd.DataFrame
-        Snapshots by country, in tCO2 per MWh
+    The CO2 intensity of the electricity each country consumes, in t per MWh: average
+    participation, a country handing on one mix of its own generation and its imports,
+    so the intensities solve a linear system per snapshot and power reaching a country
+    over a neighbour keeps the intensity of wherever it was generated. A country without
+    inflow in an hour has none.
     """
     inflow = generation.to_numpy() + imports.sum(axis=2)
 
@@ -237,22 +175,10 @@ def consumption_intensity(
 
 def traded_emissions(n: pypsa.Network) -> pd.DataFrame:
     """
-    Calculate the CO2 of electricity generation, before and after trade, per country.
-
-    Scope 1 of a country's power sector is what it burns for electricity itself, scope
-    2 of its electricity is what was emitted elsewhere for the electricity it buys.
-    Netting off what it sold on leaves the consumption based figure, which adds up to
-    the same total over the whole network as generation does.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Solved network
-
-    Returns
-    -------
-    pd.DataFrame
-        Countries by "generated", "imported", "exported" and "consumed", in tCO2
+    The CO2 of electricity generation before and after trade per country, in t: what it
+    burns for electricity itself, what was emitted elsewhere for what it buys, what it
+    sold on, and the consumption based figure netting the three, which adds up over the
+    network to what was generated.
     """
     injections = port_injections(n)
     emissions = electricity_emissions(n)
@@ -283,21 +209,8 @@ def traded_emissions(n: pypsa.Network) -> pd.DataFrame:
 
 def co2_features(n: pypsa.Network) -> dict[str, pd.Series]:
     """
-    Measure the CO2 a country puts into the atmosphere itself, its scope 1.
-
-    The counterpart of the `co2_emissions` objective. Networks without an atmosphere
-    bus, electricity only ones, yield nothing: their emissions are an attribute of the
-    generator carriers rather than a flow.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Solved network
-
-    Returns
-    -------
-    dict[str, pd.Series]
-        Emissions per country, per feature
+    The CO2 a country puts into the atmosphere itself, its scope 1, the counterpart of
+    the `co2_emissions` objective; nothing on a network without an atmosphere bus.
     """
     if "co2" not in n.buses.carrier.values:
         return {}
@@ -314,22 +227,8 @@ def co2_features(n: pypsa.Network) -> dict[str, pd.Series]:
 
 def co2_electricity_features(n: pypsa.Network) -> dict[str, pd.Series]:
     """
-    Measure the CO2 of the power sector, before and after trade, per country.
-
-    Splits the power sector off the emissions of a country and follows it across the
-    border, see `traded_emissions`: what a country buys is scope 2 of its
-    electricity, and netting it against what it sold on leaves the consumption based
-    figure. Yields nothing on a network without an atmosphere bus, as `co2_features`.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Solved network
-
-    Returns
-    -------
-    dict[str, pd.Series]
-        Emissions per country, per feature
+    The CO2 of the power sector before and after trade per country, see
+    `traded_emissions`; nothing on a network without an atmosphere bus.
     """
     if "co2" not in n.buses.carrier.values:
         return {}

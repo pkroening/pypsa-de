@@ -19,6 +19,7 @@ import pandas as pd
 import pypsa
 
 from scripts.mga.features.cost import build_cost_expression
+from scripts.mga.features.imports import build_import_objective, measures_imports
 from scripts.mga.features.inequality.naming import measures_inequality
 from scripts.mga.features.inequality.objective import (
     build_inequality_objective,
@@ -41,22 +42,9 @@ logger = logging.getLogger(__name__)
 
 def reduced_cost_tolerance(solving: dict) -> float:
     """
-    The reduced cost a solver still tells apart from zero.
-
-    A term whose coefficient falls below it steers nothing: the solver is free to leave
-    the variable it sits on wherever the rest of the problem puts it and still call the
-    point optimal. Every solver names the tolerance differently and the default is the
-    one gurobi comes with, `OptimalityTol` being the option this study sets it by.
-
-    Parameters
-    ----------
-    solving : dict
-        Configuration of the solver, as `solve_network` reads it
-
-    Returns
-    -------
-    float
-        Tolerance the solver is configured with
+    The reduced cost the solver still tells apart from zero, read off its options; below
+    it a coefficient steers nothing. The default is what gurobi comes with,
+    `OptimalityTol` being the option this study sets it by.
     """
     options = solving["solver_options"].get(solving["solver"]["options"]) or {}
     for key in (
@@ -76,67 +64,24 @@ def regularise_with_cost(
     """
     Break the degeneracy of an alternate objective with a whisper of cost.
 
-    An objective naming a handful of capacities leaves every other decision variable at
-    zero cost, so its optimum is a face rather than a point and there is nothing pulling
-    a solver to any particular place on it. A little of the cost gives everything that
-    spends money a gradient of its own and singles out the cheapest design attaining the
-    same feature value, which is a more defensible thing to report than an arbitrary
-    corner of the face.
+    An objective naming a handful of capacities leaves every other variable at zero
+    cost, so its optimum is a face rather than a point; a little of the cost of the
+    whole network singles out the cheapest design attaining the same feature value. The
+    cost is scaled so that its largest coefficient is `delta` times the largest of the
+    objective, or times `scale` where the objective hands one in, so the feature is
+    given up by that share at most. A term falling under `tolerance`, the reduced cost
+    the solver resolves, is dropped rather than carried, and an objective on a scale so
+    small that nothing clears it is refused: what steers nothing must not be reported as
+    steering.
 
-    The share is taken on the coefficients rather than on the values: the cost is scaled
-    so that its largest coefficient is `delta` times the largest of the objective, so
-    the feature is given up by that share at most, whatever unit it is measured in.
-    Costs are added rather than subtracted whichever way the feature is optimized, the
-    model minimizing either way, and the whole network is counted rather than the
-    country alone, so that the dispatch a neighbour is free to shift also settles on its
-    cheapest form.
+    The cost and emission objectives are left alone, no more degenerate than the cost
+    optimum and read back by `check_objective` as one term. An inequality objective
+    hands in its own scale, see `dispersion_scale` and `difference_scale`, its
+    coefficients saying nothing about the units of its shares.
 
-    A cost runs from the marginal cost of an hour of dispatch up to the capital cost of
-    a megawatt of capacity, seven orders apart, so weighting it down to a share of the
-    objective puts its lower end below what the solver tells apart from zero. Those
-    terms are dropped rather than carried: they steer nothing, see
-    `reduced_cost_tolerance`, and all they leave behind is a range the barrier is then
-    asked to be well conditioned over. What stays spans the tolerance up to the largest
-    coefficient of the objective, whatever the costs of the network happen to be.
-
-    The tolerance is an amount and not a share, so a term clears it on its own as well
-    as against the scale of the objective. An objective on a scale small enough that
-    `delta` times it lies under the tolerance leaves nothing at all, and is refused
-    rather than regularised with terms no solver resolves: what steers nothing must not
-    be reported as steering.
-
-    The objectives measuring a cost or the emissions are left alone, carrying a
-    coefficient on every component that bears one and being no more degenerate than the
-    cost optimum itself. Weighting a cost by a share of itself would also leave
-    `check_objective` reading the sum of the two back off the solved network and calling
-    it a deviation.
-
-    An inequality objective is quadratic, or a sum of absolute differences carried by
-    variables of its own, and its coefficients say nothing about the units its shares
-    are measured in, so it hands in a scale of its own, see `dispersion_scale` and
-    `difference_scale`. It is degenerate all the same: the dispersion is strictly convex
-    in the deviations of a handful of regions, but those are a short expression of the
-    whole design, so the points attaining the same spread are still a face.
-
-    Parameters
-    ----------
-    n : pypsa.Network
-        Network to be optimized, its alternate objective already set
-    delta : float | None
-        Share of the objective the cost is weighted by, none of it to leave it alone
-    tolerance : float
-        Reduced cost the solver still tells apart from zero, the coefficient a term of
-        the cost has to carry to be kept, see `reduced_cost_tolerance`
-    scale : float | None
-        Rate the objective changes at per unit of a decision variable, read off its own
-        coefficients where it is linear
-
-    Returns
-    -------
-    float
-        Weight the cost went in with, zero where the objective is left alone. It is the
-        price the run puts on cost of its own accord and the multiplier of the near
-        optimal cost row has to stand out against, see `near_optimal_mu`.
+    Returns the weight the cost went in with, zero where it was left alone: what the run
+    prices cost with of its own accord, which the multiplier of the cost row has to
+    stand out against, see `near_optimal_mu`.
     """
     if not delta:
         return 0.0
@@ -192,61 +137,38 @@ def set_mga_objective(
     objective_range: float | None = None,
 ) -> dict[str, float]:
     """
-    Set the new objective function for modelling to generate alternatives.
+    Set the alternate objective function of a run.
 
-    Costs and emissions come from the expressions the near-optimal rows are built from,
-    everything else from the carrier weights of the mga config, read as a sum over the
-    country by `build_weighted_objective`. An objective named after an inequality asks
-    for a quantity to fall evenly on the regions of the country rather than for more or
-    less of it, by the sum of the squared or of the absolute differences between them
-    as it names, see `build_inequality_objective` and `parse_measure`. All but
-    `co2_emissions_total` measure the country alone, for the reason given there.
-
-    `co2_emissions` is therefore the country's own emissions and nothing else: the
-    network-wide CO2 limit frees whatever the country saves, so the rest of the model
-    may emit it instead, which `co2_constraint: regional` rules out.
-
-    Under perfect foresight an emission is what the pathway emits altogether, its
-    periods summed under the years each stands for rather than under the discount factor
-    the cost carries, see `sum_expression_over_periods`. The budgets bounding those same
-    emissions stay per period, see `add_national_co2_limits`, so the run is free to emit
-    earlier or later within them and is measured on the total.
-    `co2_emissions_total` measures the whole network, which has no such leak, but
-    rewards the rest of the model for redispatching too, so what it reports is no
-    longer the doing of the country alone.
+    Costs and emissions come from the expressions the near optimal rows are built from,
+    everything else from the carrier weights of the mga config, see
+    `build_weighted_objective` and, for what enters the country,
+    `build_import_objective`. An inequality objective asks for a quantity to fall evenly
+    on the regions, by the measure it names, see `build_inequality_objective`; named
+    with a range it minimizes the cost of holding the regions within it instead, see
+    `constrain_inequality_range`. All but `co2_emissions_total` measure the country
+    alone: the network-wide CO2 limit would let the rest of the model emit what the
+    country saves, which `co2_constraint: regional` rules out, and the total rewards the
+    neighbours' redispatch too. Under perfect foresight an emission is summed over the
+    periods under the years each stands for, the budgets staying per period.
 
     Parameters
     ----------
-    n : pypsa.Network
-        Network to be optimized
-    weights_config : dict
-        Carrier weights of the alternate objective function
-    alternative_objective : str
-        Name of the alternate objective function
-    country : str | None
-        Country the study is about, or None for a study without one
-    population : pd.Series | None
-        People per region, needed by the objectives spreading a quantity per head
     regularisation : float | None
-        Share of the objective a whisper of cost is weighted by, applied to the
-        objectives built from carrier weights and to the inequality ones, see
+        Share of the objective a whisper of cost is weighted by, see
         `regularise_with_cost`
     tolerance : float
         Reduced cost the solver still tells apart from zero, see
         `reduced_cost_tolerance`
     objective_range : float | None
         Range an inequality feature is held within, named by the objective itself, see
-        `parse_range`: the cost of holding the regions together is minimized under it
-        instead of the spread being minimized under a cost bound, see
-        `constrain_inequality_range`
+        `parse_range`
 
     Returns
     -------
     dict[str, float]
         What the cost row of the country is annotated with, see `annotate_cost_row`:
-        the weight the cost was regularised with, what the objective prices the
-        capital cost of the country with of its own accord, and the rate the objective
-        was normalised by
+        the weight of the cost, what the objective prices the capital cost of the
+        country with itself, and the rate it was normalised by
     """
     sense = parse_optimization_sense(alternative_objective)
     objective = parse_feature(alternative_objective)
@@ -302,7 +224,12 @@ def set_mga_objective(
             OBJECTIVE_SCALE: scale,
         }
     else:
-        n.model.objective = build_weighted_objective(
+        build = (
+            build_import_objective
+            if measures_imports(alternative_objective)
+            else build_weighted_objective
+        )
+        n.model.objective = build(
             n, weights_config, alternative_objective, country, sense
         )
         return {

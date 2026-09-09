@@ -45,12 +45,10 @@ def test_a_capacity_counts_as_it_stands(network):
         "DE0 0 solar": 0.5,
     }
 
-    standing = weighted_contributions(network, WEIGHTS, "capac_wind_on", "DE")
+    standing = weighted_contributions(network, WEIGHTS, "DE")
     assert standing.sum() == pytest.approx(10.0 + 5.0 + 4.0)
-    decided = weighted_contributions(
-        network, WEIGHTS, "capac_wind_on", "DE", decisions=True
-    )
+    decided = weighted_contributions(network, WEIGHTS, "DE", decisions=True)
     assert decided.sum() == pytest.approx(10.0)
-    assert weighted_contributions(network, WEIGHTS, "capac_wind_on", None).sum() == (
+    assert weighted_contributions(network, WEIGHTS, None).sum() == (
         pytest.approx(10.0 + 5.0 + 4.0 + 20.0)
     )
