@@ -4,12 +4,12 @@
 
 # docs in https://pypsa-eur.readthedocs.io/en/latest/configuration.html#run
 run:
-  prefix: 20260825_merge_master_aug_26
+  prefix: 20260908_limit_bio
   name:
-  - KN2045_Bal_v5
+  - KN2045_Mix
   scenarios:
     enable: true
-    manual_file: config/scenarios.report.2026.yaml
+    manual_file: config/scenarios.manual.yaml
     file: config/scenarios.automated.yaml
   shared_resources:
     policy: base #stops recalculating
@@ -27,16 +27,16 @@ pypsa-de:
     general: REMIND-EU v1.1
     transport: Aladin v1
     industry: FORECAST v1.0
-  use_internal_db: true
-  reference_scenario: KN2045_Bal_v5
+  use_internal_db: false
+  reference_scenario: KN2045_Mix  # KN2045_Bal_v4
   region: Deutschland
   uba_for_mobility: # Available for 2020–2035; uses AGEB/KBA for 2020-2025 and MWMS scenario from UBA Projektionsbericht 2025 for 2030-2035
   - 2025
-  - 2030
   uba_for_industry: # Available for 2025–2035; uses MWMS scenario from UBA Projektionsbericht 2025
     scale_non_energy: false # Scale non-energy demand directly proportional to energy demand
     enable: # Allowed values are "false" or a subset of [2025, 2030, 2035]
-    - 0
+    - 2025
+    - 2030
   limit_cross_border_flows_ac:  # relevant if only one node per country is used
     2020: 0.4
     2025: 0.4
@@ -64,6 +64,7 @@ foresight: myopic
 # Wildcard docs in https://pypsa-eur.readthedocs.io/en/latest/wildcards.html
 scenario:
   clusters:
+  - 27 #current options: 27, 49
   - 27 #current options: 27, 49
   opts:
   - ''
@@ -221,23 +222,39 @@ clustering:
     'SE': 0.0370
     'ES': 0.0741
     'IT': 0.0741
+  # 27 nodes: 8 for Germany, 3 for Italy, 2 each for Denmark, UK and Spain, 1 per each of other 10 "Stromnachbarn"
+    'DE': 0.2965
+    'AT': 0.0370
+    'BE': 0.0370
+    'CH': 0.0370
+    'CZ': 0.0370
+    'DK': 0.0741
+    'FR': 0.0741
+    'GB': 0.0741
+    'LU': 0.0370
+    'NL': 0.0370
+    'NO': 0.0370
+    'PL': 0.0370
+    'SE': 0.0370
+    'ES': 0.0741
+    'IT': 0.0741
   # high spatial resolution: change clusters to 49
-  # # 49 nodes: 30 for Germany, 3 for Italy, 2 each for Denmark, UK and Spain, 1 per each of other 10 "Stromnachbarn"
-  #   'DE': 0.6124
-  #   'AT': 0.0204
-  #   'BE': 0.0204
-  #   'CH': 0.0204
-  #   'CZ': 0.0204
-  #   'DK': 0.0408
-  #   'FR': 0.0408
-  #   'GB': 0.0408
-  #   'LU': 0.0204
-  #   'NL': 0.0204
-  #   'NO': 0.0204
-  #   'PL': 0.0204
-  #   'SE': 0.0204
-  #   'ES': 0.0408
-  #   'IT': 0.0408
+  # 49 nodes: 30 for Germany, 3 for Italy, 2 each for Denmark, UK and Spain, 1 per each of other 10 "Stromnachbarn"
+    # 'DE': 0.6124
+    # 'AT': 0.0204
+    # 'BE': 0.0204
+    # 'CH': 0.0204
+    # 'CZ': 0.0204
+    # 'DK': 0.0408
+    # 'FR': 0.0408
+    # 'GB': 0.0408
+    # 'LU': 0.0204
+    # 'NL': 0.0204
+    # 'NO': 0.0204
+    # 'PL': 0.0204
+    # 'SE': 0.0204
+    # 'ES': 0.0408
+    # 'IT': 0.0408
   temporal:
     resolution_sector: 365H
 
@@ -585,12 +602,12 @@ solving:
       electricity_import: {}
         # DE:
         #   2020: -20
-        #   2025: 10
-        #   2030: 25
-        #   2035: 50
-        #   2040: 75
-        #   2045: 100
-        #   2050: 125
+        #   2025: 25
+        #   2030: 50
+        #   2035: 75
+        #   2040: 100
+        #   2045: 125
+        #   2050: 150
       h2_derivate_import: {}
       # # boundary condition lower?
       #   DE:
@@ -727,10 +744,13 @@ offshore_nep_force:
   delay_years: 2
 
 scale_capacity:
+  # simultaneously sets p_nom_extendable to False
   2025:
     DE:
+      OCGT: 200  # at the moment there are way too little OCGT in ppm, this has to be fixed there. I am using this scaling function only to set extendable fals.
       CCGT: 10000
-      "urban central gas CHP": 22000
+      "urban central gas CHP": 21000
+      "urban central gas CHP CC": 0
 
 data:
   ariadne_database:

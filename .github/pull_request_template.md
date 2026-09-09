@@ -14,4 +14,4 @@ Before asking for a review for this PR make sure to complete the following check
 **If applicable:**
 - [ ] Changes in configuration options are reflected in `scripts/lib/validation`.
 - [ ] For new data sources or versions, [these instructions](https://pypsa-eur.readthedocs.io/en/latest/data_sources.html) have been followed.
-- [ ] New rules are documented in the appropriate `doc/*.md` files.
+- [ ] New rules are documented in the appropriate `doc/*.rst` files.
