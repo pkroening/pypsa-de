@@ -22,6 +22,12 @@ from scripts.regional.components import country_grouper
 
 logger = logging.getLogger(__name__)
 
+# Headroom of the trade links: far above any national commodity flow, small enough to
+# keep the constraint matrix well scaled
+TRADE_P_NOM: float = 1e6
+# Whisper of a cost keeps a commodity from being shuffled over the hub for free
+TRADE_MARGINAL_COST: float = 0.01
+
 
 def bus_attrs(n: pypsa.Network, bus: str) -> dict:
     """The carrier, unit and coordinates a national copy of a bus inherits."""
@@ -132,6 +138,225 @@ def eu_commodity_buses(n: pypsa.Network) -> pd.Index:
     ]
 
 
+def pool_chain(
+    n: pypsa.Network, eu_bus: str, eu_buses: pd.Index
+) -> tuple[list[str], pd.Index]:
+    """
+    The buses of a pool and the links between them: the chain feeding `eu_bus`, the
+    primary energy of the commodity and whatever converts it, walked up until nothing
+    EU-wide delivers into it any more.
+    """
+    pool_buses = [eu_bus]
+    frontier = [eu_bus]
+    while frontier:
+        feeding = n.links[
+            n.links["bus1"].isin(frontier) & n.links["bus0"].isin(eu_buses)
+        ]
+        frontier = [b for b in feeding["bus0"].unique() if b not in pool_buses]
+        pool_buses += frontier
+
+    pool_links = n.links.index[
+        n.links["bus0"].isin(pool_buses) & n.links["bus1"].isin(pool_buses)
+    ]
+
+    return pool_buses, pool_links
+
+
+def split_fixed_stocks(
+    n: pypsa.Network, pool_buses: list[str], countries: list[str]
+) -> dict[str, dict[str, pd.Series]]:
+    """
+    A stock filled from outside the model, an import quota for instance, is one pool
+    for all of Europe: what every country's copy of it holds, split evenly, as the
+    overrides of `copy_to_country` per class.
+    """
+    stores = n.stores.loc[n.stores["bus"].isin(pool_buses)]
+    capped = ~stores["e_nom_extendable"] & (stores["e_nom"] > 0)
+    if not capped.any():
+        return {}
+
+    logger.warning(
+        f"Fixed stock of {stores.index[capped].to_list()} split evenly over "
+        f"{len(countries)} countries."
+    )
+
+    return {
+        "Store": {
+            attr: stores[attr].mask(capped, stores[attr] / len(countries))
+            for attr in ("e_nom", "e_initial")
+        }
+    }
+
+
+def nationalise_pool(
+    n: pypsa.Network,
+    eu_bus: str,
+    eu_buses: pd.Index,
+    countries: list[str],
+    unsplit: list[str],
+) -> None:
+    """
+    Give every country its own copy of one pool, see `regionalise_eu_buses`: the chain
+    of `eu_bus` copied per country and the consumers on it moved over, the pool kept as
+    a trade hub where a country delivers into it and dropped otherwise.
+    """
+    bus_cols = [f"bus{port}" for port in n.components["Link"].ports]
+    pool_buses, pool_links = pool_chain(n, eu_bus, eu_buses)
+
+    # Links on any bus of the pool, excluding its own supply chain
+    touching = n.links[bus_cols].isin(pool_buses).any(axis="columns")
+    connected = n.links.index[touching].difference(pool_links)
+    country = country_grouper(n, "Link")[connected]
+
+    # Keep the pool as a trade hub only where a country delivers into it
+    out_ports = [col for col in bus_cols if col != "bus0"]
+    delivers = n.links.loc[connected, out_ports].isin(pool_buses).any(axis="columns")
+    traded = bool((delivers & (country != "")).any())
+
+    country = country[country != ""]
+    orphaned = connected.difference(country.index)
+
+    # The layer of the pool the countries deliver their own production into. What
+    # crosses a border is what a country makes, so the pool is split into one where
+    # it holds no such layer yet, unless the carrier is traded whole by config
+    produced_into = set(n.links.loc[country.index, out_ports].to_numpy().ravel())
+    hub = next((bus for bus in pool_buses[1:] if bus in produced_into), eu_bus)
+
+    if traded and hub == eu_bus and n.buses.at[eu_bus, "carrier"] not in unsplit:
+        producers = country.index[delivers.reindex(country.index).to_numpy()]
+        hub, own_use = add_producer_layer(n, eu_bus, producers, out_ports, TRADE_P_NOM)
+        pool_buses.append(hub)
+        pool_links = pool_links.union([own_use])
+
+    traded_carrier = n.buses.at[hub, "carrier"]
+
+    if traded and traded_carrier not in n.carriers.index:
+        n.add("Carrier", traded_carrier)
+
+    # A link delivering into the pool from no country of its own comes from outside
+    # the model, like an import.
+    supply = orphaned[delivers.reindex(orphaned).to_numpy()]
+    pool_links = pool_links.union(supply)
+
+    stranded = orphaned.difference(supply)
+    if not traded and not stranded.empty:
+        raise ValueError(
+            f"Links on {eu_bus} without a country of their own would be left on "
+            f"the dropped pool: {stranded.to_list()}"
+        )
+
+    groups = country.groupby(country).groups
+    overrides = split_fixed_stocks(n, pool_buses, countries)
+
+    for name in countries:
+        national_bus = national_name(eu_bus, name)
+
+        # A country that was given a chain of its own further up the workflow keeps
+        # it, along with whatever it is already wired to the pool by.
+        if national_bus in n.buses.index:
+            logger.info(f"{eu_bus}: {name} keeps the chain it already holds.")
+            continue
+
+        group = groups.get(name, pd.Index([]))
+        n.add(
+            "Bus",
+            national_bus,
+            country=name,
+            location=name,
+            **bus_attrs(n, eu_bus),
+        )
+
+        bus_map = {b: national_name(b, name) for b in pool_buses}
+
+        # Move every port on the pool onto the country's own copy of that bus
+        ports = n.links.loc[group, bus_cols]
+        n.links.loc[group, bus_cols] = ports.replace(bus_map)
+
+        # Give the country the supply chain that used to serve the whole model
+        copy_to_country(
+            n,
+            "Bus",
+            pd.Index(pool_buses[1:]),
+            name,
+            bus_map,
+            overrides={"country": name, "location": name},
+        )
+        for c in ("Generator", "Store"):
+            static = n.components[c].static
+            copy_to_country(
+                n,
+                c,
+                static.index[static["bus"].isin(pool_buses)],
+                name,
+                bus_map,
+                overrides.get(c),
+            )
+        copy_to_country(n, "Link", pool_links, name, bus_map)
+
+        # One link each way between the country and the hub, named after the buses
+        # they run between so that a constraint can pick out a single crossing
+        if traded:
+            exported = bus_map[hub]
+            n.add(
+                "Link",
+                [f"{hub} -> {national_bus}", f"{exported} -> {eu_bus}"],
+                bus0=[hub, exported],
+                bus1=[national_bus, eu_bus],
+                carrier=traded_carrier,
+                p_nom=TRADE_P_NOM,
+                p_min_pu=0,
+                marginal_cost=TRADE_MARGINAL_COST,
+                lifetime=np.inf,
+            )
+
+    # What a country exports lands on the pool's own bus and what it imports is
+    # drawn from the layer above, so the two are joined where they differ
+    if traded and hub != eu_bus:
+        n.add(
+            "Link",
+            f"{eu_bus} -> {hub}",
+            bus0=eu_bus,
+            bus1=hub,
+            carrier=traded_carrier,
+            p_nom=TRADE_P_NOM,
+            p_min_pu=0,
+            lifetime=np.inf,
+        )
+
+    # Drop the pooled supply now that every country has its own
+    n.remove("Link", pool_links)
+    for c in ("Generator", "Store"):
+        static = n.components[c].static
+        n.remove(c, static.index[static["bus"].isin(pool_buses)])
+    kept = {eu_bus, hub} if traded else set()
+    n.remove("Bus", [bus for bus in pool_buses if bus not in kept])
+
+    logger.info(
+        f"{eu_bus}: nationalised over {len(countries)} countries, "
+        f"{'kept as trade hub' if traded else 'pool dropped'}."
+    )
+
+
+def check_stranded_costs(n: pypsa.Network) -> None:
+    """
+    Refuse a cost-bearing asset on a bus without a country, whose cost would fall
+    outside every country of the mga split.
+    """
+    stranded = []
+    for c in ("Generator", "Link", "Store", "StorageUnit"):
+        static = n.components[c].static
+        if static.empty:
+            continue
+        costly = (static["capital_cost"] != 0) | (static["marginal_cost"] != 0)
+        stranded += static.index[(country_grouper(n, c) == "") & costly].to_list()
+
+    if stranded:
+        raise ValueError(
+            f"Cost-bearing assets on a bus without a country, their cost falls "
+            f"outside every country of the mga split: {stranded}"
+        )
+
+
 def regionalise_eu_buses(n: pypsa.Network, unsplit: list[str] | None = None) -> None:
     """
     Give every country its own copy of the EU-wide commodity chains.
@@ -150,7 +375,6 @@ def regionalise_eu_buses(n: pypsa.Network, unsplit: list[str] | None = None) -> 
     """
     unsplit = unsplit or []
     eu_buses = eu_commodity_buses(n)
-    bus_cols = [f"bus{port}" for port in n.components["Link"].ports]
     countries = sorted(c for c in n.buses["country"].dropna().unique() if c)
 
     orphaned_buses = n.buses["country"].isna() | (n.buses["country"] == "")
@@ -161,198 +385,13 @@ def regionalise_eu_buses(n: pypsa.Network, unsplit: list[str] | None = None) -> 
         )
         n.buses.loc[adopted, "country"] = n.buses.loc[adopted, "location"]
 
-    # Headroom of the trade links:
-    #   - far above any national commodity flow
-    #   - small enough to keep the constraint matrix well scaled
-    TRADE_P_NOM = 1e6
-    # Whisper of a cost keeps a commodity from being shuffled over the hub for free
-    TRADE_MARGINAL_COST = 0.01
-
     for eu_bus in eu_pool_buses(n):
-        # Walk up the chain feeding the pool, the primary energy of a commodity and
-        # whatever converts it, until nothing EU-wide delivers into it any more
-        pool_buses = [eu_bus]
-        frontier = [eu_bus]
-        while frontier:
-            feeding = n.links[
-                n.links["bus1"].isin(frontier) & n.links["bus0"].isin(eu_buses)
-            ]
-            frontier = [b for b in feeding["bus0"].unique() if b not in pool_buses]
-            pool_buses += frontier
-
-        pool_links = n.links.index[
-            n.links["bus0"].isin(pool_buses) & n.links["bus1"].isin(pool_buses)
-        ]
-
-        # Links on any bus of the pool, excluding its own supply chain
-        touching = n.links[bus_cols].isin(pool_buses).any(axis="columns")
-        connected = n.links.index[touching].difference(pool_links)
-        country = country_grouper(n, "Link")[connected]
-
-        # Keep the pool as a trade hub only where a country delivers into it
-        out_ports = [col for col in bus_cols if col != "bus0"]
-        delivers = (
-            n.links.loc[connected, out_ports].isin(pool_buses).any(axis="columns")
-        )
-        traded = bool((delivers & (country != "")).any())
-
-        country = country[country != ""]
-        orphaned = connected.difference(country.index)
-
-        # The layer of the pool the countries deliver their own production into. What
-        # crosses a border is what a country makes, so the pool is split into one where
-        # it holds no such layer yet, unless the carrier is traded whole by config
-        produced_into = set(n.links.loc[country.index, out_ports].to_numpy().ravel())
-        hub = next((bus for bus in pool_buses[1:] if bus in produced_into), eu_bus)
-
-        if traded and hub == eu_bus and n.buses.at[eu_bus, "carrier"] not in unsplit:
-            producers = country.index[delivers.reindex(country.index).to_numpy()]
-            hub, own_use = add_producer_layer(
-                n, eu_bus, producers, out_ports, TRADE_P_NOM
-            )
-            pool_buses.append(hub)
-            pool_links = pool_links.union([own_use])
-
-        traded_carrier = n.buses.at[hub, "carrier"]
-
-        if traded and traded_carrier not in n.carriers.index:
-            n.add("Carrier", traded_carrier)
-
-        # A link delivering into the pool from no country of its own comes from outside
-        # the model, like an import.
-        supply = orphaned[delivers.reindex(orphaned).to_numpy()]
-        pool_links = pool_links.union(supply)
-
-        stranded = orphaned.difference(supply)
-        if not traded and not stranded.empty:
-            raise ValueError(
-                f"Links on {eu_bus} without a country of their own would be left on "
-                f"the dropped pool: {stranded.to_list()}"
-            )
-
-        groups = country.groupby(country).groups
-
-        # A stock that is filled from outside the model, an import quota for instance,
-        # is one pool for all of Europe: split it rather than handing it out whole
-        overrides = {}
-        stores = n.stores.loc[n.stores["bus"].isin(pool_buses)]
-        capped = ~stores["e_nom_extendable"] & (stores["e_nom"] > 0)
-        if capped.any():
-            overrides["Store"] = {
-                attr: stores[attr].mask(capped, stores[attr] / len(countries))
-                for attr in ("e_nom", "e_initial")
-            }
-            logger.warning(
-                f"Fixed stock of {stores.index[capped].to_list()} split evenly over "
-                f"{len(countries)} countries."
-            )
-
-        for name in countries:
-            national_bus = national_name(eu_bus, name)
-
-            # A country that was given a chain of its own further up the workflow keeps
-            # it, along with whatever it is already wired to the pool by.
-            if national_bus in n.buses.index:
-                logger.info(f"{eu_bus}: {name} keeps the chain it already holds.")
-                continue
-
-            group = groups.get(name, pd.Index([]))
-            n.add(
-                "Bus",
-                national_bus,
-                country=name,
-                location=name,
-                **bus_attrs(n, eu_bus),
-            )
-
-            bus_map = {b: national_name(b, name) for b in pool_buses}
-
-            # Move every port on the pool onto the country's own copy of that bus
-            ports = n.links.loc[group, bus_cols]
-            n.links.loc[group, bus_cols] = ports.replace(bus_map)
-
-            # Give the country the supply chain that used to serve the whole model
-            copy_to_country(
-                n,
-                "Bus",
-                pd.Index(pool_buses[1:]),
-                name,
-                bus_map,
-                overrides={"country": name, "location": name},
-            )
-            for c in ("Generator", "Store"):
-                static = n.components[c].static
-                copy_to_country(
-                    n,
-                    c,
-                    static.index[static["bus"].isin(pool_buses)],
-                    name,
-                    bus_map,
-                    overrides.get(c),
-                )
-            copy_to_country(n, "Link", pool_links, name, bus_map)
-
-            # One link each way between the country and the hub, named after the buses
-            # they run between so that a constraint can pick out a single crossing
-            if traded:
-                exported = bus_map[hub]
-                n.add(
-                    "Link",
-                    [f"{hub} -> {national_bus}", f"{exported} -> {eu_bus}"],
-                    bus0=[hub, exported],
-                    bus1=[national_bus, eu_bus],
-                    carrier=traded_carrier,
-                    p_nom=TRADE_P_NOM,
-                    p_min_pu=0,
-                    marginal_cost=TRADE_MARGINAL_COST,
-                    lifetime=np.inf,
-                )
-
-        # What a country exports lands on the pool's own bus and what it imports is
-        # drawn from the layer above, so the two are joined where they differ
-        if traded and hub != eu_bus:
-            n.add(
-                "Link",
-                f"{eu_bus} -> {hub}",
-                bus0=eu_bus,
-                bus1=hub,
-                carrier=traded_carrier,
-                p_nom=TRADE_P_NOM,
-                p_min_pu=0,
-                lifetime=np.inf,
-            )
-
-        # Drop the pooled supply now that every country has its own
-        n.remove("Link", pool_links)
-        for c in ("Generator", "Store"):
-            static = n.components[c].static
-            n.remove(c, static.index[static["bus"].isin(pool_buses)])
-        kept = {eu_bus, hub} if traded else set()
-        n.remove("Bus", [bus for bus in pool_buses if bus not in kept])
-
-        logger.info(
-            f"{eu_bus}: nationalised over {len(countries)} countries, "
-            f"{'kept as trade hub' if traded else 'pool dropped'}."
-        )
+        nationalise_pool(n, eu_bus, eu_buses, countries, unsplit)
 
     # The trade links leave pypsa-eur's own link columns unset, and `reversed`
     # is used as a boolean mask in add_lossy_bidirectional_link_constraints
     sanitize_custom_columns(n)
-
-    # Stranded costs
-    stranded = []
-    for c in ("Generator", "Link", "Store", "StorageUnit"):
-        static = n.components[c].static
-        if static.empty:
-            continue
-        costly = (static["capital_cost"] != 0) | (static["marginal_cost"] != 0)
-        stranded += static.index[(country_grouper(n, c) == "") & costly].to_list()
-
-    if stranded:
-        raise ValueError(
-            f"Cost-bearing assets on a bus without a country, their cost falls "
-            f"outside every country of the mga split: {stranded}"
-        )
+    check_stranded_costs(n)
 
 
 if __name__ == "__main__":
