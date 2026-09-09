@@ -130,8 +130,9 @@ def objective_premium(
     Read off whatever the objective is built from, the way `set_mga_objective` builds
     it: the costs and the emissions of the country for the objectives named after them,
     see `COST_OBJECTIVES` and `CO2_OBJECTIVES`, and the carrier weights of the mga
-    config for the rest, see `weighted_feature_contributions`. Nothing on a range run,
-    whose objective is the cost itself.
+    config for the rest, see `weighted_feature_contributions`, on the capacities the
+    run decided on alone, the rest of the fleet standing outside the objective. Nothing
+    on a range run, whose objective is the cost itself.
 
     Parameters
     ----------
@@ -184,6 +185,7 @@ def objective_premium(
                 country,
                 population,
                 parse_measure(alternative_objective) or QUADRATIC,
+                decisions=True,
             ),
         )
         if measures_inequality(feature):

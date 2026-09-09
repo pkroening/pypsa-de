@@ -60,8 +60,7 @@ def inequality_shares(
     what already stands: the land use constraint takes the existing capacity off the
     potential of the extendable asset, so the two add up to the land the region has.
     Whatever is already built is part of the fleet a region carries and is counted with
-    it, unlike in `objective_weights`, where a fixed capacity would only add a constant
-    to a linear objective.
+    it, the way `objective_weights` counts a capacity as it stands.
 
     The vintages a perfect foresight run splits an extendable asset into carry that same
     potential each, the land being theirs together rather than each: the land use

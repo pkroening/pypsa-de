@@ -274,8 +274,9 @@ mga:
     # Land claimed by wind and solar, in km²: the reciprocal of what a square kilometre
     #   hosts, `renewable: <carrier>: capacity_per_sqkm`, restated here with the
     #   onshore wind density of `config.de.yaml` (pypsa-eur: 3 MW/km², 0.3333).
-    #   Rooftop PV claims roofs. Counts what the run decides on, not what stands,
-    #   like the capacities below.
+    #   Rooftop PV claims roofs. Counts what stands,
+    #   existing and built alike, like the capacities below; an objective
+    #   moves what the run decides on.
     land:
       unit: km²
       weights:
@@ -354,8 +355,8 @@ mga:
             p1:
               "H2 Electrolysis": -1
 
-    # What the expansion of a technology costs, the same decisions the capacities
-    # above count, priced. Named here rather than by the family measuring them, and
+    # What the expansion of a technology costs, the decisions behind the capacities
+    # above, priced. Named here rather than by the family measuring them, and
     # borrowing the carriers of the capacity they belong to.
     invest_pv:
       investment: *pv_carriers
