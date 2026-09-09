@@ -75,7 +75,17 @@ def evaluate_features(
     built_in = built_in_features(population, features_config)
     weighted = {feature: carries_weights(spec) for feature, spec in requested.items()}
 
-    unknown = [f for f in requested if not weighted[f] and f not in built_in]
+    # A feature without weights is reserved under the names its family reports it by
+    reported_names = {
+        f: [variant_name(*variant) for variant in feature_variants(f, weighted=False)]
+        for f in requested
+        if not weighted[f]
+    }
+    unknown = [
+        f
+        for f, names in reported_names.items()
+        if any(v not in built_in for v in names)
+    ]
     if unknown:
         raise ValueError(
             f"The features {unknown} carry no weights and none of them is measured by "
@@ -84,7 +94,9 @@ def evaluate_features(
 
     # Every group once, in the order the config asks for it
     measured = {}
-    for group in dict.fromkeys(built_in[f] for f in requested if not weighted[f]):
+    for group in dict.fromkeys(
+        built_in[v] for names in reported_names.values() for v in names
+    ):
         measured |= group(n)
 
     groupers = {}
