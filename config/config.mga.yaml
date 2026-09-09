@@ -56,7 +56,7 @@ co2_constraint: regional
 clustering:
   temporal:
     # Reduction for faster computing
-    resolution_sector: 730seg  # 365*2
+    resolution_sector: 730seg  # 365days * 2segments/day
 
 solving:
   # High to not get killed, low to be queued higher and accounted fewer
