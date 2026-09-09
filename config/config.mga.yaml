@@ -178,8 +178,8 @@ scenario:
   # Land claimed by wind and solar
   # - min-inequality_land_potential_quadratic
   - min-inequality_land_yield_quadratic
-  - min-inequality_land_capita_quadratic
-  - min-inequality_land_industry_quadratic
+  # - min-inequality_land_capita_quadratic
+  # - min-inequality_land_industry_quadratic
   # - min-inequality_land_potential_difference
   # - min-inequality_land_yield_difference
   # - min-inequality_land_capita_difference
