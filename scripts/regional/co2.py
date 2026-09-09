@@ -29,9 +29,10 @@ NATIONAL_CO2_LIMIT: str = "co2_atmosphere_national"
 # The name pypsa-de gives the budget it writes for Germany, so that a country
 # whose budget comes from either side is read the same way downstream
 CO2_LIMIT_PREFIX: str = "co2_limit"
-# A budget row is scaled from t to Mt for the solver, since a right-hand side in the
-# billions slows the barrier down; the multiplier is scaled back after the solve
-CO2_SCALE: float = 1e6
+# A budget row is handed to the solver in kt: a right-hand side in the billions is
+# outside what the solver's tolerances are made for, a factor beyond a thousand pushes
+# the row's coefficients below 1e-5 instead; the multiplier is scaled back after the solve
+CO2_SCALE: float = 1e3
 
 
 def national_co2_limit_name(country: str) -> str:
