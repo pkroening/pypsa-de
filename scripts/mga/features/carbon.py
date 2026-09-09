@@ -14,7 +14,7 @@ import numpy as np
 import pandas as pd
 import pypsa
 
-from scripts.regional.buses import ELECTRICITY_CARRIERS, electricity_buses
+from scripts.regional.buses import electricity_buses, electricity_carriers
 from scripts.regional.components import country_grouper
 
 # More decimals than a float carries, which leaves the statistics unrounded
@@ -63,7 +63,7 @@ def port_injections(n: pypsa.Network) -> pd.DataFrame:
         Snapshots by a ("component", "name", "country") column index
     """
     balance = n.statistics.energy_balance(
-        bus_carrier=ELECTRICITY_CARRIERS,
+        bus_carrier=electricity_carriers(n),
         groupby=["name", "bus"],
         groupby_time=False,
         round=SNAPSHOT_DECIMALS,

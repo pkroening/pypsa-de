@@ -116,6 +116,15 @@ def national_buses(n: pypsa.Network, bus: str, nodes: pd.Index) -> pd.Series:
     return national.where(resolved, bus)
 
 
+def electricity_carriers(n: pypsa.Network) -> list[str]:
+    """
+    The carriers of `ELECTRICITY_CARRIERS` the network holds a bus of, what a
+    statistic is asked for by `bus_carrier`: pypsa refuses a carrier no bus carries,
+    and a network without a distribution grid carries no low voltage.
+    """
+    return [c for c in ELECTRICITY_CARRIERS if c in n.buses["carrier"].values]
+
+
 def electricity_buses(n: pypsa.Network) -> pd.Index:
     """
     Get the buses making up the national electricity pools.
