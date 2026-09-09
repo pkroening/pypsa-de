@@ -12,6 +12,11 @@ support that makes a profit maximising investor choose the alternative by itself
 what is left over is what scarcity earns. Finke, Weber and Bertsch (2026),
 https://doi.org/10.1016/j.ejor.2026.03.032.
 
+A range run minimises the cost itself under a range on how evenly a quantity is spread,
+see `constrain_inequality_range`, so its assets face no premium: what holding the
+regions together costs or earns them is the rent of the range rows, and stays in the
+surplus.
+
 Revenue is read off the nodal prices of the run and the premium off the weights of its
 objective function, both of them multipliers of that objective rather than money. They
 are divided by the multiplier of the near optimal cost row, see `near_optimal_mu`, which
@@ -36,6 +41,7 @@ from scripts.mga.naming import (
     parse_measure,
     parse_mga_wildcard,
     parse_optimization_sense,
+    parse_range,
 )
 from scripts.mga.nearoptimal import near_optimal_mu, objective_scale
 from scripts.mga.population import read_population
@@ -124,7 +130,8 @@ def objective_premium(
     Read off whatever the objective is built from, the way `set_mga_objective` builds
     it: the costs and the emissions of the country for the objectives named after them,
     see `COST_OBJECTIVES` and `CO2_OBJECTIVES`, and the carrier weights of the mga
-    config for the rest, see `weighted_feature_contributions`.
+    config for the rest, see `weighted_feature_contributions`. Nothing on a range run,
+    whose objective is the cost itself.
 
     Parameters
     ----------
@@ -147,7 +154,7 @@ def objective_premium(
     pd.Series
         Premium per component class, country and carrier
     """
-    if not alternative_objective:
+    if not alternative_objective or parse_range(alternative_objective) is not None:
         return no_contributions()
 
     feature = parse_feature(alternative_objective)
