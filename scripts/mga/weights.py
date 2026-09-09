@@ -59,6 +59,29 @@ def full_load_hours(
     return 8760 * (pu * weightings).sum() / weightings.sum()
 
 
+def constant_port_efficiency(
+    n: pypsa.Network, component: str, port: str, names: pd.Index
+) -> pd.Series:
+    """
+    The efficiency of a port, per asset, one constant over the snapshots. Refused
+    where it varies, as a heat pump's does: no constant multiple of the flow the
+    model decides on stands for that port then.
+    """
+    efficiency = port_efficiency(n, component, port, dynamic=True)
+    if isinstance(efficiency, pd.DataFrame):
+        efficiency = efficiency[names]
+        varying = efficiency.columns[efficiency.nunique() > 1]
+        if not varying.empty:
+            raise NotImplementedError(
+                f"The efficiency of {sorted(varying)} at port {port} varies over the "
+                "snapshots, so their flow there is no constant multiple of the flow "
+                "the model decides on."
+            )
+        efficiency = efficiency.iloc[0]
+
+    return efficiency[names]
+
+
 def port_weights(
     n: pypsa.Network, component: str, attr: str, w: pd.Series
 ) -> tuple[str, pd.Series]:
@@ -66,32 +89,21 @@ def port_weights(
     Move a weight on the flow at a port, "p1" say, over to the variable that flow
     follows, `Link-p` or `Line-s`, scaled by the efficiency of the port: `p1 =
     -efficiency * p`, so a feature is about what a converter delivers, every vintage
-    by its own efficiency. Refused where the efficiency varies over the snapshots,
-    as a heat pump's does; the variable itself is to be weighted then. An attribute
-    that is no port is returned unchanged.
+    by its own efficiency, see `constant_port_efficiency`; the variable itself is to
+    be weighted where that varies. An attribute that is no port is returned unchanged.
     """
     base = attr.rstrip("0123456789")
     port = attr[len(base) :]
     if not port or port not in n.components[component].ports:
         return attr, w
 
-    efficiency = port_efficiency(n, component, port, dynamic=True)
-    if isinstance(efficiency, pd.DataFrame):
-        efficiency = efficiency[w.index]
-        varying = efficiency.columns[efficiency.nunique() > 1]
-        if not varying.empty:
-            raise NotImplementedError(
-                f"The efficiency of {sorted(varying)} varies over the snapshots, so "
-                f"their {attr} is no constant multiple of the flow the model decides "
-                f"on. Weight {base} instead."
-            )
-        efficiency = efficiency.iloc[0]
+    efficiency = constant_port_efficiency(n, component, port, w.index)
 
     # A passive branch names its ports after the power flowing over it rather than
     # after its variable, see `solved_values`
     variable = "s" if component in n.passive_branch_components else base
 
-    return variable, -w * efficiency[w.index].to_numpy()
+    return variable, -w * efficiency.to_numpy()
 
 
 def solved_values(

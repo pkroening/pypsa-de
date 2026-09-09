@@ -18,7 +18,11 @@ import pypsa
 
 from scripts.mga.labels import TOTAL
 from scripts.mga.nearoptimal import near_optimal_country, near_optimal_mu
-from scripts.regional.buses import ELECTRICITY_CARRIERS, electricity_buses
+from scripts.regional.buses import (
+    ELECTRICITY_CARRIERS,
+    electricity_buses,
+    electricity_carriers,
+)
 from scripts.regional.components import country_grouper, get_cross_border_components
 
 logger = logging.getLogger(__name__)
@@ -147,7 +151,7 @@ def price_features(n: pypsa.Network) -> dict[str, pd.Series]:
     """
     consumers = {
         "components": ["Load"],
-        "bus_carrier": ELECTRICITY_CARRIERS,
+        "bus_carrier": electricity_carriers(n),
         "groupby": country_grouper,
         "aggregate_across_components": True,
     }
