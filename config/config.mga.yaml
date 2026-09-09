@@ -209,8 +209,8 @@ scenario:
   # Land claimed by wind and solar
   # - min-inequality_land_potential_quadratic
   - min-inequality_land_yield_quadratic
-  - min-inequality_land_capita_quadratic
-  - min-inequality_land_industry_quadratic
+  # - min-inequality_land_capita_quadratic
+  # - min-inequality_land_industry_quadratic
   # - min-inequality_land_potential_difference
   # - min-inequality_land_yield_difference
   # - min-inequality_land_capita_difference
@@ -232,7 +232,7 @@ scenario:
   # - min-imports_PE_gross
   - min-imports_PE_net_carrier
   - min-imports_PE_fossil_net_carrier
-  # - min-imports_PE_electricity_net_carrier
+  - min-imports_PE_electricity_net_carrier
   # - min-imports_PE_synfuel_net_carrier
 
 

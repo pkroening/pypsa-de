@@ -52,7 +52,7 @@ from scripts._helpers import (
 )
 from scripts.mga.foreign import fix_foreign_countries
 from scripts.mga.nearoptimal import unscale_constraint_duals
-from scripts.regional.co2 import add_national_co2_limits
+from scripts.regional.co2 import add_national_co2_limits, unscale_national_co2_duals
 
 logger = logging.getLogger(__name__)
 
@@ -1587,6 +1587,7 @@ if __name__ == "__main__":
             )
 
     logger.info(f"Maximum memory usage: {mem.mem_usage}")
+    unscale_national_co2_duals(n)
 
     # Check results
     if not rolling_horizon:
