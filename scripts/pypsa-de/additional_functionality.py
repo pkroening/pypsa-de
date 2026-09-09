@@ -6,6 +6,7 @@ import pandas as pd
 from xarray import DataArray
 
 from scripts.prepare_sector_network import determine_emission_sectors
+from scripts.regional.co2 import CO2_SCALE
 
 logger = logging.getLogger(__name__)
 
@@ -506,7 +507,7 @@ def add_national_co2_budgets(n, snakemake, national_co2_budgets, investment_year
         )
 
         if f"GlobalConstraint-{cname}" in n.model.constraints:
-            n.model.constraints[f"GlobalConstraint-{cname}"].rhs = limit
+            n.model.constraints[f"GlobalConstraint-{cname}"].rhs = limit / CO2_SCALE
             n.global_constraints.loc[cname, "constant"] = limit
             continue
 
