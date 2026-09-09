@@ -134,6 +134,9 @@ scenario:
   - min-co2_emissions   # National (Scope 1)
   # - min-co2_emissions_total   # EU (whole network)
 
+  # Land (weights -> features)
+  - min-land
+
   # Capacities (weights -> features)
   - min-capac_pv
   - min-capac_wind_on
@@ -145,9 +148,6 @@ scenario:
   - max-usage_wind_on
   - max-usage_wind_off
   - max-usage_H2_El
-
-  # Land (weights -> features)
-  - min-land
 
   # Regional inequality (weights -> features)
   #   min-inequality_{quantity}_{denominator}_{quadratic|difference|R{range}}
@@ -183,8 +183,8 @@ scenario:
   # Onshore wind
   # - min-inequality_wind_potential_quadratic # potential understated
   - min-inequality_wind_yield_quadratic
-  - min-inequality_wind_capita_quadratic
-  - min-inequality_wind_industry_quadratic
+  # - min-inequality_wind_capita_quadratic
+  # - min-inequality_wind_industry_quadratic
   # - min-inequality_wind_potential_difference
   # - min-inequality_wind_yield_difference
   # - min-inequality_wind_capita_difference
@@ -195,7 +195,7 @@ scenario:
 
   # # Solar
   # - min-inequality_solar_potential_quadratic
-  # - min-inequality_solar_yield_quadratic
+  - min-inequality_solar_yield_quadratic
   # - min-inequality_solar_capita_quadratic
   # - min-inequality_solar_industry_quadratic
   # - min-inequality_solar_potential_difference
@@ -231,7 +231,7 @@ scenario:
   # Primary energy (PE)
   # - min-imports_PE_gross
   - min-imports_PE_net_carrier
-  # - min-imports_PE_fossil_net_carrier
+  - min-imports_PE_fossil_net_carrier
   # - min-imports_PE_electricity_net_carrier
   # - min-imports_PE_synfuel_net_carrier
 
