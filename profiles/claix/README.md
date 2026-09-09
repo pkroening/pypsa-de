@@ -11,12 +11,15 @@ Run it on a login node inside `tmux`, so that it survives the SSH session:
 
 ```sh
 tmux new -s study
-cd $WORK/<checkout>
-pixi run --frozen -e dev snakemake all --profile profiles/claix
+pixi run --frozen -e dev snakemake --profile profiles/claix
 ```
 
-Detach with `Ctrl-b d`. The session lives on the login node it was started on, so
-note its hostname and reattach there with `tmux attach -t study`.
+Detach: `Ctrl-b d`
+
+Reattach:
+```
+tmux attach -t study
+``` 
 
 The [login-node limits](https://help.itc.rwth-aachen.de/en/service/rhr4fjjutttf/article/0a23d513f31b4cf1849986aaed475789/)
 are 4 cores per user, a kill for processes with significant CPU use over 20 minutes,
