@@ -618,6 +618,7 @@ existing_capacities:
   - coal
   - oil
   - uranium
+  phase_outs: []
 
 # docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#sector_cf
 sector:
@@ -1377,6 +1378,9 @@ data:
     version: latest
   swiss_energy_balances:
     source: primary
+    version: latest
+  tabula_calculator:
+    source: archive
     version: latest
   synthetic_electricity_demand:
     source: primary

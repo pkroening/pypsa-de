@@ -1304,6 +1304,26 @@
             }
           }
         },
+        "tabula_calculator": {
+          "description": "Configuration for a single data source.",
+          "properties": {
+            "source": {
+              "default": "archive",
+              "description": "Source of the data. 'archive' retrieves pre-built data, 'primary' retrieves from primary source.",
+              "enum": [
+                "archive",
+                "primary",
+                "build"
+              ],
+              "type": "string"
+            },
+            "version": {
+              "default": "latest",
+              "description": "Version of the data to use. Uses the specific 'version' for the selected 'source' or the dataset tagged 'latest' for this source.",
+              "type": "string"
+            }
+          }
+        },
         "synthetic_electricity_demand": {
           "description": "Configuration for a single data source.",
           "properties": {
@@ -2425,6 +2445,38 @@
           "description": "List of conventional power plants to include in the sectoral network.",
           "items": {
             "type": "string"
+          },
+          "type": "array"
+        },
+        "phase_outs": {
+          "description": "National policy phase-outs capping the lifetime of conventional assets by carrier and country. Applied under perfect foresight, where all periods are solved at once; a myopic pathway retires assets through the brownfield of each horizon instead.",
+          "items": {
+            "description": "A national policy phase-out of conventional assets.",
+            "properties": {
+              "carriers": {
+                "description": "Carriers (e.g. nuclear, coal, lignite) subject to the phase-out.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "countries": {
+                "description": "Two-letter country codes to which the phase-out applies.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "year": {
+                "description": "Year by which the listed carriers are fully phased out.",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "carriers",
+              "countries",
+              "year"
+            ]
           },
           "type": "array"
         }
@@ -7403,6 +7455,34 @@
         }
       }
     },
+    "_PhaseOutConfig": {
+      "description": "A national policy phase-out of conventional assets.",
+      "properties": {
+        "carriers": {
+          "description": "Carriers (e.g. nuclear, coal, lignite) subject to the phase-out.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "countries": {
+          "description": "Two-letter country codes to which the phase-out applies.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "year": {
+          "description": "Year by which the listed carriers are fully phased out.",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "carriers",
+        "countries",
+        "year"
+      ]
+    },
     "_PostDiscretizationConfig": {
       "description": "Configuration for `solving.options.post_discretization` settings.",
       "properties": {
@@ -10673,6 +10753,38 @@
             "type": "string"
           },
           "type": "array"
+        },
+        "phase_outs": {
+          "description": "National policy phase-outs capping the lifetime of conventional assets by carrier and country. Applied under perfect foresight, where all periods are solved at once; a myopic pathway retires assets through the brownfield of each horizon instead.",
+          "items": {
+            "description": "A national policy phase-out of conventional assets.",
+            "properties": {
+              "carriers": {
+                "description": "Carriers (e.g. nuclear, coal, lignite) subject to the phase-out.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "countries": {
+                "description": "Two-letter country codes to which the phase-out applies.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "year": {
+                "description": "Year by which the listed carriers are fully phased out.",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "carriers",
+              "countries",
+              "year"
+            ]
+          },
+          "type": "array"
         }
       }
     },
@@ -13202,6 +13314,26 @@
           }
         },
         "swiss_energy_balances": {
+          "description": "Configuration for a single data source.",
+          "properties": {
+            "source": {
+              "default": "archive",
+              "description": "Source of the data. 'archive' retrieves pre-built data, 'primary' retrieves from primary source.",
+              "enum": [
+                "archive",
+                "primary",
+                "build"
+              ],
+              "type": "string"
+            },
+            "version": {
+              "default": "latest",
+              "description": "Version of the data to use. Uses the specific 'version' for the selected 'source' or the dataset tagged 'latest' for this source.",
+              "type": "string"
+            }
+          }
+        },
+        "tabula_calculator": {
           "description": "Configuration for a single data source.",
           "properties": {
             "source": {
