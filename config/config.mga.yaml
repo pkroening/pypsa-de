@@ -118,8 +118,8 @@ sector:
 scenario:
   # The KSG milestones: -65% in 2030, -88% in 2040, net zero in 2045
   planning_horizons:
-  - 2025
   - 2030
+  - 2035
   - 2040
   - 2045
 
