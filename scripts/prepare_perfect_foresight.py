@@ -365,6 +365,41 @@ def adjust_stores(n: pypsa.Network) -> None:
     n.stores["e_initial_per_period"] = n.stores.carrier.isin(per_period)
 
 
+def apply_phase_outs(
+    n: pypsa.Network, phase_outs: list[dict], horizons: list[int]
+) -> None:
+    """
+    Cap conventional asset lifetimes to enforce national policy phase-outs.
+
+    For each phase-out rule, assets of the listed carriers located in the listed
+    countries that would otherwise operate beyond the phase-out year have their
+    lifetime shortened so they retire by that year. Assets retired before the
+    first planning horizon are removed. Applies to both generators
+    (electricity-only) and links (sector-coupled).
+    """
+
+    def cap_lifetimes(static: pd.DataFrame, bus: str) -> None:
+        for rule in phase_outs:
+            country = static[bus].str[:2]
+            in_scope = static.carrier.isin(rule["carriers"]) & country.isin(
+                rule["countries"]
+            )
+            retires_late = static.build_year + static.lifetime > rule["year"]
+            assets = static.index[in_scope & retires_late]
+            static.loc[assets, "lifetime"] = (
+                rule["year"] - static.loc[assets, "build_year"]
+            ).astype(float)
+
+    cap_lifetimes(n.generators, "bus")
+    cap_lifetimes(n.links, "bus1")
+
+    for component, static in [("Generator", n.generators), ("Link", n.links)]:
+        retired = static.index[static.build_year + static.lifetime < horizons[0]]
+        if not retired.empty:
+            logger.info(f"Removing {len(retired)} {component}s retired by a phase-out")
+            n.remove(component, retired)
+
+
 def update_heat_pump_efficiency(n: pypsa.Network, years: list[int]) -> None:
     """
     Give every heat pump the COP of the period it runs in.
@@ -435,6 +470,8 @@ if __name__ == "__main__":
 
     # adjust stores to multi period investment
     adjust_stores(n)
+
+    apply_phase_outs(n, snakemake.params.phase_outs, years)
 
     # update heat pump efficiency
     update_heat_pump_efficiency(n=n, years=years)

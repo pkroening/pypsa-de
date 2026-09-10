@@ -618,6 +618,7 @@ existing_capacities:
   - coal
   - oil
   - uranium
+  phase_outs: []
 
 # docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#sector_cf
 sector:

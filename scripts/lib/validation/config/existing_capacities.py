@@ -13,6 +13,20 @@ from pydantic import Field
 from scripts.lib.validation.config._base import ConfigModel
 
 
+class _PhaseOutConfig(ConfigModel):
+    """A national policy phase-out of conventional assets."""
+
+    carriers: list[str] = Field(
+        description="Carriers (e.g. nuclear, coal, lignite) subject to the phase-out.",
+    )
+    countries: list[str] = Field(
+        description="Two-letter country codes to which the phase-out applies.",
+    )
+    year: int = Field(
+        description="Year by which the listed carriers are fully phased out.",
+    )
+
+
 class ExistingCapacitiesConfig(ConfigModel):
     """Configuration for `existing_capacities` settings."""
 
@@ -68,4 +82,8 @@ class ExistingCapacitiesConfig(ConfigModel):
     conventional_carriers: list[str] = Field(
         default_factory=lambda: ["lignite", "coal", "oil", "uranium"],
         description="List of conventional power plants to include in the sectoral network.",
+    )
+    phase_outs: list[_PhaseOutConfig] = Field(
+        default_factory=list,
+        description="National policy phase-outs capping the lifetime of conventional assets by carrier and country. Applied under perfect foresight, where all periods are solved at once; a myopic pathway retires assets through the brownfield of each horizon instead.",
     )
