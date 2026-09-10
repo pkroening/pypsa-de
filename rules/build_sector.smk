@@ -1755,6 +1755,7 @@ rule prepare_sector_network:
         time_resolution=config_provider("clustering", "temporal", "resolution_sector"),
         co2_budget=config_provider("co2_budget"),
         co2_constraint=config_provider("co2_constraint", default="none"),
+        focus_country=config_provider("focus_country", default=None),
         conventional_carriers=config_provider(
             "existing_capacities", "conventional_carriers"
         ),

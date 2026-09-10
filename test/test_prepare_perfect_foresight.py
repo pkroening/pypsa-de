@@ -8,7 +8,8 @@ Tests for scripts/prepare_perfect_foresight.py.
 import pypsa
 import pytest
 
-from scripts.prepare_perfect_foresight import apply_phase_outs
+from scripts.add_existing_baseyear import add_build_year_to_new_assets
+from scripts.prepare_perfect_foresight import adjust_electricity_grid, apply_phase_outs
 
 HORIZONS = [2030, 2040, 2050]
 
@@ -80,3 +81,74 @@ def test_no_rules_change_nothing(network):
     apply_phase_outs(network, [], HORIZONS)
 
     assert network.links.equals(links)
+
+
+@pytest.fixture
+def grid() -> pypsa.Network:
+    """One expandable line and three DC links: existing, a project built, one to come."""
+    n = pypsa.Network()
+    n.add("Bus", ["DE0 0", "DE0 1"])
+    n.add(
+        "Line",
+        "0",
+        bus0="DE0 0",
+        bus1="DE0 1",
+        s_nom=1000.0,
+        s_nom_max=3000.0,
+        s_nom_extendable=True,
+        x=0.1,
+        length=100.0,
+    )
+    n.add(
+        "Link",
+        ["existing", "built", "planned"],
+        bus0="DE0 0",
+        bus1="DE0 1",
+        carrier="DC",
+        p_nom=[500.0, 700.0, 700.0],
+        p_nom_min=[500.0, 700.0, 700.0],
+        p_nom_extendable=True,
+        build_year=[0, 2020, 2040],
+    )
+    return n
+
+
+def test_the_line_and_the_dc_links_built_by_the_year_become_its_vintage(grid):
+    adjust_electricity_grid(grid, 2035, HORIZONS)
+    add_build_year_to_new_assets(grid, 2035)
+
+    assert grid.lines.empty
+    vintage = grid.links.loc[["0-2035", "existing-2035", "built-2035"]]
+    assert (vintage.p_nom == 0).all()
+    assert (vintage.p_nom_min == 0).all()
+    assert (vintage.build_year == 2035).all()
+    assert (vintage.lifetime == 100).all()
+    assert vintage.p_nom_extendable.all()
+
+
+def test_a_project_not_built_yet_arrives_at_its_capacity(grid):
+    adjust_electricity_grid(grid, 2035, HORIZONS)
+    add_build_year_to_new_assets(grid, 2035)
+
+    planned = grid.links.loc["planned"]
+    assert planned.build_year == 2040
+    assert planned.p_nom == 700.0
+    assert not planned.p_nom_extendable
+
+
+def test_the_base_year_vintage_keeps_its_capacity(grid):
+    adjust_electricity_grid(grid, 2025, HORIZONS)
+    add_build_year_to_new_assets(grid, 2025)
+
+    assert grid.links.at["0-2025", "p_nom"] == 1000.0
+    assert grid.links.at["existing-2025", "p_nom_min"] == 500.0
+    assert grid.links.at["built-2025", "p_nom_min"] == 700.0
+
+
+def test_a_grid_that_is_not_expanded_keeps_its_lines(grid):
+    grid.lines["s_nom_extendable"] = False
+
+    adjust_electricity_grid(grid, 2035, HORIZONS)
+
+    assert list(grid.lines.index) == ["0"]
+    assert grid.links.p_nom_extendable.all()

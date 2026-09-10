@@ -325,6 +325,35 @@ def add_carbon_constraint(n: pypsa.Network, snapshots: pd.DatetimeIndex) -> None
             n.model.add_constraints(lhs <= rhs, name=f"GlobalConstraint-{name}")
 
 
+def add_transmission_extension_limit(n: pypsa.Network) -> None:
+    """
+    Hold the vintages of a transmission corridor together to what it may grow by.
+
+    Under perfect foresight a corridor that can expand is one DC link per period,
+    each bounded by the extension the corridor is allowed, so that together they
+    could add it once per period. Cap what they add together at it, as a myopic
+    pathway is capped.
+    """
+    links = n.links.query("carrier == 'DC' and p_nom_extendable")
+    corridor = pd.Series(
+        [name.removesuffix(f"-{year}") for name, year in links.build_year.items()],
+        index=links.index,
+        name="corridor",
+    )
+    extension = (links.p_nom_max - links.p_nom_min).groupby(corridor).min()
+    extension = extension[np.isfinite(extension)]
+    links = links[corridor.isin(extension.index)]
+    corridor = corridor[links.index]
+    if links.empty:
+        return
+    logger.info("Adding transmission extension limit over the vintages of a corridor")
+
+    p_nom = n.model["Link-p_nom"].loc[links.index]
+    lhs = p_nom.groupby(corridor).sum()
+    rhs = links.p_nom_min.groupby(corridor).sum() + extension
+    n.model.add_constraints(lhs <= xr.DataArray(rhs), name="Link-corridor-extension")
+
+
 def add_max_growth(n: pypsa.Network, opts: dict) -> None:
     """
     Add maximum growth rates for different carriers.
@@ -1264,6 +1293,7 @@ def extra_functionality(
     add_pipe_retrofit_constraint(n)
     if n._multi_invest:
         add_carbon_constraint(n, snapshots)
+        add_transmission_extension_limit(n)
     else:
         add_co2_atmosphere_constraint(n, snapshots)
 

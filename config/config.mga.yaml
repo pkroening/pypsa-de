@@ -47,7 +47,11 @@ focus_country: DE
 #   none     - one limit on the emissions of all countries together
 #   regional - one limit per country, each on the same share of its own 1990 emissions,
 #              so that abatement cannot be shifted abroad
-co2_constraint: regional
+#   focus    - one limit on the focus country and one on the other countries together:
+#              abatement cannot be shifted out of the focus country, while the
+#              neighbours meet the shared trajectory where it is cheapest among them
+#              rather than each on the average of all
+co2_constraint: focus
 
 clustering:
   temporal:
