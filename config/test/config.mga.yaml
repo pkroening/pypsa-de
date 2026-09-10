@@ -9,8 +9,8 @@ run:
 foresight: perfect
 
 snapshots:
-  start: "2013-03-01"
-  end: "2013-03-08"
+  start: "2013-01-01"
+  end: "2013-12-31"
 
 clustering:
   temporal:
