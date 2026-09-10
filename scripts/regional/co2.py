@@ -12,6 +12,8 @@ the producing country and read national targets under a common one the same way.
 """
 
 import logging
+import operator
+from functools import reduce
 
 import pypsa
 from linopy import LinearExpression
@@ -29,6 +31,8 @@ NATIONAL_CO2_LIMIT: str = "co2_atmosphere_national"
 # The name pypsa-de gives the budget it writes for Germany, so that a country
 # whose budget comes from either side is read the same way downstream
 CO2_LIMIT_PREFIX: str = "co2_limit"
+# The budget every country without one of its own shares, see `add_co2limit`
+FOREIGN_CO2_LIMIT: str = "foreign"
 # A budget row is handed to the solver in kt: a right-hand side in the billions is
 # outside what the solver's tolerances are made for, a factor beyond a thousand pushes
 # the row's coefficients below 1e-5 instead; the multiplier is scaled back after the solve
@@ -92,8 +96,10 @@ def add_national_co2_limits(n: pypsa.Network) -> None:
     abatement lands wherever it is cheapest and what a country saves frees the same for
     its neighbours, under one each it happens where the emissions are. The budgets are
     written per country by `add_co2limit`, so this is a no-op under the network-wide
-    limit. Under perfect foresight a budget belongs to the period
-    `prepare_perfect_foresight` appended to its name and bounds that period alone.
+    limit. A budget named `co2_limit-foreign` bounds every country without one of its
+    own together, the focus country keeping its own under `co2_constraint: focus`.
+    Under perfect foresight a budget belongs to the period `prepare_perfect_foresight`
+    appended to its name and bounds that period alone.
     """
     glcs = n.global_constraints[n.global_constraints["type"] == NATIONAL_CO2_LIMIT]
     if glcs.empty:
@@ -110,17 +116,32 @@ def add_national_co2_limits(n: pypsa.Network) -> None:
             "asset belongs to a country."
         )
 
-    for name, glc in glcs.iterrows():
+    def budget_of(name: str, period) -> str:
         country = name.removeprefix(f"{CO2_LIMIT_PREFIX}-")
-        period = glc["investment_period"]
         if n.has_investment_periods:
             country = country.removesuffix(f"-{int(period)}")
+        return country
 
-        if country not in emissions:
+    own = {budget_of(name, glc["investment_period"]) for name, glc in glcs.iterrows()}
+    foreign = [country for country in emissions if country not in own]
+
+    for name, glc in glcs.iterrows():
+        period = glc["investment_period"]
+        country = budget_of(name, period)
+
+        if country == FOREIGN_CO2_LIMIT:
+            if not foreign:
+                logger.warning(
+                    "No country without a CO2 budget, the shared one is unused."
+                )
+                continue
+            lhs = reduce(operator.add, (emissions[c] for c in foreign))
+        elif country not in emissions:
             logger.warning(f"No emitting asset in {country}, its CO2 budget is unused.")
             continue
+        else:
+            lhs = emissions[country]
 
-        lhs = emissions[country]
         if n.has_investment_periods:
             lhs = lhs.sel(period=int(period))
 

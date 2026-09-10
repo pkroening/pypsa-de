@@ -41,7 +41,11 @@ from scripts.build_transport_demand import transport_degree_factor
 from scripts.definitions.heat_sector import HeatSector
 from scripts.definitions.heat_system import HeatSystem
 from scripts.prepare_network import maybe_adjust_costs_and_potentials
-from scripts.regional.co2 import NATIONAL_CO2_LIMIT, national_co2_limit_name
+from scripts.regional.co2 import (
+    FOREIGN_CO2_LIMIT,
+    NATIONAL_CO2_LIMIT,
+    national_co2_limit_name,
+)
 
 spatial = SimpleNamespace()
 logger = logging.getLogger(__name__)
@@ -1323,7 +1327,16 @@ def add_dac(n, costs, spatial):
     )
 
 
-def add_co2limit(n, options, co2_totals_file, countries, nyears, limit, regional=False):
+def add_co2limit(
+    n,
+    options,
+    co2_totals_file,
+    countries,
+    nyears,
+    limit,
+    co2_constraint="none",
+    focus_country=None,
+):
     """
     Add a global CO2 emissions constraint to the network.
 
@@ -1342,8 +1355,13 @@ def add_co2limit(n, options, co2_totals_file, countries, nyears, limit, regional
         Number of years for the CO2 budget, by default 1.0
     limit : float, optional
         CO2 limit as a fraction of 1990 levels
-    regional : bool, optional
-        Add one limit per country, each on the same share of its own 1990 emissions
+    co2_constraint : str, optional
+        How the budget is applied: `none`, one limit on all countries together;
+        `regional`, one per country, each on the same share of its own 1990
+        emissions; `focus`, one on `focus_country` and one on the other countries
+        together
+    focus_country : str, optional
+        The country holding a budget of its own under `focus`
 
     Returns
     -------
@@ -1372,7 +1390,26 @@ def add_co2limit(n, options, co2_totals_file, countries, nyears, limit, regional
 
     co2_limit *= limit * nyears
 
-    if regional:
+    if co2_constraint == "focus":
+        foreign = co2_limit.drop(focus_country)
+        logger.info(
+            f"Splitting the CO2 budget between {focus_country} and the "
+            f"{len(foreign)} other countries together"
+        )
+        n.add(
+            "GlobalConstraint",
+            [
+                national_co2_limit_name(focus_country),
+                national_co2_limit_name(FOREIGN_CO2_LIMIT),
+            ],
+            carrier_attribute="co2_emissions",
+            sense="<=",
+            type=NATIONAL_CO2_LIMIT,
+            constant=[co2_limit[focus_country], foreign.sum()],
+        )
+        return
+
+    if co2_constraint == "regional":
         logger.info(f"Splitting the CO2 budget over {len(co2_limit)} countries")
         n.add(
             "GlobalConstraint",
@@ -6699,7 +6736,8 @@ if __name__ == "__main__":
         snakemake.params.countries,
         nyears,
         limit,
-        regional=snakemake.params.co2_constraint == "regional",
+        co2_constraint=snakemake.params.co2_constraint,
+        focus_country=snakemake.params.focus_country,
     )
 
     maxext = snakemake.params["lines"]["max_extension"]
