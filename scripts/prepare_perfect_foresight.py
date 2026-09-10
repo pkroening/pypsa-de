@@ -143,6 +143,9 @@ def adjust_electricity_grid(n: pypsa.Network, year: int, years: list[int]) -> No
         n.links.loc[vintage, "build_year"] = 0
         n.links.loc[dc.index.difference(vintage), "p_nom_extendable"] = False
         if year > min(years):
+            # a later vintage starts empty and may add what the corridor may grow by;
+            # `add_transmission_extension_limit` holds the vintages together to it
+            n.links.loc[vintage, "p_nom_max"] -= n.links.loc[vintage, "p_nom"]
             n.links.loc[vintage, ["p_nom", "p_nom_min"]] = 0
 
 
