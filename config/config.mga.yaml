@@ -65,7 +65,7 @@ solving:
   # more each, so 44 cores of c23mm, a fifth over the peak, and a day, since a barrier
   # cut off at the limit leaves nothing behind and only the hours used are billed; the
   # threads below match the cores the memory blocks anyway
-  mem_mb: 230000
+  mem_mb: 250000
   runtime: 8h
   options:
     # Would perturb the near-optimal cost rows, and not by the same draw on both
@@ -76,7 +76,7 @@ solving:
     options: "gurobi-default"
   solver_options:
     "gurobi-default":
-      threads: 44
+      threads: 58
       # increase speed by loosening tolerances, costs precision (duals -> el. price)
       BarConvTol: 1.0e-4
       # keep default: `reduced_cost_tolerance` clips the cost regularisation by it
@@ -116,10 +116,10 @@ scenario:
   - 2040
   - 2045
 
-  slack:
-  - 0.025
-  - 0.050
-  - 0.100
+  # slack:
+  # - 0.025
+  # - 0.050
+  # - 0.100
 
   alternative_objectives:
   # Costs
