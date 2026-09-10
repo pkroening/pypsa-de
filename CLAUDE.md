@@ -182,9 +182,15 @@ its own scenario management, both of which the thesis run inherits:
   `modify_brownfield.py` imports the ones it runs, and `prepared_network` in
   `rules/common.smk` is where the variants come together, `..._modified.nc`.
 - The perfect chain enters `prepare_perfect_foresight` from the brownfield of its base
-  year alone, so the fleet half does not reach it yet: over a pathway solved at once the
-  coal ban wants a lifetime rather than a removal, the must-run a time series over the
-  period it belongs to, and the transmission hand-over is myopic-only.
+  year alone, and `modify_perfect` writes the fleet half against the periods of the
+  pathway it returns, `..._brownfield_all_years_final.nc`: the coal and nuclear bans
+  as lifetimes, which `get_active_assets` reads per period, from the same
+  `coal_generation_ban` and `nuclear_generation_ban` as the myopic chain. The shared
+  `existing_capacities.phase_outs` of `prepare_perfect_foresight` does the same and
+  stays empty here, so that a ban year is written once. The rest of the fleet half does
+  not reach the pathway yet: the must-run wants a time series over the period it
+  belongs to, and the old boiler profiles, the retrofit, the NEP offshore forcing,
+  `scale_capacity` and the transmission hand-over are myopic-only.
 - `unravel_carbonaceous_fuels` and `unravel_gasbus` stand down under
   `sector.regionalise_eu_buses`, since the regionalisation gives every country the
   commodity chain they build for Germany. The split of renewable off fossil oil and gas
