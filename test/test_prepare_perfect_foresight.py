@@ -113,12 +113,12 @@ def grid() -> pypsa.Network:
     return n
 
 
-def test_the_line_and_the_dc_links_built_by_the_year_become_its_vintage(grid):
+def test_the_line_and_the_existing_dc_link_become_the_vintage_of_the_year(grid):
     adjust_electricity_grid(grid, 2035, HORIZONS)
     add_build_year_to_new_assets(grid, 2035)
 
     assert grid.lines.empty
-    vintage = grid.links.loc[["0-2035", "existing-2035", "built-2035"]]
+    vintage = grid.links.loc[["0-2035", "existing-2035"]]
     assert (vintage.p_nom == 0).all()
     assert (vintage.p_nom_min == 0).all()
     assert (vintage.build_year == 2035).all()
@@ -126,14 +126,14 @@ def test_the_line_and_the_dc_links_built_by_the_year_become_its_vintage(grid):
     assert vintage.p_nom_extendable.all()
 
 
-def test_a_project_not_built_yet_arrives_at_its_capacity(grid):
+def test_a_project_stays_at_its_planned_capacity(grid):
     adjust_electricity_grid(grid, 2035, HORIZONS)
     add_build_year_to_new_assets(grid, 2035)
 
-    planned = grid.links.loc["planned"]
-    assert planned.build_year == 2040
-    assert planned.p_nom == 700.0
-    assert not planned.p_nom_extendable
+    projects = grid.links.loc[["built", "planned"]]
+    assert list(projects.build_year) == [2020, 2040]
+    assert (projects.p_nom == 700.0).all()
+    assert not projects.p_nom_extendable.any()
 
 
 def test_the_base_year_vintage_keeps_its_capacity(grid):
@@ -142,7 +142,7 @@ def test_the_base_year_vintage_keeps_its_capacity(grid):
 
     assert grid.links.at["0-2025", "p_nom"] == 1000.0
     assert grid.links.at["existing-2025", "p_nom_min"] == 500.0
-    assert grid.links.at["built-2025", "p_nom_min"] == 700.0
+    assert grid.links.at["built", "p_nom_min"] == 700.0
 
 
 def test_a_grid_that_is_not_expanded_keeps_its_lines(grid):
