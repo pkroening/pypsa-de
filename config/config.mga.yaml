@@ -66,7 +66,7 @@ solving:
   # cut off at the limit leaves nothing behind and only the hours used are billed; the
   # threads below match the cores the memory blocks anyway
   mem_mb: 250000
-  runtime: 8h
+  runtime: 24h
   options:
     # Would perturb the near-optimal cost rows, and not by the same draw on both
     # sides: the bound is read off the cost-optimal network, the expression built here
