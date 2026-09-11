@@ -76,7 +76,7 @@ solving:
     options: "gurobi-default"
   solver_options:
     "gurobi-default":
-      threads: 58
+      threads: 32
       # increase speed by loosening tolerances, costs precision (duals -> el. price)
       BarConvTol: 1.0e-4
       # keep default: `reduced_cost_tolerance` clips the cost regularisation by it
