@@ -91,10 +91,9 @@ def adjust_electricity_grid(n: pypsa.Network, year: int, years: list[int]) -> No
     caps them all. An expanded grid therefore trades its AC physics for DC links it
     can vintage, while a grid that is not expanded needs none and keeps its lines.
 
-    A DC link built by the year is the corridor's vintage of the year, a
-    transmission project among them, which `add_build_year_to_new_assets` would
-    otherwise leave out for the build year it carries. A project not built yet
-    arrives at its capacity, and the periods after it expand it.
+    A DC link of today's grid is the corridor's vintage of the year. A transmission
+    project carries its build year and stays at its planned capacity: it arrives in
+    its year and is not expanded, the corridors of today's grid are.
 
     Parameters
     ----------
@@ -138,7 +137,7 @@ def adjust_electricity_grid(n: pypsa.Network, year: int, years: list[int]) -> No
         n.remove("Line", n.lines.index)
 
         dc = n.links[n.links.carrier == "DC"]
-        vintage = dc.index[dc.build_year <= year]
+        vintage = dc.index[dc.build_year == 0]
         n.links.loc[vintage, "lifetime"] = 100
         n.links.loc[vintage, "build_year"] = 0
         n.links.loc[dc.index.difference(vintage), "p_nom_extendable"] = False
