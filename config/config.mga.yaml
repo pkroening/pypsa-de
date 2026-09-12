@@ -115,11 +115,10 @@ scenario:
   - 2040
   - 2045
 
-  # slack:
-  # ! touch base !
-  # - 0.025
-  # - 0.050
-  # - 0.100
+  slack:
+  - 0.025
+  - 0.050
+  - 0.100
 
   alternative_objectives:
   # Costs
@@ -191,7 +190,7 @@ scenario:
 
   # # Solar
   # - min-inequality_solar_potential_quadratic
-  - min-inequality_solar_yield_quadratic
+  # - min-inequality_solar_yield_quadratic
   # - min-inequality_solar_capita_quadratic
   # - min-inequality_solar_industry_quadratic
   # - min-inequality_solar_potential_difference
