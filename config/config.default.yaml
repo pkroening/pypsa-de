@@ -2,23 +2,23 @@
 ---
 # yaml-language-server: $schema=./schema.default.json
 
-# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#version_cf
+# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration.html#version
 version: v2026.08.0
 
-# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#tutorial_cf
+# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration.html#tutorial
 tutorial: false
 
-# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#logging_cf
+# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration.html#logging
 logging:
   level: INFO
   format: "%(levelname)s:%(name)s:%(message)s"
 
-# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#remote_cf
+# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration.html#remote
 remote:
   ssh: ""
   path: ""
 
-# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#run_cf
+# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration.html#run
 run:
   prefix: ""
   name: ""
@@ -32,10 +32,10 @@ run:
   use_shadow_directory: false
   default_target_rule: all
 
-# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#foresight_cf
+# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration.html#foresight
 foresight: overnight
 
-# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#scenario
+# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration.html#scenario
 scenario:
   clusters:
   - 50
@@ -46,7 +46,7 @@ scenario:
   planning_horizons:
   - 2050
 
-# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#countries
+# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration.html#countries
 countries:
 - AL
 - AT
@@ -83,17 +83,17 @@ countries:
 - SK
 - XK
 
-# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#snapshots_cf
+# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration.html#snapshots
 snapshots:
   start: "2013-01-01"
   end: "2014-01-01"
   inclusive: left
 
-# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#enable_cf
+# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration.html#enable
 enable:
   drop_leap_day: true
 
-# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#CO2_budget_cf
+# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration.html#co2_budget
 co2_budget:
   2020: 0.72
   2025: 0.648
@@ -103,7 +103,7 @@ co2_budget:
   2045: 0.05
   2050: 0.0
 
-# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#electricity_cf
+# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration.html#electricity
 electricity:
   voltages:
   - 220.0
@@ -185,7 +185,7 @@ electricity:
     by_country: false
   transmission_limit: vopt
 
-# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#atlite_cf
+# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration.html#atlite
 atlite:
   default_cutout: "europe-2013-sarah3-era5"
   nprocesses: 1
@@ -216,7 +216,7 @@ atlite:
         monthly_requests: true
         tmpdir: ./cutouts_tmp/
 
-# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#renewable_cf
+# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration.html#renewable
 renewable:
   onwind:
     cutout: default
@@ -420,7 +420,7 @@ renewable:
     eia_correct_by_capacity: false
     eia_approximate_missing: false
 
-# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#conventional_cf
+# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration.html#conventional
 conventional:
   unit_commitment: false
   dynamic_fuel_price: false
@@ -428,7 +428,7 @@ conventional:
   nuclear:
     p_max_pu: data/nuclear_p_max_pu.csv
 
-# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#lines_cf
+# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration.html#lines
 lines:
   types:
     63.0: "94-AL1/15-ST1A 20.0"
@@ -457,7 +457,7 @@ lines:
     max_voltage_difference: false
     max_line_rating: false
 
-# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#links_cf
+# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration.html#links
 links:
   p_max_pu: 1.0
   p_min_pu: -1.0
@@ -466,7 +466,7 @@ links:
   length_factor: 1.25
   under_construction: keep
 
-# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#transmission_projects_cf
+# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration.html#transmission_projects
 transmission_projects:
   enable: true
   include:
@@ -482,13 +482,13 @@ transmission_projects:
   - confirmed
   new_link_capacity: zero
 
-# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#transformers_cf
+# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration.html#transformers
 transformers:
   x: 0.1
   s_nom: 2000.0
   type: ""
 
-# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#load_cf
+# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration.html#load
 load:
   fill_gaps:
     enable: true
@@ -503,6 +503,7 @@ load:
     gdp: 0.6
     population: 0.4
 
+# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration.html#pypsa_eur
 pypsa_eur:
   Bus:
   - AC
@@ -522,13 +523,13 @@ pypsa_eur:
   - hydro
   Store: []
 
-# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#energy_cf
+# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration.html#energy
 energy:
   energy_totals_year: 2023
   base_emissions_year: 1990
   emissions: CO2
 
-# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#biomass_cf
+# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration.html#biomass
 biomass:
   year: 2030
   scenario: ENS_Med
@@ -571,7 +572,7 @@ biomass:
     2045: 1
     2050: 1
 
-# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#solar_thermal_cf
+# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration.html#solar_thermal
 solar_thermal:
   clearsky_model: simple
   orientation:
@@ -579,7 +580,7 @@ solar_thermal:
     azimuth: 180.0
   cutout: default
 
-# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#existing_capacities_cf
+# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration.html#existing_capacities
 existing_capacities:
   grouping_years_power:
   - 1900
@@ -620,7 +621,7 @@ existing_capacities:
   - uranium
   phase_outs: []
 
-# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#sector_cf
+# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration.html#sector
 sector:
   transport: true
   heating: true
@@ -990,7 +991,7 @@ sector:
       gas: 122
       oil: 125
 
-# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#industry_cf
+# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration.html#industry
 industry:
   St_primary_fraction:
     2020: 0.6
@@ -1076,7 +1077,7 @@ industry:
   reference_year: 2023
   oil_refining_emissions: 0.013
 
-# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#costs_cf
+# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration.html#costs
 costs:
   year: 2050
   social_discountrate: 0.02
@@ -1100,7 +1101,7 @@ costs:
     dynamic: false
     rolling_window: 90
 
-# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#clustering_cf
+# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration.html#clustering
 clustering:
   mode: busmap
   administrative:
@@ -1133,7 +1134,7 @@ clustering:
     resolution_elec: false
     resolution_sector: false
 
-# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#adjustments_cf
+# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration.html#adjustments
 adjustments:
   electricity: false
   sector:
@@ -1143,7 +1144,7 @@ adjustments:
           capital_cost: 1.0
     absolute: false
 
-# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#solving_cf
+# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration.html#solving
 solving:
   options:
     clip_p_max_pu: 0.01
@@ -1299,7 +1300,7 @@ solving:
   memory_logging_frequency: 5
   runtime: 48h
 
-# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#data_cf
+# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration.html#data
 data:
   version_files:
   - data/versions.csv
@@ -1484,7 +1485,7 @@ data:
     source: archive
     version: latest
 
-# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#overpass_api_cf
+# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration.html#overpass_api
 overpass_api:
   url: "https://overpass-api.de/api/interpreter"
   max_tries: 5
