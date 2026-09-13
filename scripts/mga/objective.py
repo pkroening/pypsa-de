@@ -40,26 +40,8 @@ from scripts.regional.split import split_expression_by_country
 logger = logging.getLogger(__name__)
 
 
-def reduced_cost_tolerance(solving: dict) -> float:
-    """
-    The reduced cost the solver still tells apart from zero, read off its options; below
-    it a coefficient steers nothing. The default is what gurobi comes with,
-    `OptimalityTol` being the option this study sets it by.
-    """
-    options = solving["solver_options"].get(solving["solver"]["options"]) or {}
-    for key in (
-        "OptimalityTol",
-        "dual_feasibility_tolerance",
-        "simplex.tolerances.optimality",
-    ):
-        if key in options:
-            return float(options[key])
-
-    return 1e-6
-
-
 def regularise_with_cost(
-    n: pypsa.Network, delta: float | None, tolerance: float, scale: float | None = None
+    n: pypsa.Network, delta: float | None, scale: float | None = None
 ) -> float:
     """
     Break the degeneracy of an alternate objective with a whisper of cost.
@@ -69,12 +51,10 @@ def regularise_with_cost(
     whole network singles out the cheapest design attaining the same feature value. The
     cost is scaled so that its largest coefficient is `delta` times the largest of the
     objective, or times `scale` where the objective hands one in, so the feature is
-    given up by that share at most. Every term is carried, the ones under `tolerance`,
-    the reduced cost the solver resolves, included: the barrier method the study solves
-    with steers by a coefficient however small, through its complementarity, and a term
-    dropped for its size left the store it priced free to fill the budget of a run whose
-    feature was saturated (test run of 2026-09-09). The tolerance is what the multiplier
-    of the cost row has to stand out against instead, see `annotate_cost_row`.
+    given up by that share at most. Every term is carried however small: the barrier
+    method the study solves with steers by a coefficient however small, through its
+    complementarity, and a term dropped for its size left the store it priced free to
+    fill the budget of a run whose feature was saturated (test run of 2026-09-09).
 
     A cost or an emission objective carries the whisper like any other: it leaves one
     layer of the cost, or the dispatch of the neighbours, unpriced, which is degenerate
@@ -106,12 +86,10 @@ def regularise_with_cost(
     weight = delta * scale / cost_scale
     weighted = abs(weight * cost.coeffs.values)
     carried = np.flatnonzero(weighted > 0)
-    under = int((weighted[carried] < tolerance).sum())
 
     logger.info(
         f"Regularising the objective with {weight:.3e} of the network cost, on "
-        f"{carried.size} terms, {under} of them under the {tolerance:.3e} the solver "
-        "resolves a reduced cost at."
+        f"{carried.size} terms."
     )
     n.model.objective = objective + weight * cost.isel(_term=carried)
 
@@ -125,7 +103,6 @@ def set_mga_objective(
     country: str | None,
     population: pd.Series | None = None,
     regularisation: float | None = None,
-    tolerance: float = 1e-6,
     objective_range: float | None = None,
 ) -> dict[str, float]:
     """
@@ -148,9 +125,6 @@ def set_mga_objective(
     regularisation : float | None
         Share of the objective a whisper of cost is weighted by, see
         `regularise_with_cost`
-    tolerance : float
-        Reduced cost the solver still tells apart from zero, see
-        `reduced_cost_tolerance`
     objective_range : float | None
         Range an inequality feature is held within, named by the objective itself, see
         `parse_range`
@@ -194,7 +168,7 @@ def set_mga_objective(
         ]
         n.model.objective = sum(expr.sum() for expr in home).reset_const()
         return {
-            COST_WEIGHT: regularise_with_cost(n, regularisation, tolerance),
+            COST_WEIGHT: regularise_with_cost(n, regularisation),
             COST_OBJECTIVE: 1.0,
             OBJECTIVE_SCALE: 1.0,
         }
@@ -215,7 +189,7 @@ def set_mga_objective(
         # untouched
         n.model.objective = expression / scale
         return {
-            COST_WEIGHT: regularise_with_cost(n, regularisation, tolerance, 1.0),
+            COST_WEIGHT: regularise_with_cost(n, regularisation, 1.0),
             COST_OBJECTIVE: 0.0,
             OBJECTIVE_SCALE: scale,
         }
@@ -229,7 +203,7 @@ def set_mga_objective(
             n, weights_config, alternative_objective, country, sense
         )
         return {
-            COST_WEIGHT: regularise_with_cost(n, regularisation, tolerance),
+            COST_WEIGHT: regularise_with_cost(n, regularisation),
             COST_OBJECTIVE: 0.0,
             OBJECTIVE_SCALE: 1.0,
         }
@@ -244,7 +218,7 @@ def set_mga_objective(
     # `near_optimal_mu`, so it prices the cost of the country no more than an emission
     # objective does; both carry the whisper on what they leave unpriced
     return {
-        COST_WEIGHT: regularise_with_cost(n, regularisation, tolerance),
+        COST_WEIGHT: regularise_with_cost(n, regularisation),
         COST_OBJECTIVE: 0.0,
         OBJECTIVE_SCALE: 1.0,
     }

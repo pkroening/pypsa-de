@@ -44,8 +44,6 @@ solving:
       threads: 44
       # increase speed by loosening tolerances, costs precision (duals -> el. price)
       BarConvTol: 1.0e-4
-      # keep default: `reduced_cost_tolerance` clips the cost regularisation by it
-      OptimalityTol: 1.0e-6
 
 sector:
   # Regional study

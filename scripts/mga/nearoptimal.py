@@ -297,23 +297,17 @@ def set_mga_constraints(
         )
 
 
-def annotate_cost_row(
-    n: pypsa.Network,
-    tolerance: float,
-    constraint_factor: float,
-    annotations: dict[str, float],
-) -> None:
+def annotate_cost_row(n: pypsa.Network, annotations: dict[str, float]) -> None:
     """
     Record on the cost row of the country how its multiplier is to be read, see
     `near_optimal_mu`: `COST_WEIGHT`, what the regularisation prices cost with,
     `COST_OBJECTIVE`, what the objective prices the cost of the country with itself,
     one on a range run, `OBJECTIVE_SCALE`, and `MU_FLOOR`, what the multiplier has to
-    stand out against before it is read at all. The floor is the larger of the reduced cost the solver
-    resolves, `tolerance` times the factor the row is scaled by, under which the sign of
-    a multiplier is a coin toss, and the weight itself, under which the budget moves the
-    design less than the term breaking its degeneracy does. An objective holding the
-    cost of the country is read whatever the floor says, the rate resting on the
-    objective rather than on the budget.
+    stand out against before it is read at all. The floor is the weight, under which
+    the budget moves the design less than the term breaking its degeneracy does, and
+    nought on a run left unregularised. An objective holding the cost of the country
+    is read whatever the floor says, the rate resting on the objective rather than on
+    the budget.
     """
     rows = n.global_constraints
     home = rows.index[rows["type"] == NEAR_COST_OPTIMALITY]
@@ -321,8 +315,7 @@ def annotate_cost_row(
         return
 
     weight = annotations[COST_WEIGHT]
-    floor = max(tolerance * constraint_factor, weight)
-    annotations = {MU_FLOOR: floor} | annotations
+    annotations = {MU_FLOOR: weight} | annotations
     rows.loc[home, list(annotations)] = list(annotations.values())
     if annotations[COST_OBJECTIVE]:
         logger.info(
@@ -333,9 +326,8 @@ def annotate_cost_row(
         return
 
     logger.info(
-        f"A multiplier of the cost row is read as a price above {floor:.3e}, the "
-        f"larger of the {tolerance:.3e} the solver resolves and the {weight:.3e} the "
-        f"objective prices cost with itself, and is read with that {weight:.3e} added."
+        f"A multiplier of the cost row is read as a price above the {weight:.3e} the "
+        "objective prices cost with itself, and is read with that weight added."
     )
 
 
