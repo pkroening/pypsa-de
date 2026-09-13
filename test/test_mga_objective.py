@@ -27,7 +27,6 @@ from scripts.regional.components import country_grouper
 from test.mga_networks import two_countries
 
 FACTOR: float = 1e-3
-TOLERANCE: float = 1e-6
 BARRIER: dict = dict(
     solver_name="gurobi", method=2, crossover=0, BarConvTol=1e-4, OutputFlag=0
 )
@@ -47,7 +46,7 @@ def held_near_optimum(path: str, store: bool = False) -> pypsa.Network:
     """Germany free within a tenth of its cost, France fixed to the optimum."""
     n = two_countries()
     if store:
-        # Priced at a thousandth per MWh, under what a solver resolves a reduced cost at
+        # Priced at a thousandth per MWh, orders of magnitude under every other cost
         n.add("Carrier", "battery")
         n.add(
             "Store",
@@ -88,20 +87,17 @@ def variables_of(n: pypsa.Network) -> set[str]:
 def test_a_store_is_priced_however_small_its_term(optimum):
     """
     Minimising the German turbine, the store standing in for it is bought by the MWh
-    rather than parked wherever the budget allows: its weighted term is a fifth of the
-    tolerance and carried all the same. Left unpriced, the barrier method leaves it
+    rather than parked wherever the budget allows: its weighted term is of the order of
+    1e-7 and carried all the same. Left unpriced, the barrier method leaves it
     mid-range.
     """
     runs = {}
     for whisper in (None, 0.01):
         n = held_near_optimum(optimum, store=True)
         n.model.objective = 1.0 * n.model["Link-p_nom"].sel(name="DE0 0 OCGT")
-        weight = regularise_with_cost(n, whisper, TOLERANCE)
+        weight = regularise_with_cost(n, whisper)
         annotate_cost_row(
-            n,
-            TOLERANCE,
-            FACTOR,
-            {COST_WEIGHT: weight, COST_OBJECTIVE: 0.0, OBJECTIVE_SCALE: 1.0},
+            n, {COST_WEIGHT: weight, COST_OBJECTIVE: 0.0, OBJECTIVE_SCALE: 1.0}
         )
         solve(n)
         runs[whisper] = n
@@ -126,7 +122,7 @@ def test_a_cost_or_emission_objective_carries_the_whisper(
 ):
     n = held_near_optimum(optimum)
     annotations = set_mga_objective(
-        n, {}, alternative_objective, "DE", regularisation=0.01, tolerance=TOLERANCE
+        n, {}, alternative_objective, "DE", regularisation=0.01
     )
 
     assert annotations[COST_WEIGHT] > 0
@@ -142,10 +138,8 @@ def test_a_capex_objective_is_read_on_the_operating_layer(optimum):
     multiplier of the row, the layer the objective names counted no further.
     """
     n = held_near_optimum(optimum)
-    annotations = set_mga_objective(
-        n, {}, "min-capex", "DE", regularisation=0.01, tolerance=TOLERANCE
-    )
-    annotate_cost_row(n, TOLERANCE, FACTOR, annotations)
+    annotations = set_mga_objective(n, {}, "min-capex", "DE", regularisation=0.01)
+    annotate_cost_row(n, annotations)
     solve(n)
 
     rows = n.global_constraints

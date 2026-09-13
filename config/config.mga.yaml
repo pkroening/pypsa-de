@@ -4,12 +4,11 @@
 
 # Development started based on <https://github.com/koen-vg/eu-hydrogen>
 
-# Timestamps, to read the python log against the memory log
 logging:
   format: "%(asctime)s %(levelname)s:%(name)s:%(message)s"
 
 run:
-  # The cluster stops at the solves; the split and everything after it run locally
+  name: "mga"
   default_target_rule: solve_sector_networks_perfect
   prefix: "mga"
   name:
@@ -34,10 +33,7 @@ run:
     - plot_projections
     - plot_flexibility
 
-# Pathway study
 foresight: perfect
-# # The year the pathway ends in (for weight of the last horizon, otherwise same as before)
-# end_year: 2055
 
 # The country the study is about (mga, summaries, evaluations, plots)
 focus_country: DE
@@ -54,28 +50,16 @@ co2_constraint: focus
 
 clustering:
   temporal:
-    # Reduction for faster computing
     resolution_sector: 730seg  # 365days * 2segments/day
 
 solving:
-  # High to not get killed, low to be queued higher and accounted fewer
-  mem_mb: 225000      # europe wide cost minimization
   runtime: 12h
-  mem_mb_mga: 125000  # foreign countries capacities fixed
+  mem_mb: 225000
+  mem_mb_mga: 125000
+
   options:
-    # Would perturb the near-optimal cost rows, and not by the same draw on both
-    # sides: the bound is read off the cost-optimal network, the expression built here
+    # enabling perturbs the near-optimal cost rows -> not the same in optimal and mga network
     noisy_costs: false
-  solver:
-    name: gurobi
-    options: "gurobi-default"
-  solver_options:
-    "gurobi-default":
-      threads: 32
-      # increase speed by loosening tolerances, costs precision (duals -> el. price)
-      BarConvTol: 1.0e-4
-      # keep default: `reduced_cost_tolerance` clips the cost regularisation by it
-      OptimalityTol: 1.0e-6
 
 sector:
   # Regional study
@@ -86,7 +70,9 @@ sector:
   methanol:
     regional_methanol_demand: true
   ammonia: regional
-  # Custom: Reroute EU-wide commodity pools over one bus per country
+
+  # Custom:
+  # Reroute EU-wide commodity pools over one bus per country
   regionalise_eu_buses: true
   # Carriers traded straight off the national bus. Every other one is traded off a
   # layer holding what the country produced itself, so that a supply it buys for
@@ -94,12 +80,8 @@ sector:
   regionalise_unsplit_carriers:
   - methanol
   - NH3
-  # # For import:
-  # solid_biomass_import:
-  #   enable: true
-  # imports:
-  #   enable: true
-  # Perfect foresight
+
+  # From perfect foresight example
   min_part_load_fischer_tropsch: 0
   min_part_load_methanolisation: 0
 
@@ -141,85 +123,31 @@ scenario:
   - max-usage_H2_El
 
   # Regional inequality (weights -> features)
-  #   min-inequality_{quantity}_{denominator}_{quadratic|difference|R{range}}
-  #     quantity     wind | wind_all | solar | land | investment
-  #     denominator  potential, per the potential the region hosts itself, a
-  #                  share in [0, 1]; yield, per the energy that potential would
-  #                  yield a year at the hours of its earliest vintage, so that
-  #                  the better wind carries more; absolute, over the regions as
-  #                  it stands; capita, per head; industry, per the electricity
-  #                  industry draws. Investment hosts no potential and takes the
-  #                  other three.
-  #     _quadratic   minimises the sum of the squared differences between
-  #                  the regions under the cost bound, a QP
-  #     _difference  the sum of the absolute differences instead, an LP
-  #     _R{range}    holds the regions within {range} of one another and
-  #                  minimises what that costs
-  #   The range is in the unit of the share, so its levels differ by
-  #   denominator: a fraction for the potential, megawatts for the others,
-  #   at an average count of people or of industrial demand where they count
-  #   one. The ones below sit near a tenth of a percent, a percent and a tenth
-  #   of the spread of the cost optimum at 6 clusters, where DE has two
-  #   regions -- re-pick them at full resolution.
-  #   Every one is measured on every run as a quadratic and an absolute
-  #   difference, a range and a Gini coefficient, whichever it is searched
-  #   along.
+  #   min-inequality_{quantity}_{denominator}_{op_type}
+  #     quantity      onwind | solar | land | investment
+  #     denominator   absolute | potential | yield | capita | industry
+  #                   - absolute    over the regions as it stands
+  #                   - potential   per the potential the region hosts itself, a share in [0, 1]
+  #                   - yield       per the energy that potential would yield a year at the hours of its earliest vintage, so that the better wind carries more
+  #                   - capita      per head
+  #                   - industry    per the electricity industry draws
+  #     op_type       quadtratic | difference | R{range}
+  #                   - quadratic   minimises the sum of the squared differences between the regions under the cost bound, a QP
+  #                   - difference  the sum of the absolute differences instead, an LP
+  #                   - R{range}    holds the regions within {range} of one another and minimises what that costs
 
-  # Investment
-  - min-inequality_investment_capita_quadratic
-  # - min-inequality_investment_industry_quadratic
-  # - min-inequality_investment_capita_difference
-  # - min-inequality_investment_industry_difference
-
-  # Onshore wind
-  # - min-inequality_wind_potential_quadratic # potential understated
-  - min-inequality_wind_yield_quadratic
-  # - min-inequality_wind_capita_quadratic
-  # - min-inequality_wind_industry_quadratic
-  # - min-inequality_wind_potential_difference
-  # - min-inequality_wind_yield_difference
-  # - min-inequality_wind_capita_difference
-  # - min-inequality_wind_industry_difference
-  # - min-inequality_wind_potential_R0.01 # not tuned
-  # - min-inequality_wind_capita_R1000    # not tuned
-  # - min-inequality_wind_industry_R1000  # not tuned
-
-  # # Solar
-  # - min-inequality_solar_potential_quadratic
+  - min-inequality_onwind_yield_quadratic
   # - min-inequality_solar_yield_quadratic
-  # - min-inequality_solar_capita_quadratic
-  # - min-inequality_solar_industry_quadratic
-  # - min-inequality_solar_potential_difference
-  # - min-inequality_solar_yield_difference
-  # - min-inequality_solar_capita_difference
-  # - min-inequality_solar_industry_difference
-  # - min-inequality_solar_potential_R0.01  # not tuned
-  # - min-inequality_solar_capita_R1000     # not tuned
-  # - min-inequality_solar_industry_R1000   # not tuned
-
-  # Land claimed by wind and solar
-  # - min-inequality_land_potential_quadratic
   - min-inequality_land_yield_quadratic
-  # - min-inequality_land_capita_quadratic
-  # - min-inequality_land_industry_quadratic
-  # - min-inequality_land_potential_difference
-  # - min-inequality_land_yield_difference
-  # - min-inequality_land_capita_difference
-  # - min-inequality_land_industry_difference
+  - min-inequality_investment_capita_quadratic
 
   # Imports (weights -> features)
   #   min-imports_{quantity}_{netting}
-  #     netting  gross, counting every inflow on its own; net_carrier, netting
-  #              the flows of one commodity against one another; net_total,
-  #              netting every commodity against every other. Netting is taken
-  #              within one snapshot and drops what the country only carries
-  #              through, see `scripts/mga/features/imports.py`. net_total is
-  #              meant for the electricity equivalents, whose weights carry
-  #              every commodity into a unit of its own.
-  #   Every quantity is measured under all three nettings on every run,
-  #   whichever one it is searched along.
+  #     netting   - gross         counting every inflow on its own
+  #               Netting: taken within one snapshot and drops what the country only carriesthrough
+  #               - net_carrier   netting the flows of one commodity against one another
+  #               - net_total     netting every commodity against every other
 
-  # Primary energy (PE)
   # - min-imports_PE_gross
   - min-imports_PE_net_carrier
   - min-imports_PE_fossil_net_carrier
@@ -230,14 +158,14 @@ scenario:
 mga:
   # Linear increase over planning_horizons to prevent strong leaning early designs and infeasibilities
   # Myopic only: a perfect foresight run is held to one budget over the whole pathway
-  slack_initial_fraction: 0.5
+  slack_initial_fraction: 0.75  # not calibrated
 
   # Let degree of freedom for dispatch in foreign countries
-  slack_foreign: 0.025
+  slack_foreign: 0.01
 
-  # For `focus_country`:
   # Features to be evaluated in `evaluate_features`
   # Weights for `alternative_objectives`
+  # For `focus_country`
   features:
     # System costs
     cost:
@@ -247,28 +175,24 @@ mga:
     # Emissions 
     # - scope 1
     co2_emissions:
-
     # - electricity
     co2_electricity_generated:
     co2_electricity_imported:
     co2_electricity_exported:
     co2_electricity_consumed:
 
-    # Electricity price
-    # - what the loads pay, at the grid layer they hang off
-    electricity_price:
-    # - the same energy at the bus that grid is fed from, comparable to a wholesale price
-    electricity_price_transmission:
-    # - share of the demand consumed while the country was a net importer, which is
-    #   where the scale of a neighbour reaches into the price
-    electricity_import_share:
+    # ! NOT HUMAN CHECKED !
+    # # Electricity price
+    # # - what the loads pay, at the grid layer they hang off
+    # electricity_price:
+    # # - the same energy at the bus that grid is fed from, comparable to a wholesale price
+    # electricity_price_transmission:
+    # # - share of the demand consumed while the country was a net importer, which is
+    # #   where the scale of a neighbour reaches into the price
+    # electricity_import_share:
 
-    # Land claimed by wind and solar, in km²: the reciprocal of what a square kilometre
-    #   hosts, `renewable: <carrier>: capacity_per_sqkm`, restated here with the
-    #   onshore wind density of `config.de.yaml` (pypsa-eur: 3 MW/km², 0.3333).
-    #   Rooftop PV claims roofs. Counts what stands,
-    #   existing and built alike, like the capacities below; an objective
-    #   moves what the run decides on.
+    # Land claimed by wind and solar.
+    # Factor is the reciprocal of what a square kilometre hosts, defined in config
     land:
       unit: km²
       weights:
@@ -283,9 +207,7 @@ mga:
               "solar-hsat": 0.2257  # 4.43 MW/km²
               # "solar rooftop" -> claims roofs
 
-    # Technology focus
-    #   The capacity of a technology and its dispatch name the same carriers, so
-    #   they are written down once
+    # Capacities of technologies
     capac_pv:
       unit: MW
       weights:
@@ -295,6 +217,7 @@ mga:
               "solar": 1
               "solar-hsat": 1
               "solar rooftop": 1
+
     capac_wind_on:
       unit: MW
       weights:
@@ -302,6 +225,7 @@ mga:
           Generator:
             p_nom: &wind_on_carriers
               "onwind": 1
+
     capac_wind_off:
       unit: MW
       weights:
@@ -311,6 +235,7 @@ mga:
               "offwind-ac": 1
               "offwind-dc": 1
               "offwind-float": 1
+
     capac_H2_El:
       unit: MW
       weights:
@@ -318,7 +243,7 @@ mga:
           Link:
             p_nom: &h2_el_carriers
               "H2 Electrolysis": 1
-
+    # Usage of technonogies
     usage_pv:
       unit: MWh
       weights:
@@ -337,6 +262,7 @@ mga:
         dynamic:
           Generator:
             p: *wind_off_carriers
+
     usage_H2_El:
       unit: MWh
       weights:
@@ -347,42 +273,28 @@ mga:
             p1:
               "H2 Electrolysis": -1
 
-    # What the expansion of a technology costs, the decisions behind the capacities
-    # above, priced. Named here rather than by the family measuring them, and
-    # borrowing the carriers of the capacity they belong to.
+    # What the expansion of a technology costs
     invest_pv:
       investment: *pv_carriers
+
     invest_wind_on:
       investment: *wind_on_carriers
+
     invest_wind_off:
       investment: *wind_off_carriers
+
     invest_H2_El:
       investment: *h2_el_carriers
 
     # Regional inequality
-    #   How far the regions lie apart in what they carry, the sum of the squared
-    #   differences between every pair of them.
-    # - Investment of the horizon per head, in EUR/a per capita
     inequality_investment:
 
-    # - Share of the regional potential taken up, existing and extendable capacity alike
-    inequality_wind:
+    inequality_onwind:
       weights:
         static:
           Generator:
             p_nom:
               "onwind": 1
-
-    # Offshore sits at a handful of coastal regions and carries the measure alone
-    inequality_wind_all:
-      weights:
-        static:
-          Generator:
-            p_nom:
-              "onwind": 1
-              "offwind-ac": 1
-              "offwind-dc": 1
-              "offwind-float": 1
 
     inequality_solar:
       weights:
@@ -398,17 +310,13 @@ mga:
           Generator:
             p_nom: *land_carriers
 
-    # Imports (everything entering the country)
-    #   `imports` counts what crosses the border, per commodity it arrives as, the
-    #   carrier of the bus a connector joins: AC takes the lines and the DC links, H2
-    #   every pipeline. `bought_outside` counts what the model buys outside, per
-    #   carrier of the generator or link standing for the world market. The parts are
-    #   defined first and the whole merges them, so a number is written down once, and
-    #   every quantity is measured under every netting, see `netting_groups`.
-    # - Primary energy (PE)
+    # Imports of Primary Energy (PE)
+    #   `imports` counts what crosses the border, defined per energy carrier it arrives as (bus a connector joins)
+    #   `bought_outside` counts what the model buys outside, per carrier of the generator or link standing for the world market.
     imports_PE_electricity:
       imports: &pe_electricity
         "AC": 1
+        # DC included since both connect to AC buses
 
     imports_PE_fossil:
       imports: &pe_fossil_crossing
@@ -420,7 +328,6 @@ mga:
         "oil primary": 1
         "coal": 1
         "lignite": 1
-        "uranium": 1
 
     imports_PE_synfuel:
       imports: &pe_synfuel_crossing
@@ -441,11 +348,11 @@ mga:
         <<: [*pe_electricity, *pe_fossil_crossing, *pe_synfuel_crossing]
       bought_outside:
         <<: [*pe_fossil_outside, *pe_synfuel_outside]
+        "uranium": 1
 
-  # Spaces the explored near optimal pathways are looked at in, one list of features
-  # each, see `projection_spaces`. A projection and a flexibility indicator are read
-  # within a space, so the features of one carry the same unit: what a width of a
-  # dimension is worth is only comparable to the width of another in the same unit.
+  # Spaces the explored near optimal pathways are looked at in.
+  # Used for projection and a flexibility indicator.
+  # Defined as one list of features each. 
   projections:
     investment:
     - invest_pv
@@ -466,15 +373,10 @@ mga:
     # - usage_H2_El
 
   # Scales the near-optimal cost rows away from gurobi's `large rhs` warning.
-  constraint_factor: 2.0e-03
+  constraint_factor: 1.0e-03
 
-  # Share of the objective a whisper of the whole network's cost is added with, on
-  # every objective, so that the cheapest design attaining it is singled out, at home
-  # and abroad: the largest cost coefficient is this share of the largest one of the
-  # objective. Every term is carried however small, see `regularise_with_cost`.
-  # `min-capex` and `min-opex` trade the layer they name for the other at up to one
-  # over this share. Null leaves the objective alone. Bounded above by
-  # `check_objective`, which reads objective and feature apart.
+  # For the objective regularisation the cost term of the whole network is scaled and added to the objetive.
+  # The largest cost coefficient is this share of the largest one of the objective.
   objective_regularisation: 1.0e-02
 
 
@@ -485,6 +387,6 @@ plotting:
   energy_max:
   interactive_bus_balance:
     bus_name_pattern:
-    - "*DE*"
+    - "*DE*"  # focus_country
     - "EU*"
     - "co2 atmosphere"

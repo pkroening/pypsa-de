@@ -1,3 +1,8 @@
+<!--
+SPDX-FileCopyrightText: Peter Kröning
+
+SPDX-License-Identifier: CC-BY-4.0
+-->
 # Running looong workflow on CLAIX
 
 The profile submits every rule as a Slurm job through the

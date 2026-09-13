@@ -37,9 +37,6 @@ NEAR_COST_OPTIMALITY: str = "near_cost_optimality"
 FOREIGN_COST_OPTIMALITY: str = f"{NEAR_COST_OPTIMALITY}_foreign"
 
 
-MU_FLOOR: str = "mu_floor"
-
-
 COST_WEIGHT: str = "cost_weight"
 
 
@@ -66,9 +63,12 @@ def near_optimal_mu(n: pypsa.Network) -> float:
     the rate more, the other layer at its cost. A cost optimal run carries no row and
     its multipliers are prices already, the neutral factor of one.
 
-    A multiplier under `MU_FLOOR`, written onto the row when the run is set up, states
-    nothing: the budget then buys no improvement and the feature is held by a floor of
-    its own, so nan is returned. A network solved before the row carried its type or its
+    A multiplier not standing out against the weight, written onto the row when the run
+    is set up, states nothing: the budget then buys less than the term breaking the
+    degeneracy of the objective does and the feature is held by a floor of its own, so
+    nan is returned. A run saturated at its budget shows minus the weight, the pull of
+    the whisper with the sign of a row that buys nothing, which the sign catches (test
+    runs read on 2026-09-13). A network solved before the row carried its type or its
     reading is refused rather than mistaken for a cost optimal one.
     """
     rows = n.global_constraints
@@ -99,7 +99,7 @@ def near_optimal_mu(n: pypsa.Network) -> float:
 
     unread = [
         column
-        for column in (MU_FLOOR, COST_WEIGHT, COST_OBJECTIVE)
+        for column in (COST_WEIGHT, COST_OBJECTIVE)
         if column not in rows or pd.isna(rows.at[home[0], column])
     ]
     if unread:
@@ -114,17 +114,17 @@ def near_optimal_mu(n: pypsa.Network) -> float:
     # The row bounds the costs from above, where a multiplier is negative by convention
     mu = -rows.at[home[0], "mu"]
     priced = float(rows.at[home[0], COST_OBJECTIVE])
-    floor = float(rows.at[home[0], MU_FLOOR])
-    if not priced and not mu > floor:
+    weight = float(rows.at[home[0], COST_WEIGHT])
+    if not priced and not mu > weight:
         logger.warning(
             f"The near optimal cost row {home[0]} carries the multiplier {mu:.3e}, "
-            f"which does not stand out against the {floor:.3e} it has to: the budget "
+            f"which does not stand out against the {weight:.3e} it has to: the budget "
             "is not what holds this run, whether or not its costs reach the bound, so "
             "there is no rate to state anything of it in currency at."
         )
         return float("nan")
 
-    return float(priced + mu + rows.at[home[0], COST_WEIGHT])
+    return float(priced + mu + weight)
 
 
 def near_optimal_country(n: pypsa.Network) -> str | None:
@@ -297,32 +297,21 @@ def set_mga_constraints(
         )
 
 
-def annotate_cost_row(
-    n: pypsa.Network,
-    tolerance: float,
-    constraint_factor: float,
-    annotations: dict[str, float],
-) -> None:
+def annotate_cost_row(n: pypsa.Network, annotations: dict[str, float]) -> None:
     """
     Record on the cost row of the country how its multiplier is to be read, see
-    `near_optimal_mu`: `COST_WEIGHT`, what the regularisation prices cost with,
-    `COST_OBJECTIVE`, what the objective prices the cost of the country with itself,
-    one on a range run, `OBJECTIVE_SCALE`, and `MU_FLOOR`, what the multiplier has to
-    stand out against before it is read at all. The floor is the larger of the reduced cost the solver
-    resolves, `tolerance` times the factor the row is scaled by, under which the sign of
-    a multiplier is a coin toss, and the weight itself, under which the budget moves the
-    design less than the term breaking its degeneracy does. An objective holding the
-    cost of the country is read whatever the floor says, the rate resting on the
-    objective rather than on the budget.
+    `near_optimal_mu`: `COST_WEIGHT`, what the regularisation prices cost with and
+    what the multiplier has to stand out against before it is read at all, nought on
+    a run left unregularised, `COST_OBJECTIVE`, what the objective prices the cost of
+    the country with itself, one on a range run, and `OBJECTIVE_SCALE`. An objective
+    holding the cost of the country is read whatever the weight says, the rate
+    resting on the objective rather than on the budget.
     """
     rows = n.global_constraints
     home = rows.index[rows["type"] == NEAR_COST_OPTIMALITY]
     if home.empty:
         return
 
-    weight = annotations[COST_WEIGHT]
-    floor = max(tolerance * constraint_factor, weight)
-    annotations = {MU_FLOOR: floor} | annotations
     rows.loc[home, list(annotations)] = list(annotations.values())
     if annotations[COST_OBJECTIVE]:
         logger.info(
@@ -332,10 +321,10 @@ def annotate_cost_row(
         )
         return
 
+    weight = annotations[COST_WEIGHT]
     logger.info(
-        f"A multiplier of the cost row is read as a price above {floor:.3e}, the "
-        f"larger of the {tolerance:.3e} the solver resolves and the {weight:.3e} the "
-        f"objective prices cost with itself, and is read with that {weight:.3e} added."
+        f"A multiplier of the cost row is read as a price above the {weight:.3e} the "
+        "objective prices cost with itself, and is read with that weight added."
     )
 
 

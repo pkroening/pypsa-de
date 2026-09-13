@@ -21,7 +21,7 @@ from scripts.mga.nearoptimal import (
     calculate_slack_myopic,
     set_mga_constraints,
 )
-from scripts.mga.objective import reduced_cost_tolerance, set_mga_objective
+from scripts.mga.objective import set_mga_objective
 from scripts.mga.population import read_population
 
 logger = logging.getLogger(__name__)
@@ -41,7 +41,6 @@ def prepare_mga(
     the caller uses.
     """
     country = snakemake.params.country
-    tolerance = reduced_cost_tolerance(snakemake.params.solving)
 
     slack = float(snakemake.wildcards.slack)
     if snakemake.params.foresight == "myopic":
@@ -67,7 +66,6 @@ def prepare_mga(
         country,
         read_population(snakemake.input.clustered_pop_layout, country),
         snakemake.params.objective_regularisation,
-        tolerance,
         parse_range(snakemake.wildcards.alternative_objectives),
     )
-    annotate_cost_row(n, tolerance, snakemake.params.constraint_factor, annotations)
+    annotate_cost_row(n, annotations)

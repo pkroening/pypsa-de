@@ -107,12 +107,10 @@ def test_the_rows_hold_the_country_near_its_optimum(optimum):
     }
 
     # Solved before its reading is written, a row is refused rather than read
-    with pytest.raises(ValueError, match="mu_floor"):
+    with pytest.raises(ValueError, match="cost_weight"):
         near_optimal_mu(n)
 
-    annotate_cost_row(
-        n, 1e-6, FACTOR, {COST_WEIGHT: 0.0, COST_OBJECTIVE: 0.0, OBJECTIVE_SCALE: 1.0}
-    )
+    annotate_cost_row(n, {COST_WEIGHT: 0.0, COST_OBJECTIVE: 0.0, OBJECTIVE_SCALE: 1.0})
     # Ask for as much German wind as the budget pays for
     n.model.objective = -n.model["Generator-p_nom"].sel(name="DE0 0 wind")
     status, condition = n.optimize.solve_model(solver_name="highs")
