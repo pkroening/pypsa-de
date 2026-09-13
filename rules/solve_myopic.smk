@@ -204,7 +204,7 @@ rule solve_sector_network_myopic_mga:
         shadow_config
     threads: solver_threads
     resources:
-        mem_mb=get_memory(config_provider("solving", "mem_mb"), "c23mm"),
+        mem_mb=get_memory(config_provider("solving", "mem_mb_mga"), "c23mm"),
         runtime=config_provider("solving", "runtime", default="6h"),
     params:
         solving=config_provider("solving"),
