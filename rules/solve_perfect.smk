@@ -66,9 +66,7 @@ def input_profile_tech_perfect(w):
 
 def input_network_year(w):
     return {
-        f"network_{year}": prepared_network(w).replace(
-            "{planning_horizons}", str(year)
-        )
+        f"network_{year}": prepared_network(w).replace("{planning_horizons}", str(year))
         for year in config_provider("scenario", "planning_horizons")(w)[1:]
     }
 
