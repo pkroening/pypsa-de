@@ -31,6 +31,7 @@ solving:
   # not tested in pypsa-eur
   runtime: 24h
   mem_mb: 250000
+  mem_mb_mga: 125000
 
   options:
     # enabling perturbs the near-optimal cost rows -> not the same in optimal and mga network
