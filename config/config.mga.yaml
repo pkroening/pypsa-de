@@ -36,13 +36,6 @@ solving:
   options:
     # enabling perturbs the near-optimal cost rows -> not the same in optimal and mga network
     noisy_costs: false
-  solver:
-    name: gurobi
-    options: "gurobi-default"
-  solver_options:
-    "gurobi-default":
-      # increase speed by loosening tolerances, costs precision (duals -> el. price)
-      BarConvTol: 1.0e-4
 
 sector:
   # Regional study
