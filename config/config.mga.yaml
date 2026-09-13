@@ -4,6 +4,9 @@
 
 # Development started based on <https://github.com/koen-vg/eu-hydrogen>
 
+logging:
+  format: "%(asctime)s %(levelname)s:%(name)s:%(message)s"
+
 run:
   name: "mga"
   default_target_rule: solve_sector_networks_perfect
@@ -353,7 +356,7 @@ mga:
   constraint_factor: 1.0e-03
 
   # For the objective regularisation the cost term of the whole network is scaled and added to the objetive.
-  # The largest cost coefficient is this share of the largest one of the objective. 
+  # The largest cost coefficient is this share of the largest one of the objective.
   objective_regularisation: 1.0e-02
 
 
