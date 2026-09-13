@@ -107,7 +107,7 @@ def test_the_rows_hold_the_country_near_its_optimum(optimum):
     }
 
     # Solved before its reading is written, a row is refused rather than read
-    with pytest.raises(ValueError, match="mu_floor"):
+    with pytest.raises(ValueError, match="cost_weight"):
         near_optimal_mu(n)
 
     annotate_cost_row(n, {COST_WEIGHT: 0.0, COST_OBJECTIVE: 0.0, OBJECTIVE_SCALE: 1.0})
