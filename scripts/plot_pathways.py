@@ -6,10 +6,9 @@ import logging
 from pathlib import Path
 
 import matplotlib.pyplot as plt
-import numpy as np
 import pandas as pd
 
-from scripts._helpers import configure_logging, set_scenario_config
+from scripts._helpers import configure_logging, rename_techs, set_scenario_config
 from scripts.make_global_summary import LEVELS
 from scripts.mga.labels import TOTAL
 from scripts.mga.plot import (
@@ -23,6 +22,7 @@ from scripts.mga.study import (
     by_scenario,
     clean_columns,
 )
+from scripts.plot_summary import check_tech_colors, preferred_order
 
 logger = logging.getLogger(__name__)
 plt.switch_backend("Agg")
@@ -53,12 +53,26 @@ def _country_totals(
     return totals[(totals != 0).any(axis="columns")]
 
 
-def _plot_stacked(
-    figure, x, frame, labels, colors, title, ylabel, save_dir: Path, filename
-):
-    """Stacked breakdown over all technologies of a single scenario."""
+def _consolidate(frame: pd.DataFrame, threshold: float, plotting: dict) -> pd.DataFrame:
+    """Group and order the technologies the way `plot_summary` does."""
+    df = frame.groupby(frame.index.get_level_values("carrier").map(rename_techs)).sum()
+    df = df[df.abs().max(axis="columns") >= threshold]
+    order = preferred_order.intersection(df.index).append(
+        df.index.difference(preferred_order)
+    )
+    check_tech_colors(plotting["tech_colors"], order)
+    return df.loc[order]
+
+
+def _plot_stacked(figure, x, frame, plotting, title, ylabel, save_dir: Path, filename):
+    """Stacked breakdown over the consolidated technologies of a single scenario."""
     fig, axes = reset(figure)
-    axes[0].stackplot(x, frame.to_numpy(), labels=labels, colors=colors)
+    axes[0].stackplot(
+        x,
+        frame.to_numpy(),
+        labels=frame.index,
+        colors=[plotting["tech_colors"][tech] for tech in frame.index],
+    )
     finalize(fig, axes, title, ylabel, save_dir, filename, legend=STACKED_LEGEND)
 
 
@@ -67,9 +81,15 @@ def _plot_pathways(
     prop: str,
     country: str | None,
     save_path: Path,
-    stacked: bool = False,
+    plotting: dict | None = None,
+    threshold: float = 0.0,
 ):
-    """Plot the near optimal pathways of every quantity, keyed by its subdirectory."""
+    """
+    Plot the near optimal pathways of every quantity, keyed by its subdirectory.
+
+    The technologies are compared one by one; given the plotting config, every
+    scenario is also stacked over the technologies at or above `threshold`.
+    """
     # the run keeps its directory even where it holds nothing to plot
     save_path.mkdir(parents=True, exist_ok=True)
     region = country or TOTAL
@@ -81,14 +101,12 @@ def _plot_pathways(
 
     obj_figure = panel_grid(len(study.slacks))
     slack_figure = panel_grid(len(study.objectives))
-    stack_figure = panel_grid(1, figsize=(16, 9)) if stacked else None
+    stack_figure = panel_grid(1, figsize=(16, 9)) if plotting else None
 
     for label, totals in quantities.items():
         scenarios = by_scenario(totals, study.horizons)
         save_dir = save_path / label
         ylabel = " ".join(filter(None, (label, prop)))
-        stack_labels = [" ".join(row) for row in totals.index]
-        stack_colors = plt.cm.tab20(np.linspace(0, 1, len(totals)))
 
         for run in study.runs:
             run_str = "_".join(run)
@@ -113,7 +131,7 @@ def _plot_pathways(
                     f"{run_str}-{'_'.join(row)}_{region}.png",
                 )
 
-            if not stacked:
+            if not plotting:
                 continue
 
             optimum = study.optimum(scenarios, run)
@@ -128,9 +146,8 @@ def _plot_pathways(
                 _plot_stacked(
                     stack_figure,
                     study.x,
-                    frame,
-                    stack_labels,
-                    stack_colors,
+                    _consolidate(frame, threshold, plotting),
+                    plotting,
                     f"{region} - {scenario} {slack_label}",
                     ylabel,
                     save_dir / "stacked",
@@ -150,10 +167,13 @@ def plot_capacities(
     _plot_pathways({"": totals}, "capacities", country, save_path)
 
 
-def plot_costs(file_path: str, n_header: int, country: str | None, save_path: Path):
+def plot_costs(
+    file_path: str, n_header: int, country: str | None, plotting: dict, save_path: Path
+):
     totals = _country_totals(
         file_path, n_header, 4, country, levels=["cost", "component", "carrier"]
     )
+    totals = totals / 1e9
 
     # Not every technology has both cost types
     rows = totals.droplevel("cost").index.unique()
@@ -166,10 +186,11 @@ def plot_costs(file_path: str, n_header: int, country: str | None, save_path: Pa
 
     _plot_pathways(
         {"capital": capital, "marginal": marginal, "total": capital + marginal},
-        "costs",
+        "costs [EUR billion per year]",
         country,
         save_path,
-        stacked=True,
+        plotting,
+        plotting["costs_threshold"],
     )
 
 
@@ -204,5 +225,6 @@ if __name__ == "__main__":
         file_path=snakemake.input.nodal_costs,
         n_header=n_header,
         country=country,
+        plotting=snakemake.params.plotting,
         save_path=Path(snakemake.output.costs),
     )
