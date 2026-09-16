@@ -4,7 +4,9 @@
 """
 Plot the features every near optimal pathway was measured for.
 
-Three views of the same summary, see `make_pathway_summary`:
+Three views of the same summary, see `make_pathway_summary`, each drawn per group of
+`mga: feature_groups:` so that a figure holds features of a kind and the pathways of
+the objectives searching along them:
 
 * the pathway of every feature on its own, compared over the objectives and over the
   slacks the way `plot_pathways` compares a technology, plus the envelope the
@@ -47,6 +49,8 @@ from scripts.mga.study import (
     COST_OPTIMAL,
     Study,
     by_scenario,
+    feature_groups,
+    objective_groups,
     read_features,
     scenario_frame,
     slack_label,
@@ -247,7 +251,11 @@ def plot_range(
 
 
 def plot_features(
-    features: pd.DataFrame, units: dict[str, str], region: str, save_path: Path
+    features: pd.DataFrame,
+    units: dict[str, str],
+    groups_config: dict,
+    region: str,
+    save_path: Path,
 ):
     """Plot every view of the features of one region, keyed by its subdirectory."""
     study = Study.spanned_by(features.columns)
@@ -256,9 +264,11 @@ def plot_features(
         return
 
     scenarios = by_scenario(features, study.horizons)
+    groups = feature_groups(groups_config, features.index)
+    objectives = objective_groups(study.objectives, groups)
 
     obj_figure = panel_grid(len(study.slacks))
-    slack_figure = panel_grid(len(study.objectives))
+    slack_figures = {group: panel_grid(len(held)) for group, held in objectives.items()}
     range_figure = panel_grid(1, figsize=(10, 5))
 
     for run in study.runs:
@@ -268,8 +278,9 @@ def plot_features(
         y_default = {slack: frame.to_numpy() for slack, frame in optimal.items()}
         y_mga = {key: frame.to_numpy() for key, frame in mga.items()}
 
-        for i, feature in enumerate(features.index):
+        for feature in (f for held in groups.values() for f in held):
             logger.info(f"Plotting the pathways of {feature} in {region}")
+            i = features.index.get_loc(feature)
 
             # One scale for every panel of the feature, taken over all its pathways
             exponent = magnitude(features.iloc[i])
@@ -282,20 +293,22 @@ def plot_features(
             ylabel = f"{feature} [{unit}]" if unit else feature
             filename = f"{run_str}-{feature}_{region}.png"
 
-            plot_comparison(
-                obj_figure,
-                slack_figure,
-                study.x,
-                y,
-                bands,
-                study.objectives,
-                study.slacks,
-                study.slack_range,
-                title,
-                ylabel,
-                save_path / "pathways",
-                filename,
-            )
+            for group, held in objectives.items():
+                plot_comparison(
+                    obj_figure,
+                    slack_figures[group],
+                    study.x,
+                    y,
+                    {key: band for key, band in bands.items() if key[0] in held},
+                    held,
+                    study.slacks,
+                    study.slack_range,
+                    title,
+                    ylabel,
+                    save_path / "pathways",
+                    filename,
+                    group,
+                )
             plot_range(
                 range_figure,
                 study.x,
@@ -322,17 +335,28 @@ def plot_features(
                     scenarios, run, slack, study.objectives, aggregate
                 )
                 view = "horizons" if label in reductions else "aggregated"
-                title = f"{region} - {slack_label(slack)} - {label}"
                 filename = f"{run_str}-s{slack}_{label}_{region}.png"
 
-                plot_heatmap(
-                    frame, units, title, save_path / view / "heatmap", filename
-                )
-                plot_parallel(
-                    frame, units, title, save_path / view / "parallel", filename
-                )
+                for group, held in groups.items():
+                    title = " - ".join(
+                        filter(None, (region, slack_label(slack), label, group))
+                    )
+                    plot_heatmap(
+                        frame[held],
+                        units,
+                        title,
+                        save_path / view / "heatmap" / group,
+                        filename,
+                    )
+                    plot_parallel(
+                        frame[held],
+                        units,
+                        title,
+                        save_path / view / "parallel" / group,
+                        filename,
+                    )
 
-    for fig, _ in (obj_figure, slack_figure, range_figure):
+    for fig, _ in (obj_figure, *slack_figures.values(), range_figure):
         plt.close(fig)
 
 
@@ -357,6 +381,7 @@ if __name__ == "__main__":
     plot_features(
         features=read_features(snakemake.input.features, region),
         units=feature_units(snakemake.params.features),
+        groups_config=snakemake.params.groups,
         region=region,
         save_path=Path(snakemake.output.features),
     )

@@ -20,11 +20,14 @@ from typing import NamedTuple
 import pandas as pd
 
 from scripts.make_global_summary import LEVELS
+from scripts.mga.naming import parse_feature, parse_measure
+from scripts.mga.registry import variant_name
 
 logger = logging.getLogger(__name__)
 
 SCENARIO_LEVELS: list[str] = LEVELS[:-1]
 COST_OPTIMAL: str = "cost optimal"
+OTHER_GROUP: str = "other"
 
 
 def clean_columns(columns: pd.MultiIndex) -> pd.MultiIndex:
@@ -238,3 +241,43 @@ def pooled_cloud(
 def slack_label(slack: str) -> str:
     """Name a slack the way the study states it, without trailing zeros."""
     return f"s={float(slack) * 100:g}%"
+
+
+def feature_groups(groups_config: dict, measured: pd.Index) -> dict[str, list[str]]:
+    """
+    The features of every group of `mga: feature_groups:`, the ones the study did not
+    measure dropped; one unnamed group of everything measured where none is configured,
+    so that the plots land where they did without groups.
+    """
+    if not groups_config:
+        return {"": list(measured)}
+
+    groups = {}
+    for group, names in groups_config.items():
+        held = [feature for feature in names or [] if feature in measured]
+        missing = [feature for feature in names or [] if feature not in measured]
+        if missing:
+            logger.warning(f"The study measures no {missing} to group under {group}.")
+        if held:
+            groups[group] = held
+
+    return groups
+
+
+def objective_groups(
+    objectives: list[str], groups: dict[str, list[str]]
+) -> dict[str, list[str]]:
+    """
+    The objectives sorted into the group holding the feature each one searches along,
+    in the order of the groups; the ones searching along a feature no group holds
+    under `OTHER_GROUP`, so that no run is lost to the grouping.
+    """
+    by_feature = {
+        feature: group for group, features in groups.items() for feature in features
+    }
+    grouped: dict[str, list[str]] = {group: [] for group in groups}
+    for objective in objectives:
+        feature = variant_name(parse_feature(objective), parse_measure(objective))
+        grouped.setdefault(by_feature.get(feature, OTHER_GROUP), []).append(objective)
+
+    return {group: held for group, held in grouped.items() if held}

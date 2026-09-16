@@ -598,6 +598,7 @@ rule plot_features:
     params:
         country=config_provider("focus_country"),
         features=config_provider("mga", "features", default={}),
+        groups=config_provider("mga", "feature_groups", default={}),
     message:
         "Plotting the measured features of all near optimal pathways"
     script:

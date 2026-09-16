@@ -372,6 +372,48 @@ mga:
     # - usage_wind_off
     # - usage_H2_El
 
+  # The feature plots are drawn per group, holding the features listed and the
+  # pathways of the objectives searching along them; a feature listed nowhere is
+  # not plotted, an objective along one is filed under `other`.
+  feature_groups:
+    cost:
+    - cost
+    - capex
+    - opex
+    carbon:
+    - co2_emissions
+    - co2_electricity_generated
+    - co2_electricity_imported
+    - co2_electricity_exported
+    - co2_electricity_consumed
+    land:
+    - land
+    capacity:
+    - capac_pv
+    - capac_wind_on
+    - capac_wind_off
+    - capac_H2_El
+    usage:
+    - usage_pv
+    - usage_wind_on
+    - usage_wind_off
+    - usage_H2_El
+    investment:
+    - invest_pv
+    - invest_wind_on
+    - invest_wind_off
+    - invest_H2_El
+    - flex_investment
+    imports:
+    - imports_PE_net_carrier
+    - imports_PE_fossil_net_carrier
+    - imports_PE_electricity_net_carrier
+    - imports_PE_synfuel_net_carrier
+    inequality:
+    - inequality_onwind_yield_quadratic
+    - inequality_land_yield_quadratic
+    - inequality_investment_capita_quadratic
+
   # Scales the near-optimal cost rows away from gurobi's `large rhs` warning.
   constraint_factor: 1.0e-03
 

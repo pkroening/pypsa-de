@@ -122,9 +122,11 @@ def plot_comparison(
     ylabel,
     save_dir: Path,
     filename,
+    group: str = "",
 ):
     """
-    One figure comparing objectives per slack, one comparing slacks per objective.
+    One figure comparing objectives per slack, one comparing slacks per objective,
+    filed under the `group` of objectives they hold.
 
     The cost optimal pathway is drawn per slack, see `Study.pathways`, and `y_mga` per
     objective and slack.
@@ -154,5 +156,7 @@ def plot_comparison(
         for ax in (axes_obj[slacks.index(slack)], *axes_slack):
             ax.plot(x, y, marker="x", color="black", label=COST_OPTIMAL, zorder=2.01)
 
-    finalize(fig_obj, axes_obj, title, ylabel, save_dir / "comp_obj", filename)
-    finalize(fig_slack, axes_slack, title, ylabel, save_dir / "comp_slack", filename)
+    finalize(fig_obj, axes_obj, title, ylabel, save_dir / "comp_obj" / group, filename)
+    finalize(
+        fig_slack, axes_slack, title, ylabel, save_dir / "comp_slack" / group, filename
+    )
