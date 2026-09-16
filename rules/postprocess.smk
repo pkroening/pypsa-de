@@ -575,6 +575,7 @@ rule plot_pathways:
         mem_mb=get_memory(4000),
     params:
         country=config_provider("focus_country"),
+        plotting=config_provider("plotting"),
     message:
         "Plotting near optimal capacity and cost pathways"
     script:
