@@ -51,6 +51,7 @@ from scripts._helpers import (
 )
 from scripts.mga.foreign import fix_foreign_countries
 from scripts.mga.nearoptimal import unscale_constraint_duals
+from scripts.mga.sufficiency import add_self_sufficiency_limits
 from scripts.regional.co2 import add_national_co2_limits, unscale_national_co2_duals
 
 logger = logging.getLogger(__name__)
@@ -1298,6 +1299,9 @@ def extra_functionality(
 
     # No-op unless `add_co2limit` split the budget over the countries
     add_national_co2_limits(n)
+
+    # No-op unless the config names a self-sufficiency level for the horizon
+    add_self_sufficiency_limits(n, planning_horizons)
 
     if config["sector"]["enhanced_geothermal"]["enable"]:
         add_flexible_egs_constraint(n)

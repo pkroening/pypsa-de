@@ -47,8 +47,8 @@ New, thesis-only files:
   (`cost.py`, `carbon.py`, `imports.py`, `investment.py`,
   `weighted.py` and the `inequality/` subpackage), the machinery around them beside it
   (`labels.py`, `naming.py`, `weights.py`, `periods.py`, `registry.py`,
-  `objective.py`, `nearoptimal.py`, `foreign.py`, `population.py`, `study.py`,
-  `plot.py`, `units.py`, `hull.py`, `flexibility.py`),
+  `objective.py`, `nearoptimal.py`, `sufficiency.py`, `foreign.py`, `population.py`,
+  `study.py`, `plot.py`, `units.py`, `hull.py`, `flexibility.py`),
 - MGA configuration and entry points:
   `config/config.mga.yaml`,
   `config/test/config.mga.yaml`,
@@ -134,6 +134,16 @@ statistic is discounted per period already and an expression is not, see
 scale of the pathway through. Money is summed under the discount factor and a physical
 quantity under the years a period stands for; a capacity is a decision taken once and is
 summed as it stands. An inequality is read per horizon rather than over the pathway.
+
+A country may be held to the share of the energy it uses that it produces itself, the
+self-sufficiency of van Greevenbroek et al. (2025), see `scripts/mga/sufficiency.py`:
+one row per country and horizon, on every run alike, wherever the `self_sufficiency`
+block of the config names a level for that horizon. What enters a country is counted
+by the import feature the block names, the purchases of `bought_outside` among it, so
+a commodity generator is an import and never a home production; the production is the
+country's own resources, its generators but for those, the dispatch an inflow drives,
+the ambient heat its heat pumps lift and what a conversion named under `converted`
+delivers, nuclear electricity rather than the uranium behind it.
 
 ## Environment
 
