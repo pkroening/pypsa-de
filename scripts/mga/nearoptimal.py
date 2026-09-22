@@ -194,7 +194,7 @@ def set_mga_constraints(
     """
     m = n.model
 
-    slack_foreign = slack if slack_foreign is None else float(slack_foreign)
+    slack_foreign = slack if slack_foreign is None else 0.0
 
     def calc_cost_bound(capex: pd.Series, opex: pd.Series, slack: float) -> float:
         base = capex.sum() + opex.sum()
