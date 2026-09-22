@@ -35,3 +35,6 @@ solving:
     "gurobi-default":
       threads: 12
 
+plotting:
+  balance_timeseries:
+    monthly: false  # temporal resolution to low
