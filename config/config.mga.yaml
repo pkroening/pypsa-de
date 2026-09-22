@@ -354,9 +354,8 @@ mga:
     - cost
     - capex
     - opex
-    carbon:
+    sustainability:
     - co2_emissions
-    land:
     - land
     capacity:
     - capac_pv
