@@ -425,7 +425,7 @@ mga:
   # Scales the near-optimal cost rows away from gurobi's `large rhs` warning.
   constraint_factor: 1.0e-03
 
-  # For the objective regularisation the cost term of the whole network is scaled and added to the objetive.
+  # Oobjective regularisation of flat inequality minimization.
   # The largest cost coefficient is this share of the largest one of the objective.
   objective_regularisation: 1.0e-02
 

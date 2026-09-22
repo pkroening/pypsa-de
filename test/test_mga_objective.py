@@ -117,19 +117,18 @@ def test_a_store_is_priced_however_small_its_term(optimum):
 @pytest.mark.parametrize(
     "alternative_objective", ["min-capex", "min-opex", "min-co2_emissions"]
 )
-def test_a_cost_or_emission_objective_carries_the_whisper(
+def test_a_cost_or_emission_objective_carries_no_whisper(
     optimum, alternative_objective
 ):
+    """Only an objective flat at its optimum is given one, see `set_mga_objective`."""
     n = held_near_optimum(optimum)
     annotations = set_mga_objective(
         n, {}, alternative_objective, "DE", regularisation=0.01
     )
 
-    assert annotations[COST_WEIGHT] > 0
+    assert annotations[COST_WEIGHT] == 0.0
     assert annotations[COST_OBJECTIVE] == 0.0
     assert annotations[OBJECTIVE_SCALE] == 1.0
-    # Both layers of the cost are priced, the dispatch of the neighbour among them
-    assert {"Generator-p", "Generator-p_nom", "Link-p_nom"} <= variables_of(n)
 
 
 def test_a_capex_objective_is_read_on_the_operating_layer(optimum):

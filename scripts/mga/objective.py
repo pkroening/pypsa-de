@@ -5,8 +5,9 @@
 Handing an alternate objective function to the family that builds it.
 
 Every objective goes through the same machinery whatever it is searched along: it
-is signed by the sense of the run, carries a whisper of cost so that a degenerate
-extreme is broken, and records what the evaluation needs to read it back. Searching
+is signed by the sense of the run, records what the evaluation needs to read it
+back, and, where it is flat at its optimum, carries a whisper of cost to break the
+tie. Searching
 one feature at a time to either extreme follows DeCarolis et al. (2016),
 https://doi.org/10.1016/j.envsoft.2015.11.019, and Neumann and Brown (2021),
 https://doi.org/10.1016/j.epsr.2020.106690.
@@ -56,9 +57,9 @@ def regularise_with_cost(
     complementarity, and a term dropped for its size left the store it priced free to
     fill the budget of a run whose feature was saturated (test run of 2026-09-09).
 
-    A cost or an emission objective carries the whisper like any other: it leaves one
-    layer of the cost, or the dispatch of the neighbours, unpriced, which is degenerate
-    where the cost optimum is not. An inequality objective hands in its own scale, see
+    A cost or an emission objective carries none: the cost row holds it where it binds,
+    and where it does not a whisper would trade its feature for cost rather than break a
+    tie. An inequality objective hands in its own scale, see
     `dispersion_scale` and `difference_scale`, its coefficients saying nothing about the
     units of its shares.
 
@@ -128,6 +129,9 @@ def set_mga_objective(
     sense = parse_optimization_sense(alternative_objective)
     objective = parse_feature(alternative_objective)
 
+    # Only inequality objectives are flat
+    whisper = regularisation if measures_inequality(objective) else None
+
     if objective in COST_OBJECTIVES:
         expr = build_cost_expression(n, objective)
     elif objective in CO2_OBJECTIVES:
@@ -153,7 +157,7 @@ def set_mga_objective(
         ]
         n.model.objective = sum(expr.sum() for expr in home).reset_const()
         return {
-            COST_WEIGHT: regularise_with_cost(n, regularisation),
+            COST_WEIGHT: regularise_with_cost(n, whisper),
             COST_OBJECTIVE: 1.0,
             OBJECTIVE_SCALE: 1.0,
         }
@@ -174,7 +178,7 @@ def set_mga_objective(
         # untouched
         n.model.objective = expression / scale
         return {
-            COST_WEIGHT: regularise_with_cost(n, regularisation, 1.0),
+            COST_WEIGHT: regularise_with_cost(n, whisper, 1.0),
             COST_OBJECTIVE: 0.0,
             OBJECTIVE_SCALE: scale,
         }
@@ -188,7 +192,7 @@ def set_mga_objective(
             n, weights_config, alternative_objective, country, sense
         )
         return {
-            COST_WEIGHT: regularise_with_cost(n, regularisation),
+            COST_WEIGHT: regularise_with_cost(n, whisper),
             COST_OBJECTIVE: 0.0,
             OBJECTIVE_SCALE: 1.0,
         }
@@ -203,7 +207,7 @@ def set_mga_objective(
     # `near_optimal_mu`, so it prices the cost of the country no more than an emission
     # objective does; both carry the whisper on what they leave unpriced
     return {
-        COST_WEIGHT: regularise_with_cost(n, regularisation),
+        COST_WEIGHT: regularise_with_cost(n, whisper),
         COST_OBJECTIVE: 0.0,
         OBJECTIVE_SCALE: 1.0,
     }
