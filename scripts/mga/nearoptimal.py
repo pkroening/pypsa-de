@@ -165,10 +165,10 @@ def calculate_slack_myopic(
     return slack
 
 
-def optimal_opex_of(
+def optimal_costs_of(
     optimum: pd.DataFrame | pd.Series, country: str, period: int | None
 ) -> float:
-    """The opex of `country` at the cost optimum, in `period` or over the run."""
+    """The costs of `country` at the optimum, in `period` or over the run."""
     if country not in optimum.index:
         return 0.0
 
@@ -254,7 +254,7 @@ def set_mga_constraints(
                 constraints[name if period is None else f"{name}-{period}"] = (
                     expr if period is None else expr.sel({PERIOD: period}),
                     calc_cost_bound(
-                        optimal_opex_of(opex_opt_foreign, foreign, period),
+                        optimal_costs_of(opex_opt_foreign, foreign, period),
                         slack_foreign,
                     ),
                     FOREIGN_COST_OPTIMALITY,
