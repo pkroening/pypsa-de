@@ -177,7 +177,7 @@ def set_mga_constraints(
     network_opt: str,
     country: str | None,
     slack: float,
-    slack_foreign: float | None,
+    slack_foreign: float,
     constraint_factor: float,
 ) -> None:
     """
@@ -187,7 +187,8 @@ def set_mga_constraints(
     """
     m = n.model
 
-    slack_foreign = slack if slack_foreign is None else 0.001
+    if slack_foreign is None:
+        raise ValueError("Please set an explicit slack for the foreign's opex.")
 
     def calc_cost_bound(capex: pd.Series, opex: pd.Series, slack: float) -> float:
         opt = capex.sum() + opex.sum()
