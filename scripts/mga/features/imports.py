@@ -27,10 +27,10 @@ electricity equivalents, weighting every commodity by an efficiency, do not.
 
 The net inflow is the self-sufficiency of van Greevenbroek et al. (2025),
 https://doi.org/10.1038/s41893-025-01556-2, read at the receiving bus as there: what
-a connector loses on the way stays with the exporter, see `arrival_efficiency`, the
-way `trade_matrix` follows the electricity trade. Both sides of the family are built
-here, the objective by `build_import_objective` and the measurement by
-`import_contributions`, off the one set of weights of `import_weights`.
+a connector loses on the way stays with the exporter, see `arrival_efficiency`. Both
+sides of the family are built here, the objective by `build_import_objective` and
+the measurement by `import_contributions`, off the one set of weights of
+`import_weights`.
 """
 
 import re

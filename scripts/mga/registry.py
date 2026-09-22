@@ -18,7 +18,7 @@ import pandas as pd
 import pypsa
 
 from scripts.mga.features import carbon, cost, investment, price
-from scripts.mga.features.carbon import co2_electricity_features, co2_features
+from scripts.mga.features.carbon import co2_features
 from scripts.mga.features.cost import cost_features
 from scripts.mga.features.imports import (
     IMPORT_NETTINGS,
@@ -190,10 +190,6 @@ def built_in_features(
         "opex": cost_features,
         "cost": cost_features,
         "co2_emissions": co2_features,
-        "co2_electricity_generated": co2_electricity_features,
-        "co2_electricity_imported": co2_electricity_features,
-        "co2_electricity_exported": co2_electricity_features,
-        "co2_electricity_consumed": co2_electricity_features,
         "electricity_price": price_features,
         "electricity_price_transmission": price_features,
         "electricity_import_share": price_features,
@@ -229,7 +225,7 @@ def feature_variants(feature: str, weighted: bool = True) -> list[tuple[str, str
     be, so that a run searched along one is reported on all: an inequality feature per
     denominator and measure, a weighted import feature per netting, everything else
     once. Only a feature carrying weights is netted: `measures_imports` asks whether a
-    name mentions an import at all, which `co2_electricity_imported` does without
+    name mentions an import at all, which `electricity_import_share` does without
     belonging to the family. Returns the name of every variant and the measure it is
     read with, empty where a family reads one way; `variant_name` joins the two.
     """
