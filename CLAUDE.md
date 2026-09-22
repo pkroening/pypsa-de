@@ -138,12 +138,10 @@ summed as it stands. An inequality is read per horizon rather than over the path
 A country may be held to the share of the energy it uses that it produces itself, the
 self-sufficiency of van Greevenbroek et al. (2025), see `scripts/mga/sufficiency.py`:
 one row per country and horizon, on every run alike, wherever the `self_sufficiency`
-block of the config names a level for that horizon. What enters a country is counted
-by the import feature the block names, the purchases of `bought_outside` among it, so
-a commodity generator is an import and never a home production; the production is the
-country's own resources, its generators but for those, the dispatch an inflow drives,
-the ambient heat its heat pumps lift and what a conversion named under `converted`
-delivers, nuclear electricity rather than the uranium behind it.
+block of the config names a level for that horizon. What enters is counted by the
+import feature the block names, so a commodity generator is an import and never a
+production; the production is the country's own resources and what a conversion named
+under `converted` delivers, nuclear electricity rather than the uranium behind it.
 
 ## Environment
 

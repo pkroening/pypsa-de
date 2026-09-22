@@ -3,24 +3,23 @@
 # SPDX-License-Identifier: MIT
 """
 Tests for scripts/mga/sufficiency.py on the toy of `mga_networks`, solved with Gurobi's
-barrier without crossover the way the study is: what counts as the production of a
-country, what counts as entering it, and the row holding the one to a share of the
-other.
+barrier without crossover the way the study is.
 """
 
+import numpy as np
 import pandas as pd
 import pypsa
 import pytest
 
+from scripts.mga.labels import DYNAMIC
 from scripts.mga.sufficiency import (
     SELF_SUFFICIENCY,
     add_self_sufficiency_limits,
-    ambient_heat,
     converted_fuels,
-    converted_production,
     production_weights,
     self_sufficiency_levels,
     self_sufficiency_limit_name,
+    snapshots_of,
 )
 from test.mga_networks import two_countries, two_countries_pathway
 
@@ -33,12 +32,12 @@ FEATURE: dict = {"imports": {"AC": 1}, "bought_outside": {"gas primary": 1}}
 
 LEVEL: float = 0.7
 
-
-# The conversion whose delivery counts as a production of the country, nuclear as van
-# Greevenbroek et al. count it
+# Nuclear delivers a production of the country, as van Greevenbroek et al. count it
 CONVERSION: dict = {"nuclear": 1}
-
 NUCLEAR_EFFICIENCY: float = 0.326
+
+GENERATORS: tuple = (DYNAMIC, "Generator", "p")
+LINKS: tuple = (DYNAMIC, "Link", "p")
 
 
 def configured(
@@ -86,12 +85,24 @@ def with_hydro(n: pypsa.Network) -> pypsa.Network:
         inflow=pd.Series(5.0, index=n.snapshots),
     )
     n.add(
-        "StorageUnit",
-        "DE0 0 PHS",
-        bus="DE0 0",
-        carrier="PHS",
+        "StorageUnit", "DE0 0 PHS", bus="DE0 0", carrier="PHS", p_nom=10.0, max_hours=6
+    )
+
+    return n
+
+
+def with_heat_pump(n: pypsa.Network) -> pypsa.Network:
+    """A German heat pump whose coefficient of performance falls over the snapshots."""
+    n.add("Bus", "DE0 0 heat", carrier="heat", country="DE", location="DE0 0")
+    n.add("Carrier", ["heat", "air heat pump"])
+    n.add(
+        "Link",
+        "DE0 0 heat pump",
+        bus0="DE0 0",
+        bus1="DE0 0 heat",
+        carrier="air heat pump",
+        efficiency=pd.Series(np.linspace(3.0, 2.0, len(n.snapshots)), n.snapshots),
         p_nom=10.0,
-        max_hours=6,
     )
 
     return n
@@ -123,9 +134,7 @@ def with_nuclear(n: pypsa.Network) -> pypsa.Network:
 
 
 def test_a_commodity_generator_is_an_import_rather_than_a_production():
-    n = two_countries()
-    weights = production_weights(n, FEATURE, "DE")
-    own = weights[("Generator", "p")].index
+    own = production_weights(two_countries(), FEATURE, "DE")[GENERATORS].index
 
     assert "DE0 0 wind" in own
     assert "DE gas primary" not in own
@@ -144,55 +153,36 @@ def test_a_generator_bounded_at_zero_takes_energy_rather_than_giving_it():
         p_max_pu=0.0,
         p_min_pu=-1.0,
     )
-    own = production_weights(n, FEATURE, "DE")[("Generator", "p")].index
 
-    assert "DE0 0 vent" not in own
+    assert "DE0 0 vent" not in production_weights(n, FEATURE, "DE")[GENERATORS].index
 
 
 def test_only_the_storage_unit_an_inflow_drives_counts_as_production():
     weights = production_weights(with_hydro(two_countries()), FEATURE, "DE")
-    driven = weights[("StorageUnit", "p_dispatch")].index
 
-    assert list(driven) == ["DE0 0 hydro"]
+    assert list(weights[(DYNAMIC, "StorageUnit", "p_dispatch")].index) == [
+        "DE0 0 hydro"
+    ]
 
 
 def test_a_heat_pump_lifts_the_ambient_heat_of_its_country():
-    n = two_countries()
-    n.add("Bus", "DE0 0 heat", carrier="heat", country="DE", location="DE0 0")
-    n.add("Carrier", ["heat", "air heat pump"])
-    cop = pd.Series([3.0, 2.5, 2.0], index=n.snapshots)
-    n.add(
-        "Link",
-        "DE0 0 heat pump",
-        bus0="DE0 0",
-        bus1="DE0 0 heat",
-        carrier="air heat pump",
-        efficiency=cop,
-        p_nom=10.0,
-    )
-    n.optimize.create_model()
+    n = with_heat_pump(two_countries())
+    cop = n.links_t.efficiency["DE0 0 heat pump"]
 
-    assert ambient_heat(n, "FR", n.snapshots) is None
-    lifted = ambient_heat(n, "DE", n.snapshots)
-    assert lifted.coeffs.values.tolist() == pytest.approx(list(cop - 1))
+    lifted = production_weights(n, FEATURE, "DE")[LINKS]["DE0 0 heat pump"]
+    assert lifted.tolist() == pytest.approx((cop - 1).tolist())
+    assert LINKS not in production_weights(n, FEATURE, "FR")
 
 
 def test_a_conversion_delivers_the_production_and_its_fuel_counts_for_nothing():
     n = with_nuclear(two_countries())
     assert converted_fuels(n, CONVERSION) == {"uranium"}
 
-    own = production_weights(n, FEATURE, "DE", converted=CONVERSION)[
-        ("Generator", "p")
-    ].index
-    assert "DE uranium" not in own
-    assert "DE0 0 wind" in own
-
-    n.optimize.create_model()
-    delivered = converted_production(n, CONVERSION, "DE", n.snapshots)
-    assert delivered.coeffs.values.tolist() == pytest.approx(
-        [NUCLEAR_EFFICIENCY] * len(n.snapshots)
-    )
-    assert converted_production(n, CONVERSION, "FR", n.snapshots) is None
+    weights = production_weights(n, FEATURE, "DE", converted=CONVERSION)
+    assert "DE uranium" not in weights[GENERATORS].index
+    assert "DE0 0 wind" in weights[GENERATORS].index
+    assert (weights[LINKS]["DE0 0 nuclear"] == NUCLEAR_EFFICIENCY).all()
+    assert LINKS not in production_weights(n, FEATURE, "FR", converted=CONVERSION)
 
 
 def test_a_fuel_both_bought_outside_and_converted_is_refused():
@@ -243,6 +233,24 @@ def test_a_horizon_without_a_level_is_free():
         self_sufficiency_limit_name("DE", 2040),
         self_sufficiency_limit_name("FR", 2040),
     ]
+
+
+def test_a_varying_efficiency_is_weighted_per_snapshot_of_the_horizon():
+    n = with_heat_pump(two_countries_pathway())
+    configured(n, {2040: LEVEL}, horizons=(2030, 2040))
+    n.optimize.create_model(multi_investment_periods=True)
+    add_self_sufficiency_limits(n)
+
+    window = snapshots_of(n, 2040)
+    row = n.model.constraints[
+        f"GlobalConstraint-{self_sufficiency_limit_name('DE', 2040)}"
+    ]
+    terms = row.lhs.flat.set_index("vars")["coeffs"]
+    labels = n.model["Link-p"].loc[window, ["DE0 0 heat pump"]].labels.values.ravel()
+    lifted = n.links_t.efficiency.loc[window, "DE0 0 heat pump"] - 1
+    assert terms[labels].tolist() == pytest.approx(
+        (-(1 - LEVEL) / LEVEL * lifted).tolist()
+    )
 
 
 def test_a_share_outside_the_unit_interval_is_refused():
