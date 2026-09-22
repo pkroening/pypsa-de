@@ -46,6 +46,7 @@ self_sufficiency:
     2035:
     2040:
     2045: 0.7
+    2050: 0.75
 
 clustering:
   temporal:
