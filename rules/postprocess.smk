@@ -446,35 +446,6 @@ rule evaluate_constraints:
         scripts("evaluate_constraints.py")
 
 
-rule evaluate_cost_recovery:
-    input:
-        networks=expand(
-            RESULTS
-            + "networks/base_s_{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.nc",
-            planning_horizons=config["scenario"]["planning_horizons"],
-            allow_missing=True,
-        ),
-        clustered_pop_layout=resources("pop_layout_base_s_{clusters}.csv"),
-    output:
-        cost_recovery=RESULTS
-        + "csvs/individual/cost_recovery/wildcards-{clusters}_{opts}_{sector_opts}{mga}.csv",
-    log:
-        logs("evaluate_cost_recovery/s_{clusters}_{opts}_{sector_opts}{mga}.log"),
-    benchmark:
-        benchmarks("evaluate_cost_recovery/s_{clusters}_{opts}_{sector_opts}{mga}")
-    threads: 1
-    resources:
-        mem_mb=get_memory(10000),
-    params:
-        objective_weights=mga_objective_weights,
-        country=config_provider("focus_country"),
-        planning_horizons=config_provider("scenario", "planning_horizons"),
-    message:
-        "Checking the cost recovery of the pathway{wildcards.mga} of {wildcards.clusters} clusters, {wildcards.opts} electric options and {wildcards.sector_opts} sector options"
-    script:
-        scripts("evaluate_cost_recovery.py")
-
-
 rule make_pathway_summary:
     input:
         pathways=expand(
@@ -490,7 +461,7 @@ rule make_pathway_summary:
     benchmark:
         benchmarks("make_pathway_summary/{kind}")
     wildcard_constraints:
-        kind="features|constraints|cost_recovery",
+        kind="features|constraints",
     localrule: True
     threads: 1
     resources:

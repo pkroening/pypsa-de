@@ -488,8 +488,7 @@ def import_contributions(
     netting of the feature cancels within, the way `build_import_objective` bounds the
     flows. A group takes nothing in the snapshots its flows cancel in, and what its
     components carry in the others is what they contribute, an export counting against
-    its group; the components keep an account of their own, which
-    `evaluate_cost_recovery` reads the premium off.
+    its group; the components keep an account of their own.
     """
     netting = parse_netting(feature)
     weights = import_weights(n, weights_config, country, groupers)

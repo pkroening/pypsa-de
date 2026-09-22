@@ -8,15 +8,10 @@ What the regions of a solved network carry, and what the objective charged them 
 import pandas as pd
 import pypsa
 
-from scripts.mga.features.inequality.measures import (
-    INEQUALITY_MEASURES,
-    inequality_marginal,
-)
+from scripts.mga.features.inequality.measures import INEQUALITY_MEASURES
 from scripts.mga.features.inequality.naming import (
     INEQUALITY_INVESTMENT,
-    base_feature,
     inequality_denominators,
-    parse_denominator,
 )
 from scripts.mga.features.inequality.shares import (
     POTENTIAL,
@@ -24,7 +19,6 @@ from scripts.mga.features.inequality.shares import (
     spread_against,
 )
 from scripts.mga.labels import INDEX, STATIC, TOTAL
-from scripts.mga.naming import QUADRATIC
 from scripts.mga.weights import solved_values
 from scripts.regional.components import location_grouper
 
@@ -33,8 +27,7 @@ def asset_shares(n: pypsa.Network, shares: pd.DataFrame) -> pd.DataFrame:
     """
     What every asset contributes to the share of its region, per component: the weights
     of `inequality_shares` on the capacities a solve came out with, summed over a region
-    by `measured_shares` and charged per asset by `inequality_contributions`, so that
-    the rate and what it applies to are read off one product.
+    by `measured_shares`.
     """
     columns = ["value", "region"]
     if shares.empty:
@@ -96,56 +89,6 @@ def measured_investment_shares(
     against = spread_against(n, per, population, population.index)
 
     return expanded.reindex(against.index).fillna(0.0) / against
-
-
-def inequality_contributions(
-    n: pypsa.Network,
-    weights_config: dict,
-    feature: str,
-    country: str | None,
-    population: pd.Series | None = None,
-    measure: str = QUADRATIC,
-) -> pd.Series:
-    """
-    What every component contributes to an inequality feature at the margin, per
-    component class and component: an inequality objective charges no fixed weight but
-    its gradient, see `inequality_marginal`, read with the `measure` the objective
-    names, times what the component contributes to the share of its region.
-    """
-    contributions = []
-
-    if base_feature(feature) == INEQUALITY_INVESTMENT:
-        if country:
-            home = n.buses["country"].reindex(population.index) == country
-            population = population[home]
-        per = parse_denominator(feature)
-        shares = measured_investment_shares(n, per, population)
-        rate = inequality_marginal(shares, measure) / spread_against(
-            n, per, population, population.index
-        )
-        expanded = n.statistics.expanded_capex(groupby="name", groupby_method="sum")
-        for component, values in expanded.groupby(level="component"):
-            values = values.droplevel("component")
-            regions = location_grouper(n, component).reindex(values.index)
-            contributions.append(
-                pd.concat({component: values * regions.map(rate)}, names=INDEX)
-            )
-    else:
-        shares = inequality_shares(
-            n,
-            weights_config,
-            country,
-            per=parse_denominator(feature),
-            population=population,
-        )
-        assets = asset_shares(n, shares)
-        rate = inequality_marginal(assets.groupby("region")["value"].sum(), measure)
-        contributions.append(assets["value"] * assets["region"].map(rate))
-
-    if not contributions:
-        return pd.Series(dtype=float)
-
-    return pd.concat(contributions).groupby(level=INDEX).sum().dropna()
 
 
 def investment_features(

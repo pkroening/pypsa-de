@@ -157,16 +157,6 @@ mga:
     # Emissions (scope 1)
     co2_emissions:
 
-    # ! NOT HUMAN CHECKED !
-    # # Electricity price
-    # # - what the loads pay, at the grid layer they hang off
-    # electricity_price:
-    # # - the same energy at the bus that grid is fed from, comparable to a wholesale price
-    # electricity_price_transmission:
-    # # - share of the demand consumed while the country was a net importer, which is
-    # #   where the scale of a neighbour reaches into the price
-    # electricity_import_share:
-
     # Land claimed by wind and solar.
     # Factor is the reciprocal of what a square kilometre hosts, defined in config
     land:

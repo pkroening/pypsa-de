@@ -243,7 +243,6 @@ rule all:
         ),
         # Thesis additions
         expand(RESULTS + "csvs/constraints.csv", run=config["run"]["name"]),
-        expand(RESULTS + "csvs/cost_recovery.csv", run=config["run"]["name"]),
         expand(RESULTS + "figures/costs/pathways", run=config["run"]["name"]),
         expand(RESULTS + "figures/capacities/pathways", run=config["run"]["name"]),
         lambda w: expand(

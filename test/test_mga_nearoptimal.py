@@ -20,7 +20,6 @@ from scripts.mga.nearoptimal import (
     OBJECTIVE_SCALE,
     annotate_cost_row,
     calculate_slack_myopic,
-    near_optimal_country,
     near_optimal_mu,
     objective_scale,
     set_mga_constraints,
@@ -57,7 +56,6 @@ def test_the_slack_ramps_from_a_fraction_to_the_full_one():
 def test_a_cost_optimal_network_prices_in_currency(optimum):
     n, _ = optimum
     assert near_optimal_mu(n) == 1.0
-    assert near_optimal_country(n) is None
     assert objective_scale(n) == 1.0
 
 
@@ -123,7 +121,6 @@ def test_the_rows_hold_the_country_near_its_optimum(optimum):
     )
     spent = n.statistics.capex(**stats)["DE"] + n.statistics.opex(**stats)["DE"]
     assert spent == pytest.approx(rows.at[home, "constant"], rel=1e-6)
-    assert near_optimal_country(n) == "DE"
     assert near_optimal_mu(n) == pytest.approx(-rows.at[home, "mu"])
     assert near_optimal_mu(n) > 0
     assert objective_scale(n) == 1.0

@@ -127,22 +127,6 @@ def near_optimal_mu(n: pypsa.Network) -> float:
     return float(priced + mu + weight)
 
 
-def near_optimal_country(n: pypsa.Network) -> str | None:
-    """
-    The country a solved network is held near the cost optimum of, the one region a
-    price may be read for, see `near_optimal_mu`: a neighbour enters the objective only
-    through the row bounding its own costs, see `set_mga_constraints`, and comes out on
-    a scale of its own. None where every country is on one scale, under a row over the
-    whole network or on a cost optimal run.
-    """
-    rows = n.global_constraints
-    home = rows.index[rows["type"] == NEAR_COST_OPTIMALITY]
-    if home.empty or home[0] == NEAR_COST_OPTIMALITY:
-        return None
-
-    return home[0].removeprefix(f"{NEAR_COST_OPTIMALITY}_")
-
-
 def objective_scale(n: pypsa.Network) -> float:
     """
     The rate the objective of a solved network was normalised by, see
