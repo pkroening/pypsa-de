@@ -40,14 +40,18 @@ def horizons_of(n: pypsa.Network) -> list:
     return list(n.investment_periods) if n.has_investment_periods else [None]
 
 
-def over_horizons(by_horizon: list[LinearExpression], n: pypsa.Network):
-    """Lay one expression per horizon out over the period dimension, see `horizons_of`."""
+def over_horizons(by_horizon: dict[int | None, LinearExpression], n: pypsa.Network):
+    """
+    Lay the expression of every horizon out over the period dimension, labelled by the
+    horizon it was built for; the one expression of a network without investment
+    periods as it stands, under the key `horizons_of` gives it.
+    """
     if not n.has_investment_periods:
-        return by_horizon[0]
+        return by_horizon[None]
 
-    periods = pd.Index(n.investment_periods, name=PERIOD)
+    periods = pd.Index(list(by_horizon), name=PERIOD)
 
-    return merge(by_horizon, dim=PERIOD).assign_coords({PERIOD: periods})
+    return merge(list(by_horizon.values()), dim=PERIOD).assign_coords({PERIOD: periods})
 
 
 def build_weighted_shares(
@@ -86,7 +90,7 @@ def build_weighted_shares(
 
     shares = {}
     for region in regions:
-        by_horizon = []
+        by_horizon = {}
         for period, weights in frames.items():
             expr = []
             const = 0.0
@@ -107,7 +111,7 @@ def build_weighted_shares(
                     variable = m[f"{component}-{attr}"]
                     expr.append((variable.sel(name=free.index) * free).sum())
 
-            by_horizon.append(
+            by_horizon[period] = (
                 merge(expr) + const if expr else LinearExpression(None, m) + const
             )
 
