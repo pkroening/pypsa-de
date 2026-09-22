@@ -21,16 +21,11 @@ from scripts.mga.features.inequality.naming import (
 )
 from scripts.mga.features.inequality.shares import inequality_shares, spread_against
 from scripts.mga.naming import DIFFERENCE, QUADRATIC, parse_feature
-from scripts.mga.periods import PERIOD, unweigh_periods
+from scripts.mga.periods import PERIOD, horizons_of, unweigh_periods
 from scripts.regional.components import location_grouper
 from scripts.regional.split import group_expression_by_country
 
 logger = logging.getLogger(__name__)
-
-
-def horizons_of(n: pypsa.Network) -> list:
-    """The investment periods of a network, one unnamed horizon where it spans one."""
-    return list(n.investment_periods) if n.has_investment_periods else [None]
 
 
 def over_horizons(by_horizon: dict[int | None, LinearExpression], n: pypsa.Network):

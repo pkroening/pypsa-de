@@ -1,18 +1,6 @@
 # SPDX-FileCopyrightText: Peter Kröning and Contributors to <https://github.com/koen-vg/eu-hydrogen>
 #
 # SPDX-License-Identifier: MIT
-"""
-The near cost optimal rows a run is held by, and how their multipliers are read back.
-
-The cost bound is the one of modelling to generate alternatives, DeCarolis et al.
-(2011), https://doi.org/10.1016/j.eneco.2010.05.002, drawn around the cost optimum the
-way Neumann and Brown (2021) draw the near-optimal feasible space,
-https://doi.org/10.1016/j.epsr.2020.106690; a myopic pathway is held per horizon as in
-van Greevenbroek et al. (2025), https://doi.org/10.1016/j.joule.2025.101974. On the
-slack levels found adequate: Trutnevyte (2016),
-https://doi.org/10.1016/j.energy.2016.03.038, and Fossas-Tenas et al. (2026),
-https://doi.org/10.1016/j.energy.2026.141552.
-"""
 
 import logging
 
@@ -20,7 +8,12 @@ import pandas as pd
 import pypsa
 
 from scripts.mga.features.cost import build_cost_expression
-from scripts.mga.periods import sum_over_periods
+from scripts.mga.periods import (
+    PERIOD,
+    horizons_of,
+    sum_over_periods,
+    unweigh_periods,
+)
 from scripts.regional.components import country_grouper
 from scripts.regional.split import (
     group_expression_by_country,
@@ -172,6 +165,18 @@ def calculate_slack_myopic(
     return slack
 
 
+def optimal_opex_of(
+    optimum: pd.DataFrame | pd.Series, country: str, period: int | None
+) -> float:
+    """The opex of `country` at the cost optimum, in `period` or over the run."""
+    if country not in optimum.index:
+        return 0.0
+
+    spent = optimum.loc[country]
+
+    return float(spent if period is None else spent[period])
+
+
 def set_mga_constraints(
     n: pypsa.Network,
     network_opt: str,
@@ -183,16 +188,15 @@ def set_mga_constraints(
     """
     Add near-cost-optimality constraints for
     - country's total costs and
-    - foreign countries opex (fixed capex)
+    - foreign countries opex (fixed capex), one row per period
     """
     m = n.model
 
     if slack_foreign is None:
         raise ValueError("Please set an explicit slack for the foreign's opex.")
 
-    def calc_cost_bound(capex: pd.Series, opex: pd.Series, slack: float) -> float:
-        opt = capex.sum() + opex.sum()
-        bound = (1 + slack) * opt
+    def calc_cost_bound(optimum: float, slack: float) -> float:
+        bound = (1 + slack) * optimum
         if bound < 0:
             raise ValueError("Near cost optimal bound is negative.")
         return bound
@@ -202,24 +206,27 @@ def set_mga_constraints(
     stats = dict(groupby=country_grouper, aggregate_across_components=True)
     capex_opt = sum_over_periods(n_opt.statistics.capex(**stats))
     opex_opt = sum_over_periods(n_opt.statistics.opex(**stats))
+    # The foreign rows are per period, undiscounted the way an expression is
+    opex_opt_period = unweigh_periods(n_opt.statistics.opex(**stats), n_opt)
 
     # Costs of the network to be optimized
     capex_expr = build_cost_expression(n, "capex")
     opex_expr = build_cost_expression(n, "opex")
+    opex_expr_period = n.optimize.expressions.opex(groupby=country_grouper)
 
     # Build near-cost-optimality constraints
     if country:
         # Cost-optimal split
         capex_opt_home, capex_opt_foreign = split_df_by_country(capex_opt, country)
-        opex_opt_home, opex_opt_foreign = split_df_by_country(opex_opt, country)
+        opex_opt_home, _ = split_df_by_country(opex_opt, country)
+        _, opex_opt_foreign = split_df_by_country(opex_opt_period, country)
 
         # Expression split
         capex_expr_home, capex_expr_foreign = split_expression_by_country(
             capex_expr, country
         )
-        opex_expr_home, opex_expr_foreign = split_expression_by_country(
-            opex_expr, country
-        )
+        opex_expr_home, _ = split_expression_by_country(opex_expr, country)
+        _, opex_expr_foreign = split_expression_by_country(opex_expr_period, country)
 
         if not capex_expr_foreign.flat.empty:
             raise RuntimeError(
@@ -231,36 +238,42 @@ def set_mga_constraints(
                 # Expression:
                 capex_expr_home.sum() + opex_expr_home.sum(),
                 # Bound:
-                calc_cost_bound(capex_opt_home, opex_opt_home, slack),
+                calc_cost_bound(capex_opt_home.sum() + opex_opt_home.sum(), slack),
                 # Type:
                 NEAR_COST_OPTIMALITY,
+                # Period, None over the pathway:
+                None,
             )
         }
 
         for foreign, expr in group_expression_by_country(opex_expr_foreign).items():
             if not foreign:
                 continue
-            constraints[f"{NEAR_COST_OPTIMALITY}_{foreign}"] = (
-                expr,
-                calc_cost_bound(
-                    pd.Series(0),  # just on opex
-                    opex_opt_foreign.get(foreign, pd.Series(0)),
-                    slack_foreign,
-                ),
-                FOREIGN_COST_OPTIMALITY,
-            )
+            name = f"{NEAR_COST_OPTIMALITY}_{foreign}"
+            for period in horizons_of(n):
+                constraints[name if period is None else f"{name}-{period}"] = (
+                    expr if period is None else expr.sel({PERIOD: period}),
+                    calc_cost_bound(
+                        optimal_opex_of(opex_opt_foreign, foreign, period),
+                        slack_foreign,
+                    ),
+                    FOREIGN_COST_OPTIMALITY,
+                    period,
+                )
     else:
         constraints = {
             NEAR_COST_OPTIMALITY: (
                 capex_expr.sum() + opex_expr.sum(),
-                calc_cost_bound(capex_opt, opex_opt, slack),
+                calc_cost_bound(capex_opt.sum() + opex_opt.sum(), slack),
                 NEAR_COST_OPTIMALITY,
+                None,
             )
         }
 
     # Add near-cost-optimality constraints to the network.
-    for cname, (expr, obj_bound, ctype) in constraints.items():
-        # Add globalconstraint object so dual variable can be registered
+    for cname, (expr, obj_bound, ctype, period) in constraints.items():
+        # Add globalconstraint object so dual variable can be registered; a row of one
+        # period says which, see `unweigh_duals`
         if cname not in n.global_constraints.index:
             n.add(
                 "GlobalConstraint",
@@ -268,6 +281,7 @@ def set_mga_constraints(
                 type=ctype,
                 sense="<=",
                 constant=obj_bound,
+                investment_period=period,
             )
         # The rows are scaled by `constraint_factor` to avoid large right hand side:
         # <https://support.gurobi.com/hc/en-us/articles/41980341859473-What-does-Model-contains-large-matrix-coefficient-range-objective-coefficients-rhs-bounds-mean>.
