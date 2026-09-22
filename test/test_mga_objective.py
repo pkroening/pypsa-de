@@ -8,6 +8,7 @@ annotated for the reading of its multiplier.
 """
 
 import numpy as np
+import pandas as pd
 import pypsa
 import pytest
 
@@ -42,9 +43,62 @@ def optimum(tmp_path_factory) -> str:
     return path
 
 
-def held_near_optimum(path: str, store: bool = False) -> pypsa.Network:
+def with_two_german_regions(n: pypsa.Network) -> pypsa.Network:
+    """
+    A second German region carrying no load, so the cost optimum still covers the
+    demand, with wind already standing in both so the shares are on a magnitude, see
+    `dispersion_scale`.
+    """
+    n.add("Bus", "DE0 1", carrier="AC", country="DE", location="DE0 1")
+    n.add(
+        "Generator",
+        ["DE0 0 wind built", "DE0 1 wind built"],
+        bus=["DE0 0", "DE0 1"],
+        carrier="wind",
+        p_nom=[10.0, 5.0],
+    )
+    n.add(
+        "Generator",
+        "DE0 1 wind",
+        bus="DE0 1",
+        carrier="wind",
+        p_nom_extendable=True,
+        capital_cost=20.0,
+        p_nom_max=1e3,
+    )
+    # A share is measured against the potential its region hosts, see `inequality_shares`
+    n.generators.loc["DE0 0 wind", "p_nom_max"] = 1e3
+    n.add(
+        "Line",
+        "DE0 0-DE0 1",
+        bus0="DE0 0",
+        bus1="DE0 1",
+        carrier="AC",
+        s_nom=100.0,
+        x=0.1,
+        r=0.01,
+    )
+
+    return n
+
+
+@pytest.fixture(scope="module")
+def optimum_regions(tmp_path_factory) -> str:
+    n = with_two_german_regions(two_countries())
+    n.optimize(**BARRIER)
+    path = str(tmp_path_factory.mktemp("optimum_regions") / "optimum.nc")
+    n.export_to_netcdf(path)
+
+    return path
+
+
+def held_near_optimum(
+    path: str, store: bool = False, regions: bool = False
+) -> pypsa.Network:
     """Germany free within a tenth of its cost, France fixed to the optimum."""
     n = two_countries()
+    if regions:
+        with_two_german_regions(n)
     if store:
         # Priced at a thousandth per MWh, orders of magnitude under every other cost
         n.add("Carrier", "battery")
@@ -129,6 +183,26 @@ def test_a_cost_or_emission_objective_carries_no_whisper(
     assert annotations[COST_WEIGHT] == 0.0
     assert annotations[COST_OBJECTIVE] == 0.0
     assert annotations[OBJECTIVE_SCALE] == 1.0
+
+
+def test_an_inequality_objective_carries_the_whisper(optimum_regions):
+    """
+    The one objective flat at its optimum, so the whisper picks among the designs
+    spreading the quantity equally rather than trading its feature for cost.
+    """
+    n = held_near_optimum(optimum_regions, regions=True)
+    annotations = set_mga_objective(
+        n,
+        {"static": {"Generator": {"p_nom": {"wind": 1.0}}}},
+        "min-inequality_wind_capita_quadratic",
+        "DE",
+        pd.Series({"DE0 0": 1.0, "DE0 1": 1.0}),
+        regularisation=0.01,
+    )
+
+    assert annotations[COST_WEIGHT] > 0
+    assert annotations[COST_OBJECTIVE] == 0.0
+    assert annotations[OBJECTIVE_SCALE] > 0
 
 
 def test_a_capex_objective_is_read_on_the_operating_layer(optimum):
