@@ -27,11 +27,9 @@ def build_cost_expression(
     cost_type: str,
 ) -> LinearExpression:
     """
-    The capital or operational expenditures of the network as a linear expression,
-    grouped by component and country the way `n.statistics.capex`/`opex` are, see
-    `country_grouper`. What is already built rides along as the constant term. A
-    perfect foresight network is summed over its periods the way the objective sums
-    them, see `sum_expression_over_periods`.
+    The capex or opex of the network, grouped by component and country (compare `n.statistics.capex`/`opex`).
+    What is already built rides along as the constant term.
+    A perfect foresight network is summed over its periods similar to the objective.
 
     Parameters
     ----------

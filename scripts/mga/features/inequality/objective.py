@@ -3,13 +3,6 @@
 # SPDX-License-Identifier: MIT
 """
 The ways an inequality feature enters the optimization.
-
-`build_inequality_objective` makes the spread the objective and holds the cost inside
-the slack, the sum of the squared or of the absolute differences between the regions
-as the objective names it; `constrain_inequality_range` holds
-the regions within a named range and minimizes what that costs. All are built from the
-same shares, see `scripts.mga.features.inequality.shares`, which the measurement reads
-back.
 """
 
 import logging
@@ -207,20 +200,28 @@ def build_dispersion_objective(
     m,
     shares: dict[str, LinearExpression],
     alternative_objective: str,
+    reference: float,
 ) -> QuadraticExpression:
     """
     Spread a quantity as evenly as possible over the regions: the sum of the squared
     differences between every pair of them, see `inequality_dispersion`, the deviation
     from the mean put into a variable of its own since linopy squares one term at a
     time.
+
+    The deviation is carried in units of `reference`, the magnitude a share is on, and
+    the square multiplied by it again, so the objective is worth what it would be
+    without the normalisation while the coefficient the solver is handed stays near
+    one. Dividing the assembled square by `dispersion_scale` instead leaves that
+    coefficient carrying the units of the feature, which for a share in money per head
+    puts it below what a solver keeps and drops the term.
     """
     share = merge_shares(shares, alternative_objective)
-    deviation = share - share.sum("region") / len(shares)
+    deviation = (share - share.sum("region") / len(shares)) / reference
 
     d = m.add_variables(coords=deviation.coords, name="inequality_deviation")
     m.add_constraints(deviation - d == 0, name="inequality_deviation_def")
 
-    return len(shares) * (d * d).sum()
+    return len(shares) * reference**2 * (d * d).sum()
 
 
 def build_difference_objective(
@@ -298,17 +299,13 @@ def build_inequality_shares(
     population: pd.Series | None = None,
 ) -> tuple[dict[str, LinearExpression], float]:
     """
-    The quantity an inequality feature spreads, per region, and the magnitude a share is
-    on: the investment of the horizon over the regions people are counted for, see
-    `build_investment_shares`, or the weighted capacities over their regions, see
-    `build_weighted_shares`.
+    The quantity an inequality feature spreads, per region, and the magnitude a share is on.
     """
     feature = parse_feature(alternative_objective)
     if base_feature(feature) == INEQUALITY_INVESTMENT:
         if population is None or population.empty:
             raise ValueError(
-                f"{alternative_objective} spreads the investment of the horizon over "
-                "the regions people are counted for, of which none are known."
+                f"{alternative_objective} spreads the investment of the horizon over the regions people are counted for, of which none are known."
             )
         return build_investment_shares(n, parse_denominator(feature), population)
 
@@ -322,24 +319,15 @@ def constrain_inequality_range(
     weights_config: dict,
     alternative_objective: str,
     country: str | None,
-    span: float,
+    range: float,
     population: pd.Series | None = None,
 ) -> None:
     """
-    Hold the regions within `span` of one another and leave the cost to be minimized,
-    `build_inequality_objective` the other way round. A sum of squares is flat at its
-    minimum, so a run minimizing it stops where nothing is to be gained and the
-    multiplier of its cost bound goes to zero, see `near_optimal_mu`; bounding the
-    spread instead makes what comes back the cost of the evenness, in currency, every
-    multiplier a price already. The spread is the range the shares lie in, one pair of
-    rows rather than one per pair of regions, per investment period under perfect
-    foresight. A span of a thousandth of a share is even for anything a decision rests
-    on.
+    Hold the regions within range of one another and leave the cost to be minimized.
     """
-    if span < 0:
+    if range < 0:
         raise ValueError(
-            f"{alternative_objective} holds its regions within {span}, which no two of "
-            "them lie apart by less than."
+            f"{alternative_objective} holds its regions within {range}, which should be positive."
         )
 
     shares, _ = build_inequality_shares(
@@ -353,11 +341,11 @@ def constrain_inequality_range(
     lower = m.add_variables(name="inequality_lower", coords=coords)
     m.add_constraints(share - upper <= 0, name="inequality_upper_bound")
     m.add_constraints(share - lower >= 0, name="inequality_lower_bound")
-    m.add_constraints(upper - lower <= span, name="inequality_range")
+    m.add_constraints(upper - lower <= range, name="inequality_range")
 
     logger.info(
         f"Holding the {len(shares)} regions of {alternative_objective} within a range "
-        f"of {span:.3e} in each of {max(len(coords[0]) if coords else 1, 1)} horizons "
+        f"of {range:.3e} in each of {max(len(coords[0]) if coords else 1, 1)} horizons "
         "and minimizing the cost under it."
     )
 
@@ -372,25 +360,15 @@ def build_inequality_objective(
     measure: str = "",
 ) -> tuple[LinearExpression | QuadraticExpression, float]:
     """
-    Build an objective spreading a quantity as evenly as possible over the regions, and
-    the rate it changes at, which `set_mga_objective` normalises it by, see
-    `dispersion_scale` and `difference_scale`. Every region contributes a share
-    comparable across regions of different size, see `build_inequality_shares`, and the
-    objective is how far those shares lie apart by the `measure` named: the sum of their
-    squared differences, see `build_dispersion_objective`, or of their absolute ones,
-    see `build_difference_objective`. Either is convex to minimize and refused to
-    maximize.
+    Build an objective spreading a quantity as evenly as possible over the regions.
+
+    The rate it changes at is used for the normalization in `set_mga_objective`.
     """
     if sense < 0:
-        raise NotImplementedError(
-            "Maximizing how unevenly a quantity is spread is not supported: the sum of "
-            "squares is convex, as is the one of absolute differences, so only its "
-            "minimization is a problem a solver can hand back the optimum of."
-        )
+        raise NotImplementedError("Maximizing how inequality is not implemented.")
     if measure not in (QUADRATIC, DIFFERENCE):
         raise ValueError(
-            f"{alternative_objective} names {measure or 'no measure'} to spread its "
-            f"quantity by; an objective is built for {QUADRATIC} or {DIFFERENCE}."
+            f"{alternative_objective} names {measure or 'no measure'} to spread its quantity by; an objective is built for {QUADRATIC} or {DIFFERENCE}."
         )
 
     shares, reference = build_inequality_shares(
@@ -403,7 +381,11 @@ def build_inequality_objective(
             difference_scale(shares),
         )
 
+    # The scale is read first, so a reference no share is on is refused before the
+    # objective is built on it
+    scale = dispersion_scale(shares, reference)
+
     return (
-        build_dispersion_objective(n.model, shares, alternative_objective),
-        dispersion_scale(shares, reference),
+        build_dispersion_objective(n.model, shares, alternative_objective, reference),
+        scale,
     )

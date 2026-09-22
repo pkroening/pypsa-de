@@ -119,7 +119,7 @@ def test_difference_objective_reads_back_as_the_measure(shares):
 
 def test_dispersion_objective_reads_back_as_the_measure(shares):
     m, shares = shares
-    m.objective = build_dispersion_objective(m, shares, "min-inequality")
+    m.objective = build_dispersion_objective(m, shares, "min-inequality", 1.0)
     m.solve(solver_name="highs")
 
     # B up to its bound, C halfway between: 4 + 1 + 1
@@ -129,3 +129,17 @@ def test_dispersion_objective_reads_back_as_the_measure(shares):
             6.0, rel=1e-4
         )
     assert dispersion_scale(shares, 1.0) == pytest.approx(6.0)
+
+
+def test_the_dispersion_keeps_a_coefficient_a_solver_carries(shares):
+    """A share on a large magnitude must not scale its own square out of range."""
+    m, shares = shares
+    reference = 1e10
+    objective = build_dispersion_objective(m, shares, "min-inequality", reference)
+    scale = dispersion_scale(shares, reference)
+
+    # What the solver is handed, see `set_mga_objective`
+    coefficients = abs((objective / scale).coeffs)
+
+    assert float(coefficients.max()) == pytest.approx(reference / 2.0, rel=1e-6)
+    assert float(coefficients.min()) > 1e-6

@@ -1,14 +1,6 @@
 # SPDX-FileCopyrightText: Peter Kröning
 #
 # SPDX-License-Identifier: MIT
-"""
-Cutting what the model holds along the countries it is spread over.
-
-The same cut on either side of the optimization: a frame of measured values and an
-expression over the decision variables are split and grouped by the country of the
-component, so that a bound read off the one applies to the other.
-"""
-
 import pandas as pd
 from linopy import LinearExpression
 
@@ -17,8 +9,7 @@ def split_df_by_country(
     df: pd.DataFrame, country: str
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """
-    Split a statistic grouped by country, see `country_grouper`, into the country's part
-    and the foreign one.
+    Split a statistic grouped by country, into the country's part and the foreign one.
     """
     home = df.index.get_level_values("country") == country
 
@@ -29,9 +20,8 @@ def select_country(
     df: pd.DataFrame | pd.Series, country: str | None
 ) -> pd.DataFrame | pd.Series:
     """
-    Keep the country's part of a statistic and drop the level it was read off, the
-    counterpart of `split_df_by_country` for the postprocessing; a run without a country
-    is left alone.
+    Keep the country's part of a statistic and drop the level it was read off.
+    Skips if no country.
     """
     if not country:
         return df
@@ -65,8 +55,8 @@ def split_expression_by_country(
     expr: LinearExpression, country: str
 ) -> tuple[LinearExpression, LinearExpression]:
     """
-    Split an expression grouped by component and country, see `country_grouper`, into
-    the country's part and the foreign one, both keeping their groups.
+    Split an expression grouped by component and country, into the country's part and the foreign one.
+    Both keep their groups.
     """
     groups = expr.indexes["group"]
     home = groups.get_level_values("country") == country
