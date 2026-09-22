@@ -69,11 +69,13 @@ class _ExpressionsByName(StatisticExpressionsAccessor):
 
 def build_co2_expression(n: pypsa.Network) -> LinearExpression:
     """
-    The net CO2 emissions of the network as a linear expression grouped by component and
-    country, one term per investment period: what the links put into the atmosphere less
-    what direct air and biogenic capture take out. Only the ports on a co2 bus enter the
-    grouping: grouping every port pads each group to the largest one over all snapshots,
-    which exhausts the memory of a full-resolution perfect foresight run.
+    The net CO2 emissions of the network as a linear expression.
+
+    Only the ports on a co2 bus:
+    + what the links put into the atmosphere
+    - what direct air capture and biogenic capture take out
+
+    Grouped by component and country, one term per investment period.
     """
     links = n.components["Link"]
     static = links.static

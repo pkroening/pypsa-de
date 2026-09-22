@@ -69,8 +69,7 @@ def parse_optimization_sense(alternative_objective: str) -> int:
 
 def parse_feature(alternative_objective: str) -> str:
     """
-    The feature an objective optimizes for, e.g. "imports_PE_net_carrier" of
-    "min-imports_PE_net_carrier"; a range or a measure at the end is left off.
+    The feature an objective optimizes for.
     """
     feature = alternative_objective.split(sep="-", maxsplit=1)[-1]
 

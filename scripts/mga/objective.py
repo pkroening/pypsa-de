@@ -108,33 +108,22 @@ def set_mga_objective(
     """
     Set the alternate objective function of a run.
 
-    Costs and emissions come from the expressions the near optimal rows are built from,
-    everything else from the carrier weights of the mga config, see
-    `build_weighted_objective` and, for what enters the country,
-    `build_import_objective`. An inequality objective asks for a quantity to fall evenly
-    on the regions, by the measure it names, see `build_inequality_objective`; named
-    with a range it minimizes the cost of holding the regions within it instead, see
-    `constrain_inequality_range`. All but `co2_emissions_total` measure the country
-    alone: the network-wide CO2 limit would let the rest of the model emit what the
-    country saves, which `co2_constraint: regional` rules out, and the total rewards the
-    neighbours' redispatch too. Under perfect foresight an emission is summed over the
-    periods under the years each stands for, the budgets staying per period.
-
     Parameters
     ----------
+    population: pd.Series | None
+        Number of heads per location for the normation of some inequality objectives
     regularisation : float | None
-        Share of the objective a whisper of cost is weighted by, see
-        `regularise_with_cost`
+        Share of the objective a whisper of cost is weighted by
     objective_range : float | None
-        Range an inequality feature is held within, named by the objective itself, see
-        `parse_range`
+        Range an inequality feature is held within
 
     Returns
     -------
     dict[str, float]
-        What the cost row of the country is annotated with, see `annotate_cost_row`:
-        the weight of the cost, what the objective prices the cost of the country
-        with itself, one on a range run, and the rate it was normalised by
+        What the cost row of the country is annotated with (`annotate_cost_row`):
+        - the weight of the cost
+        - what the objective prices the cost of the country with itself, one on a range run,
+        - the rate it was normalised by
     """
     sense = parse_optimization_sense(alternative_objective)
     objective = parse_feature(alternative_objective)
@@ -145,11 +134,8 @@ def set_mga_objective(
         expr = sum_expression_over_periods(build_co2_expression(n), n, CUMULATIVE)
     elif measures_inequality(objective) and objective_range is not None:
         if sense < 0:
-            raise NotImplementedError(
-                "Maximizing the cost under a range on how evenly a quantity is spread "
-                "is not what the range is for: the run is named after the cost it "
-                "takes to hold the regions together, which is minimized."
-            )
+            raise NotImplementedError("Maximizing inequality is not implemented.")
+        # Set equality constraint
         constrain_inequality_range(
             n,
             weights_config,
@@ -158,8 +144,7 @@ def set_mga_objective(
             objective_range,
             population,
         )
-        # The cost of the country is what is left to optimize; the whisper prices what
-        # it leaves out, the dispatch of the neighbours
+        # Set cost minimization
         home = [
             split_expression_by_country(build_cost_expression(n, kind), country)[0]
             if country

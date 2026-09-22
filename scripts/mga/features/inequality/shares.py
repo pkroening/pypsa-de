@@ -277,8 +277,7 @@ def spread_against(
     """
     if per in HOSTED:
         raise ValueError(
-            f"The regions {list(regions)} host no potential of what is spread over "
-            f"them, so it cannot be taken per {per}."
+            f"The regions {list(regions)} host no potential of what is spread over them, so it cannot be taken per {per}."
         )
 
     against = INEQUALITY_DENOMINATORS[per](

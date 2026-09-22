@@ -158,9 +158,8 @@ def calculate_slack_myopic(
     planning_horizons: list[int],
 ) -> float:
     """
-    The slack of one horizon of a myopic pathway: `slack_initial_fraction` of the
-    nominal slack at the first horizon, rising linearly to the full slack at the last,
-    so that an early horizon neither leans into one technology nor turns infeasible.
+    The slack of one horizon of a myopic pathway.
+    Rises linearly to the nominal slack to avoid leaning into one technology or turning infeasible at early horizons.
     """
     planning_horizon_frac = (current_horizon - min(planning_horizons)) / (
         max(planning_horizons) - min(planning_horizons)
@@ -182,23 +181,17 @@ def set_mga_constraints(
     constraint_factor: float,
 ) -> None:
     """
-    Hold the costs within the slack around the cost optimum, one row per country.
-
-    The cost optimal network is opened here and dropped again rather than held next to
-    the model, so the file is read twice, once more by `fix_foreign_countries`. The
-    country gets `slack` on its capital and operational cost, every neighbour
-    `slack_foreign` on its operational cost alone, its capacities being fixed already;
-    without a country one row bounds the whole network. The rows are scaled by
-    `constraint_factor` against a large right hand side, the bound recorded on the
-    GlobalConstraint staying unscaled, see `unscale_constraint_duals`.
+    Add near-cost-optimality constraints for
+    - country's total costs and
+    - foreign countries opex (fixed capex)
     """
     m = n.model
 
-    slack_foreign = slack if slack_foreign is None else 0.0
+    slack_foreign = slack if slack_foreign is None else 0.001
 
     def calc_cost_bound(capex: pd.Series, opex: pd.Series, slack: float) -> float:
-        base = capex.sum() + opex.sum()
-        bound = base * (1 + slack)
+        opt = capex.sum() + opex.sum()
+        bound = (1 + slack) * opt
         if bound < 0:
             raise ValueError("Near cost optimal bound is negative.")
         return bound
@@ -213,6 +206,7 @@ def set_mga_constraints(
     capex_expr = build_cost_expression(n, "capex")
     opex_expr = build_cost_expression(n, "opex")
 
+    # Build near-cost-optimality constraints
     if country:
         # Cost-optimal split
         capex_opt_home, capex_opt_foreign = split_df_by_country(capex_opt, country)
@@ -233,8 +227,11 @@ def set_mga_constraints(
 
         constraints = {
             f"{NEAR_COST_OPTIMALITY}_{country}": (
+                # Expression:
                 capex_expr_home.sum() + opex_expr_home.sum(),
+                # Bound:
                 calc_cost_bound(capex_opt_home, opex_opt_home, slack),
+                # Type:
                 NEAR_COST_OPTIMALITY,
             )
         }
@@ -260,8 +257,7 @@ def set_mga_constraints(
             )
         }
 
-    del n_opt
-
+    # Add near-cost-optimality constraints to the network.
     for cname, (expr, obj_bound, ctype) in constraints.items():
         # Add globalconstraint object so dual variable can be registered
         if cname not in n.global_constraints.index:
@@ -280,16 +276,14 @@ def set_mga_constraints(
             name=f"GlobalConstraint-{cname}",
         )
 
+    # Delete variable
+    del n_opt
+
 
 def annotate_cost_row(n: pypsa.Network, annotations: dict[str, float]) -> None:
     """
-    Record on the cost row of the country how its multiplier is to be read, see
-    `near_optimal_mu`: `COST_WEIGHT`, what the regularisation prices cost with and
-    what the multiplier has to stand out against before it is read at all, nought on
-    a run left unregularised, `COST_OBJECTIVE`, what the objective prices the cost of
-    the country with itself, one on a range run, and `OBJECTIVE_SCALE`. An objective
-    holding the cost of the country is read whatever the weight says, the rate
-    resting on the objective rather than on the budget.
+    Record on the cost row of the country how its multiplier is to be read.
+    An objective holding the cost of the country is read whatever the weight says, the rate resting on the objective rather than on the budget.
     """
     rows = n.global_constraints
     home = rows.index[rows["type"] == NEAR_COST_OPTIMALITY]
@@ -299,16 +293,15 @@ def annotate_cost_row(n: pypsa.Network, annotations: dict[str, float]) -> None:
     rows.loc[home, list(annotations)] = list(annotations.values())
     if annotations[COST_OBJECTIVE]:
         logger.info(
-            "The objective prices the cost of the country at "
-            f"{annotations[COST_OBJECTIVE]:.3e} itself, so "
-            "its multiplier is read as a price whatever the budget leaves on the row."
+            f"The objective prices the cost of the country at {annotations[COST_OBJECTIVE]:.3e} itself,"
+            " so its multiplier is read as a price whatever the budget leaves on the row."
         )
         return
 
     weight = annotations[COST_WEIGHT]
     logger.info(
-        f"A multiplier of the cost row is read as a price above the {weight:.3e} the "
-        "objective prices cost with itself, and is read with that weight added."
+        f"A multiplier of the cost row is read as a price above the {weight:.3e} the objective prices cost with itself,"
+        " and is read with that weight added."
     )
 
 
