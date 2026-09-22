@@ -119,7 +119,14 @@ def coal_generation_ban(n):
             )
             links = n.links.index[
                 (n.links.index.str[:2] == ct)
-                & n.links.carrier.isin(["coal", "lignite"])
+                & n.links.carrier.isin(
+                    [
+                        "coal",
+                        "lignite",
+                        "urban central coal CHP",
+                        "urban central lignite CHP",
+                    ]
+                )
             ]
             logger.info(f"Dropping {links}")
             n.links.drop(links, inplace=True)
