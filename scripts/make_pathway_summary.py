@@ -5,7 +5,7 @@
 Collect what was measured of every near optimal pathway into one summary per kind.
 
 A pathway is evaluated as a whole rather than horizon by horizon, see
-`evaluate_features`, `evaluate_constraints` and `evaluate_cost_recovery`, so one file
+`evaluate_features` and `evaluate_constraints`, so one file
 already holds every planning horizon of one run. Collecting them is putting the runs
 side by side under the columns the rest of the study is read by, see `LEVELS`.
 
@@ -33,7 +33,6 @@ logger = logging.getLogger(__name__)
 INDEX_COLS: dict[str, int] = {
     "features": 2,
     "constraints": 3,
-    "cost_recovery": 4,
 }
 
 HORIZON: str = "planning_horizon"

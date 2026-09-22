@@ -17,7 +17,7 @@ from functools import partial
 import pandas as pd
 import pypsa
 
-from scripts.mga.features import carbon, cost, investment, price
+from scripts.mga.features import carbon, cost, investment
 from scripts.mga.features.carbon import co2_features
 from scripts.mga.features.cost import cost_features
 from scripts.mga.features.imports import (
@@ -32,7 +32,6 @@ from scripts.mga.features.imports import (
     netted_feature,
 )
 from scripts.mga.features.inequality.measured import (
-    inequality_contributions,
     investment_features,
     measured_shares,
 )
@@ -48,9 +47,8 @@ from scripts.mga.features.investment import (
     priced_technologies,
     technology_investments,
 )
-from scripts.mga.features.price import price_features
 from scripts.mga.features.weighted import weighted_contributions
-from scripts.mga.naming import DIFFERENCE, QUADRATIC, parse_feature
+from scripts.mga.naming import DIFFERENCE, parse_feature
 
 COST_OBJECTIVES: tuple[str, ...] = cost.OBJECTIVES
 """The objectives read off the cost of the network, as the cost family names them."""
@@ -106,17 +104,10 @@ def get_feature_weights(features_config: dict, feature: str) -> dict:
 
 def get_objective_weights(mga_config: dict, alternative_objective: str) -> dict:
     """
-    The carrier weights an alternate objective is built from: its own under `mga:
-    alternative_objectives:`, else those of the feature of the same name. Empty for the
-    costs and the emissions, which are expressions of the network, see
-    `set_mga_objective`.
+    The carrier weights an alternate objective is built from, those of the feature of
+    the same name. Empty for the costs and the emissions, which are expressions of the
+    network, see `set_mga_objective`.
     """
-    objectives = mga_config.get("alternative_objectives", None) or {}
-    objective = objectives.get(alternative_objective, None) or {}
-    weights = objective.get("weights", None)
-    if weights is not None:
-        return weights
-
     features = mga_config.get("features", None) or {}
     feature = defining_feature(features, parse_feature(alternative_objective))
     if not carries_weights(features.get(feature, None)):
@@ -192,9 +183,6 @@ def built_in_features(
         "opex": cost_features,
         "cost": cost_features,
         "co2_emissions": co2_features,
-        "electricity_price": price_features,
-        "electricity_price_transmission": price_features,
-        "electricity_import_share": price_features,
     }
 
 
@@ -205,7 +193,7 @@ def built_in_units() -> dict[str, str]:
     variables and is named by the config instead, see `feature_units`; an inequality
     feature reports a spread whose unit follows the measure, see `INEQUALITY_MEASURES`.
     """
-    return cost.UNITS | carbon.UNITS | price.UNITS
+    return cost.UNITS | carbon.UNITS
 
 
 def configured_units(features_config: dict) -> dict[str, str]:
@@ -221,15 +209,13 @@ def variant_name(feature: str, measure: str) -> str:
     return f"{feature}_{measure}" if measure else feature
 
 
-def feature_variants(feature: str, weighted: bool = True) -> list[tuple[str, str]]:
+def feature_variants(feature: str) -> list[tuple[str, str]]:
     """
     Every way a feature is measured, named the way an objective searching along it would
     be, so that a run searched along one is reported on all: an inequality feature per
-    denominator and measure, a weighted import feature per netting, everything else
-    once. Only a feature carrying weights is netted: `measures_imports` asks whether a
-    name mentions an import at all, which `electricity_import_share` does without
-    belonging to the family. Returns the name of every variant and the measure it is
-    read with, empty where a family reads one way; `variant_name` joins the two.
+    denominator and measure, an import feature per netting, everything else once.
+    Returns the name of every variant and the measure it is read with, empty where a
+    family reads one way; `variant_name` joins the two.
     """
     if measures_inequality(feature):
         return [
@@ -240,7 +226,7 @@ def feature_variants(feature: str, weighted: bool = True) -> list[tuple[str, str
             if measure not in (DIFFERENCE, "range")
         ]
 
-    if weighted and measures_imports(feature):
+    if measures_imports(feature):
         return [
             (netted_feature(feature, netting), "")
             for netting in IMPORT_NETTINGS
@@ -270,31 +256,3 @@ def built_into_objective(features_config: dict, feature: str) -> bool:
     spec = (features_config or {}).get(defining_feature(features_config, feature)) or {}
 
     return carries_weights(spec) or measures_inequality(feature)
-
-
-def weighted_feature_contributions(
-    n: pypsa.Network,
-    weights_config: dict,
-    feature: str,
-    country: str | None,
-    population: pd.Series | None = None,
-    measure: str = QUADRATIC,
-    decisions: bool = False,
-) -> pd.Series:
-    """
-    What every component contributes to a feature defined by carrier weights, the per-
-    component side of `evaluate_weighted_feature`. An inequality objective charges no
-    fixed weight, so what it puts on a component is the gradient of its measure, see
-    `inequality_contributions`, and an import feature is measured by its family, see
-    `import_contributions`; a capacity counts as it stands unless `decisions` asks for
-    what the model decided on.
-    """
-    if measures_inequality(feature):
-        return inequality_contributions(
-            n, weights_config, feature, country, population, measure
-        )
-
-    if measures_imports(feature):
-        return import_contributions(n, weights_config, feature, country)
-
-    return weighted_contributions(n, weights_config, country, decisions=decisions)

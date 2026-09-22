@@ -56,9 +56,7 @@ def check_periods(statistic: pd.DataFrame) -> None:
         )
 
 
-def sum_over_periods(
-    statistic: pd.DataFrame | pd.Series, n: pypsa.Network
-) -> pd.Series:
+def sum_over_periods(statistic: pd.DataFrame | pd.Series) -> pd.Series:
     """
     Sum a statistic over the investment periods as it stands: the accessor discounts a
     period already. A series, the statistic of a single period network, is returned

@@ -59,7 +59,7 @@ New, thesis-only files:
 
 - MGA library, `scripts/mga/`:
   one module per feature family under `scripts/mga/features/`
-  (`cost.py`, `carbon.py`, `price.py`, `imports.py`, `investment.py`,
+  (`cost.py`, `carbon.py`, `imports.py`, `investment.py`,
   `weighted.py` and the `inequality/` subpackage), the machinery around them beside it
   (`labels.py`, `naming.py`, `weights.py`, `periods.py`, `registry.py`,
   `objective.py`, `nearoptimal.py`, `foreign.py`, `population.py`, `study.py`,
@@ -74,7 +74,6 @@ New, thesis-only files:
 - Feature evaluation:
   `scripts/evaluate_features.py`,
   `scripts/evaluate_constraints.py`,
-  `scripts/evaluate_cost_recovery.py`,
   `scripts/make_pathway_summary.py`,
 - Perfect foresight:
   `scripts/split_perfect_foresight.py`,
@@ -115,8 +114,8 @@ Upstream files carrying thesis modifications:
   `rules/solve_perfect.smk` (`solve_sector_network_perfect_mga`,
   `split_perfect_foresight`),
   `rules/postprocess.smk` (`evaluate_features`, `evaluate_constraints`,
-  `evaluate_cost_recovery`, `make_pathway_summary`, `plot_pathways`,
-  `plot_features`, `plot_projections`, `plot_flexibility`),
+  `make_pathway_summary`, `plot_pathways`, `plot_features`, `plot_projections`,
+  `plot_flexibility`),
 - Network preparation and solving:
   `scripts/prepare_sector_network.py`,
   `scripts/add_existing_baseyear.py`,

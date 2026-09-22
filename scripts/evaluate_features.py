@@ -68,7 +68,7 @@ def evaluate_features(
 
     # A feature without weights is reserved under the names its family reports it by
     reported_names = {
-        f: [variant_name(*variant) for variant in feature_variants(f, weighted=False)]
+        f: [variant_name(*variant) for variant in feature_variants(f)]
         for f in requested
         if not weighted[f]
     }
@@ -95,7 +95,7 @@ def evaluate_features(
     for feature in requested:
         # Every way the family owning a feature reads it, so that a run searched along
         # one of them is reported on all, each under the name it would be searched under
-        for named, measure in feature_variants(feature, weighted[feature]):
+        for named, measure in feature_variants(feature):
             reported = variant_name(named, measure)
 
             if not weighted[feature]:

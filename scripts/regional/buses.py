@@ -14,11 +14,6 @@ import re
 import pandas as pd
 import pypsa
 
-# Transmission and distribution make up one electricity pool per region: the link
-# between them never crosses a border and rooftop generation is not left out. DC is
-# a carrier of the links between AC buses, not of a bus, so it needs no entry here
-ELECTRICITY_CARRIERS: list[str] = ["AC", "low voltage"]
-
 
 def get_buses_of_country(
     n: pypsa.Network,
@@ -71,21 +66,3 @@ def national_buses(n: pypsa.Network, bus: str, nodes: pd.Index) -> pd.Series:
         )
 
     return national.where(resolved, bus)
-
-
-def electricity_carriers(n: pypsa.Network) -> list[str]:
-    """
-    The carriers of `ELECTRICITY_CARRIERS` the network holds a bus of, what a
-    statistic is asked for by `bus_carrier`: pypsa refuses a carrier no bus carries,
-    and a network without a distribution grid carries no low voltage.
-    """
-    return [c for c in ELECTRICITY_CARRIERS if c in n.buses["carrier"].values]
-
-
-def electricity_buses(n: pypsa.Network) -> pd.Index:
-    """
-    The buses making up the national electricity pools: transmission and distribution
-    are taken as one pool per country, the link between them never crossing a border, so
-    that rooftop generation is not left out.
-    """
-    return n.buses.index[n.buses["carrier"].isin(ELECTRICITY_CARRIERS)]

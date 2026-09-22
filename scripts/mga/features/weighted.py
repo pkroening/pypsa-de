@@ -12,7 +12,7 @@ A capacity counts as it stands, existing and built alike; the model holds a vari
 of what it may build alone, so an objective moves that part and the rest is a
 constant it takes none of. A weight on a flow makes the objective an activity one, which Lau et al. (2024),
 https://doi.org/10.1088/2753-3751/ad7d10, find does not keep the least-cost
-dispatch; `evaluate_cost_recovery` reads it as a premium per unit delivered.
+dispatch.
 """
 
 import pandas as pd
