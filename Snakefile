@@ -225,7 +225,7 @@ rule all:
             run=config["run"]["name"],
             **scenario_wildcards(),
         ),
-        # Every interactive HTML inlines its own multi-MB JS bundle:
+        # # Every interactive HTML inlines its own multi-MB JS bundle:
         # expand(
         #     RESULTS
         #     + "figures/balances/buses/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}",
@@ -234,13 +234,13 @@ rule all:
         # ),
         # lambda w: balance_map_paths("static", w),
         # lambda w: balance_map_paths("interactive", w),
-        # Heat maps:
-        expand(
-            RESULTS
-            + "figures/heatmaps/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}",
-            run=config["run"]["name"],
-            **scenario_wildcards(),
-        ),
+        # # Heat maps:
+        # expand(
+        #     RESULTS
+        #     + "figures/heatmaps/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}",
+        #     run=config["run"]["name"],
+        #     **scenario_wildcards(),
+        # ),
         # Thesis additions
         expand(RESULTS + "csvs/constraints.csv", run=config["run"]["name"]),
         expand(RESULTS + "figures/costs/pathways", run=config["run"]["name"]),
