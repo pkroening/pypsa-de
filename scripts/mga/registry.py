@@ -48,7 +48,7 @@ from scripts.mga.features.investment import (
 )
 from scripts.mga.features.price import price_features
 from scripts.mga.features.weighted import weighted_contributions
-from scripts.mga.naming import QUADRATIC, parse_feature
+from scripts.mga.naming import DIFFERENCE, QUADRATIC, parse_feature
 
 COST_OBJECTIVES: tuple[str, ...] = cost.OBJECTIVES
 """The objectives read off the cost of the network, as the cost family names them."""
@@ -234,6 +234,8 @@ def feature_variants(feature: str, weighted: bool = True) -> list[tuple[str, str
             (f"{feature}_{per}", measure)
             for per in inequality_denominators(feature)
             for measure in INEQUALITY_MEASURES
+            # temporary if (TODO: remove after evaluation)
+            if measure not in (DIFFERENCE, "range")
         ]
 
     if weighted and measures_imports(feature):

@@ -135,6 +135,7 @@ scenario:
   #                   - quadratic   minimises the sum of the squared differences between the regions under the cost bound, a QP
   #                   - difference  the sum of the absolute differences instead, an LP
   #                   - R{range}    holds the regions within {range} of one another and minimises what that costs
+  #     - currently excluded from postprodessing: difference, R{range}
 
   - min-inequality_onwind_yield_quadratic
   # - min-inequality_solar_yield_quadratic
