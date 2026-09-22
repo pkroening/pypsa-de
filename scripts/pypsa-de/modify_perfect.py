@@ -45,7 +45,7 @@ def generation_ban(n, bans, carriers):
             (int(ban_year) - n.links.build_year[assets]).clip(lower=0),
         )
         logger.info(
-            f"Ban on {' and '.join(carriers)} in {ct} from {ban_year}: retiring "
+            f"Ban on {', '.join(carriers)} in {ct} from {ban_year}: retiring "
             f"{(lifetime < n.links.lifetime[assets]).sum()} of {len(assets)} links early"
         )
         n.links.loc[assets, "lifetime"] = lifetime
@@ -72,7 +72,11 @@ if __name__ == "__main__":
 
     n = pypsa.Network(snakemake.input.network)
 
-    generation_ban(n, snakemake.params.coal_ban, ["coal", "lignite"])
+    generation_ban(
+        n,
+        snakemake.params.coal_ban,
+        ["coal", "lignite", "urban central coal CHP", "urban central lignite CHP"],
+    )
 
     generation_ban(n, snakemake.params.nuclear_ban, ["nuclear"])
 
