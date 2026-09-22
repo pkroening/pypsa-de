@@ -21,7 +21,9 @@ from scripts.mga.features import carbon, cost, investment, price
 from scripts.mga.features.carbon import co2_features
 from scripts.mga.features.cost import cost_features
 from scripts.mga.features.imports import (
+    GROSS,
     IMPORT_NETTINGS,
+    NET_TOTAL,
     base_import_feature,
     carries_imports,
     import_contributions,
@@ -239,7 +241,12 @@ def feature_variants(feature: str, weighted: bool = True) -> list[tuple[str, str
         ]
 
     if weighted and measures_imports(feature):
-        return [(netted_feature(feature, netting), "") for netting in IMPORT_NETTINGS]
+        return [
+            (netted_feature(feature, netting), "")
+            for netting in IMPORT_NETTINGS
+            if netting
+            not in (GROSS, NET_TOTAL)  # TODO: remove after evaluation (temporary)
+        ]
 
     return [(feature, "")]
 
