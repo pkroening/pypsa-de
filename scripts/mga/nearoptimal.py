@@ -206,8 +206,8 @@ def set_mga_constraints(
     # Get cost-optimal network and values
     n_opt = pypsa.Network(network_opt)
     stats = dict(groupby=country_grouper, aggregate_across_components=True)
-    capex_opt = sum_over_periods(n_opt.statistics.capex(**stats), n_opt)
-    opex_opt = sum_over_periods(n_opt.statistics.opex(**stats), n_opt)
+    capex_opt = sum_over_periods(n_opt.statistics.capex(**stats))
+    opex_opt = sum_over_periods(n_opt.statistics.opex(**stats))
 
     # Costs of the network to be optimized
     capex_expr = build_cost_expression(n, "capex")
