@@ -48,6 +48,27 @@ focus_country: DE
 #              rather than each on the average of all
 co2_constraint: focus
 
+# The least share of the energy it uses that every country has to produce itself, per
+# planning horizon; a horizon left without a level is free. Counted the way van
+# Greevenbroek et al. (2025) do, https://doi.org/10.1038/s41893-025-01556-2: what
+# crosses the border and what the model buys outside against what the country's own
+# resources yield, see `scripts/mga/sufficiency.py`.
+# 0.7 in 2045 is their 0.75 of 2050, taken back over the five years between.
+self_sufficiency:
+  # The import feature counting what enters a country, of `mga: features:` below
+  feature: imports_PE_sufficiency
+  # What a country produces by converting rather than by drawing a resource: the
+  # electricity a nuclear plant delivers counts at its efficiency, the uranium it
+  # splits is neither an import nor a production, the way van Greevenbroek et al.
+  # count it. The fuel is read off the bus the link draws from
+  converted:
+    nuclear: 1
+  levels:
+    2030:
+    2035:
+    2040:
+    2045: 0.7
+
 clustering:
   temporal:
     resolution_sector: 730seg  # 365days * 2segments/day
@@ -335,6 +356,16 @@ mga:
       bought_outside:
         <<: [*pe_fossil_outside, *pe_synfuel_outside]
         "uranium": 1
+
+    # What enters a country in the self-sufficiency reading, `imports_PE` but for the
+    # uranium: van Greevenbroek et al. count the electricity a nuclear plant delivers
+    # as the country's own, so the fuel is neither an import nor a production of it,
+    # see `self_sufficiency` above
+    imports_PE_sufficiency:
+      imports:
+        <<: [*pe_electricity, *pe_fossil_crossing, *pe_synfuel_crossing]
+      bought_outside:
+        <<: [*pe_fossil_outside, *pe_synfuel_outside]
 
   # Spaces the explored near optimal pathways are looked at in.
   # Used for projection and a flexibility indicator.
