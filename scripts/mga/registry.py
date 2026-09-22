@@ -104,17 +104,10 @@ def get_feature_weights(features_config: dict, feature: str) -> dict:
 
 def get_objective_weights(mga_config: dict, alternative_objective: str) -> dict:
     """
-    The carrier weights an alternate objective is built from: its own under `mga:
-    alternative_objectives:`, else those of the feature of the same name. Empty for the
-    costs and the emissions, which are expressions of the network, see
-    `set_mga_objective`.
+    The carrier weights an alternate objective is built from, those of the feature of
+    the same name. Empty for the costs and the emissions, which are expressions of the
+    network, see `set_mga_objective`.
     """
-    objectives = mga_config.get("alternative_objectives", None) or {}
-    objective = objectives.get(alternative_objective, None) or {}
-    weights = objective.get("weights", None)
-    if weights is not None:
-        return weights
-
     features = mga_config.get("features", None) or {}
     feature = defining_feature(features, parse_feature(alternative_objective))
     if not carries_weights(features.get(feature, None)):
