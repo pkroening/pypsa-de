@@ -42,6 +42,11 @@ CUMULATIVE: str = "years"
 """Weighting of a physical quantity, the years the period stands for."""
 
 
+def horizons_of(n: pypsa.Network) -> list[int | None]:
+    """The investment periods of a network, one unnamed horizon where it spans one."""
+    return list(n.investment_periods) if n.has_investment_periods else [None]
+
+
 def period_weights(n: pypsa.Network, weighting: str) -> pd.Series:
     """The weight every investment period carries, `DISCOUNTED` or `CUMULATIVE`."""
     return n.investment_period_weightings[weighting]

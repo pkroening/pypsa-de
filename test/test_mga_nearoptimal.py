@@ -3,10 +3,11 @@
 # SPDX-License-Identifier: MIT
 """
 Tests for scripts/mga/nearoptimal.py, scripts/mga/foreign.py and scripts/regional/co2.py
-on one solved network: the rows a run is held by, the neighbours fixed to the
-optimum, the national budget, and how the multipliers read back.
+on one solved network and on its pathway: the rows a run is held by, the neighbours
+fixed to the optimum, the national budget, and how the multipliers read back.
 """
 
+import pandas as pd
 import pypsa
 import pytest
 
@@ -25,6 +26,7 @@ from scripts.mga.nearoptimal import (
     set_mga_constraints,
     unscale_constraint_duals,
 )
+from scripts.mga.periods import unweigh_periods
 from scripts.regional.co2 import (
     NATIONAL_CO2_LIMIT,
     add_national_co2_limits,
@@ -32,7 +34,8 @@ from scripts.regional.co2 import (
 )
 from scripts.regional.components import country_grouper
 from scripts.regional.split import group_expression_by_country
-from test.mga_networks import solved_two_countries, two_countries
+from scripts.split_perfect_foresight import extract_horizon
+from test.mga_networks import solved_two_countries, two_countries, two_countries_pathway
 
 FACTOR: float = 1e-3
 
@@ -41,6 +44,16 @@ FACTOR: float = 1e-3
 def optimum(tmp_path_factory) -> tuple[pypsa.Network, str]:
     n = solved_two_countries()
     path = str(tmp_path_factory.mktemp("optimum") / "optimum.nc")
+    n.export_to_netcdf(path)
+
+    return n, path
+
+
+@pytest.fixture(scope="module")
+def pathway_optimum(tmp_path_factory) -> tuple[pypsa.Network, str]:
+    n = two_countries_pathway()
+    n.optimize(solver_name="highs", multi_investment_periods=True)
+    path = str(tmp_path_factory.mktemp("optimum") / "pathway.nc")
     n.export_to_netcdf(path)
 
     return n, path
@@ -129,4 +142,54 @@ def test_the_rows_hold_the_country_near_its_optimum(optimum):
             components=["Link"], bus_carrier="co2", groupby=country_grouper
         ).sum()
         <= 40.0 + 1e-6
+    )
+
+
+def test_a_neighbour_is_held_per_period_of_a_pathway(pathway_optimum, tmp_path):
+    n_opt, path = pathway_optimum
+    n = two_countries_pathway()
+    fix_foreign_countries(n, path, "DE")
+    n.optimize.create_model(multi_investment_periods=True)
+    set_mga_constraints(n, path, "DE", 0.1, 0.05, FACTOR)
+
+    rows = n.global_constraints
+    home = f"{NEAR_COST_OPTIMALITY}_DE"
+    foreign = {period: f"{NEAR_COST_OPTIMALITY}_FR-{period}" for period in (2030, 2040)}
+    assert rows.index.to_list() == [home, *foreign.values()]
+    assert pd.isna(rows.at[home, "investment_period"])
+    assert (rows["type"] == FOREIGN_COST_OPTIMALITY).sum() == 2
+    stats = dict(groupby=country_grouper, aggregate_across_components=True)
+    capex, opex = n_opt.statistics.capex(**stats), n_opt.statistics.opex(**stats)
+    assert rows.at[home, "constant"] == pytest.approx(
+        1.1 * capex.add(opex, fill_value=0.0).loc["DE"].sum()
+    )
+    # France runs on wind in 2030 and burns gas in 2040, so the rows of the two periods
+    # differ, each holding the opex of its period undiscounted
+    weights = n_opt.investment_period_weightings["objective"]
+    assert opex.at["FR", 2030] == 0.0 and opex.at["FR", 2040] > 0.0
+    for period, name in foreign.items():
+        assert rows.at[name, "investment_period"] == period
+        assert rows.at[name, "constant"] == pytest.approx(
+            1.05 * opex.at["FR", period] / weights[period]
+        )
+
+    n.model.objective = -n.model["Generator-p_nom"].sel(name="DE0 0 wind")
+    status, condition = n.optimize.solve_model(solver_name="highs")
+    assert (status, condition) == ("ok", "optimal")
+    unscale_constraint_duals(n, FACTOR)
+
+    spent = unweigh_periods(n.statistics.opex(**stats), n).loc["FR"]
+    for period, name in foreign.items():
+        assert spent[period] <= rows.at[name, "constant"] + 1e-6
+    assert rows["mu"].notna().all()
+
+    # The split hands a horizon the row of its period alone, named as a myopic run
+    # names it, its multiplier taken out of the money of the pathway
+    n.export_to_netcdf(tmp_path / "run.nc")
+    horizon = extract_horizon(
+        pypsa.Network(tmp_path / "run.nc"), 2040
+    ).global_constraints
+    assert horizon.index.to_list() == [home, f"{NEAR_COST_OPTIMALITY}_FR"]
+    assert horizon.at[f"{NEAR_COST_OPTIMALITY}_FR", "mu"] == pytest.approx(
+        rows.at[foreign[2040], "mu"] / weights[2040]
     )

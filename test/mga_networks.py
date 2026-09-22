@@ -102,3 +102,23 @@ def solved_two_countries() -> pypsa.Network:
     n.optimize(solver_name="highs")
 
     return n
+
+
+def two_countries_pathway() -> pypsa.Network:
+    """
+    `two_countries` over 2030 and 2040 at once, the second period discounted by half and
+    standing for twice the years. French gas is dearer than German, and French wind
+    drops out in the second hour of 2040, so France burns gas in that hour alone.
+    """
+    n = two_countries()
+    hours = n.snapshots
+    n.set_snapshots(
+        pd.MultiIndex.from_product([[2030, 2040], hours], names=["period", "timestep"])
+    )
+    n.set_investment_periods([2030, 2040])
+    n.investment_period_weightings["objective"] = [1.0, 0.5]
+    n.investment_period_weightings["years"] = [5, 10]
+    n.generators.at["FR gas primary", "marginal_cost"] = 32.0
+    n.generators_t.p_max_pu.at[(2040, hours[1]), "FR0 0 wind"] = 0.0
+
+    return n
