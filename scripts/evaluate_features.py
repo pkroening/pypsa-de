@@ -164,6 +164,13 @@ def check_objective(
     if not country or not built_into_objective(features_config, feature):
         return
 
+    if n.meta.get("foresight") == "perfect":
+        # A perfect foresight run is optimized over the pathway and the feature is measured per horizone.
+        logger.info(
+            f"Skipping `check_objective` for perfect foresight. Skipped feature: {alternative_objective}"
+        )
+        return
+
     span = parse_range(alternative_objective)
     if span is not None:
         # The run minimizes the cost of holding the regions together, so the objective
