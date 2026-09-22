@@ -250,12 +250,13 @@ def test_a_share_outside_the_unit_interval_is_refused():
         self_sufficiency_levels({"levels": {2030: 1.5}})
 
 
-def test_a_level_for_a_year_that_is_no_horizon_is_refused():
+def test_a_level_holding_no_horizon_of_the_study_is_reported_and_left_unused(caplog):
     n = configured(two_countries(), {2050: LEVEL})
     n.optimize.create_model()
+    add_self_sufficiency_limits(n, 2030)
 
-    with pytest.raises(ValueError, match="no planning horizon"):
-        add_self_sufficiency_limits(n, 2030)
+    assert "hold no horizon" in caplog.text
+    assert n.global_constraints.empty
 
 
 def test_a_network_of_one_unnamed_horizon_has_to_say_which_year_it_is():

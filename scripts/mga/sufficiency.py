@@ -285,9 +285,10 @@ def add_self_sufficiency_limits(
     """
     Hold every country to the share of its energy it produces itself, one row per
     country and horizon, see the module docstring. A no-op without a level: the config
-    block names one per planning horizon and a horizon left without one is free. A
-    country nothing enters carries no row; one that produces nothing is refused, there
-    being no share of nothing to bound the inflow by.
+    block names one per planning horizon, a horizon left without one is free, and a
+    level holding no horizon of the study is reported and left unused. A country
+    nothing enters carries no row; one that produces nothing is refused, there being no
+    share of nothing to bound the inflow by.
     """
     levels = self_sufficiency_levels(n.config.get(SELF_SUFFICIENCY) or {})
     if not levels:
@@ -299,9 +300,10 @@ def add_self_sufficiency_limits(
     }
     unscheduled = sorted(set(levels) - scheduled) if scheduled else []
     if unscheduled:
-        raise ValueError(
-            f"There is no planning horizon {unscheduled} to hold to a self-sufficiency "
-            f"level; the study runs over {sorted(scheduled)}."
+        # A config stacked on another keeps the levels of the horizons it drops, the
+        # test case its 2045 say, so an unscheduled year is reported rather than refused
+        logger.warning(
+            f"The self-sufficiency levels of {unscheduled} hold no horizon of this study, which runs over {sorted(scheduled)}."
         )
 
     config = n.config[SELF_SUFFICIENCY]
