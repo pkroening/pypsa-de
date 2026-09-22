@@ -122,18 +122,6 @@ def build_weighted_shares(
     )
 
 
-def installed_of(installed: pd.DataFrame | pd.Series, region: str, n: pypsa.Network):
-    """What a region already carries, per horizon where the network spans several."""
-    if installed.ndim == 1:
-        return float(installed.get(region, 0.0))
-
-    carried = installed.reindex(index=[region]).iloc[0]
-
-    return xr.DataArray(
-        carried.reindex(n.investment_periods).fillna(0.0).to_numpy(), dims=[PERIOD]
-    )
-
-
 def build_investment_shares(
     n: pypsa.Network,
     per: str,
@@ -143,8 +131,9 @@ def build_investment_shares(
     What every region invests in the horizon, per what it is measured against, as a
     linear expression per region, and what a region already carries taken the same way,
     the magnitude an investment is on, see `dispersion_scale`. The counterpart of
-    `n.statistics.expanded_capex` by region: the capex of the region less what is
-    installed in it already, the sunk part being no decision of the horizon. The
+    `n.statistics.expanded_capex` by region: the variable part of the capex of the
+    region, what already stands riding along as the constant term, see
+    `build_cost_expression`, the sunk part being no decision of the horizon. The
     investment hosts no potential, so it is taken per head, per what industry draws or
     as it stands, see `spread_against`, over the regions people are counted for. Under
     perfect foresight one share is built per period out of the annuity it is charged,
@@ -185,7 +174,7 @@ def build_investment_shares(
     shares = {}
     for region, divisor in divisors.items():
         expr = capex.get(region, LinearExpression(None, n.model))
-        shares[region] = (expr - installed_of(installed, region, n)) / divisor
+        shares[region] = expr.reset_const() / divisor
 
     carried = installed.reindex(against.index).fillna(0.0).div(against)
 
