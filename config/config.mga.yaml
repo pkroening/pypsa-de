@@ -172,14 +172,8 @@ mga:
     capex:
     opex:
 
-    # Emissions 
-    # - scope 1
+    # Emissions (scope 1)
     co2_emissions:
-    # - electricity
-    co2_electricity_generated:
-    co2_electricity_imported:
-    co2_electricity_exported:
-    co2_electricity_consumed:
 
     # ! NOT HUMAN CHECKED !
     # # Electricity price
@@ -380,13 +374,8 @@ mga:
     - cost
     - capex
     - opex
-    carbon:
+    sustainability:
     - co2_emissions
-    - co2_electricity_generated
-    - co2_electricity_imported
-    - co2_electricity_exported
-    - co2_electricity_consumed
-    land:
     - land
     capacity:
     - capac_pv
