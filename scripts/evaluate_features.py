@@ -56,7 +56,13 @@ def evaluate_features(
     countries = sorted(filter(None, n.buses["country"].dropna().unique()))
     regions = [*countries, NO_COUNTRY, TOTAL]
 
-    requested = features_config or {}
+    requested = {
+        f: spec
+        for f, spec in (features_config or {}).items()
+        # TODO: remove after evaluation (temporary), the feature defines the
+        # anchors imports_PE merges and cannot be commented out of the config
+        if f != "imports_PE_synfuel"
+    }
     built_in = built_in_features(population, features_config)
     weighted = {feature: carries_weights(spec) for feature, spec in requested.items()}
 

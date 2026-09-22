@@ -148,6 +148,7 @@ scenario:
   #               Netting: taken within one snapshot and drops what the country only carriesthrough
   #               - net_carrier   netting the flows of one commodity against one another
   #               - net_total     netting every commodity against every other
+  #     - currently excluded from postprocessing: gross, net_total, imports_PE_synfuel
 
   # - min-imports_PE_gross
   - min-imports_PE_net_carrier
@@ -398,7 +399,7 @@ mga:
     - imports_PE_net_carrier
     - imports_PE_fossil_net_carrier
     - imports_PE_electricity_net_carrier
-    - imports_PE_synfuel_net_carrier
+    # - imports_PE_synfuel_net_carrier
     inequality:
     - inequality_onwind_yield_quadratic
     - inequality_land_yield_quadratic
