@@ -163,7 +163,7 @@ mga:
   slack_initial_fraction: 0.75  # not calibrated
 
   # Let degree of freedom for dispatch in foreign countries
-  slack_foreign: 0.01
+  slack_foreign: 0.001
 
   # Features to be evaluated in `evaluate_features`
   # Weights for `alternative_objectives`
