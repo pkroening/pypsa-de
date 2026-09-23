@@ -33,7 +33,7 @@ def test_projection_spaces_keeps_what_the_study_measured():
 
 
 def test_projection_spaces_drops_a_space_without_a_plane():
-    config = {"capacity": ["capac_pv", "capac_ccgt"], "usage": []}
+    config = {"capacity": ["capac_pv", "capac_ccgt"], "output": []}
 
     assert projection_spaces(config, pd.Index(["capac_pv"])) == {}
 
