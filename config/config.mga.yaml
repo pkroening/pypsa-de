@@ -8,7 +8,6 @@ logging:
   format: "%(asctime)s %(levelname)s:%(name)s:%(message)s"
 
 run:
-  name: "mga"
   default_target_rule: solve_sector_networks_perfect
   prefix: "mga"
   name:
