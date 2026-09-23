@@ -149,3 +149,11 @@ def weighted_contributions(
         return pd.Series(dtype=float)
 
     return pd.concat(contributions).groupby(level=INDEX).sum()
+
+
+def on_capacities_alone(weights_config: dict | None) -> bool:
+    """
+    Whether every weight of a feature sits on a capacity, so that an objective built
+    from it touches a few columns of the model and is flat over the rest.
+    """
+    return bool(weights_config) and set(weights_config) <= {STATIC}

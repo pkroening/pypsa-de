@@ -26,7 +26,10 @@ from scripts.mga.features.inequality.objective import (
     build_inequality_objective,
     constrain_inequality_range,
 )
-from scripts.mga.features.weighted import build_weighted_objective
+from scripts.mga.features.weighted import (
+    build_weighted_objective,
+    on_capacities_alone,
+)
 from scripts.mga.naming import parse_feature, parse_measure, parse_optimization_sense
 from scripts.mga.nearoptimal import (
     COST_OBJECTIVE,
@@ -57,9 +60,12 @@ def regularise_with_cost(
     complementarity, and a term dropped for its size left the store it priced free to
     fill the budget of a run whose feature was saturated (test run of 2026-09-09).
 
-    A cost or an emission objective carries none: the cost row holds it where it binds,
-    and where it does not a whisper would trade its feature for cost rather than break a
-    tie. An inequality objective hands in its own scale, see
+    An objective on capacities alone or an inequality carries it, being flat over the
+    columns it leaves unpriced: at the scale of the study the barrier does not converge
+    on one without (ensemble of 2026-09-23). A cost, an emission, an output or an
+    import objective prices the dispatch itself and carries none: the cost row holds it
+    where it binds, and where it does not a whisper would trade its feature for cost
+    rather than break a tie. An inequality objective hands in its own scale, see
     `dispersion_scale` and `difference_scale`, its coefficients saying nothing about the
     units of its shares.
 
@@ -129,8 +135,9 @@ def set_mga_objective(
     sense = parse_optimization_sense(alternative_objective)
     objective = parse_feature(alternative_objective)
 
-    # Only inequality objectives are flat
-    whisper = regularisation if measures_inequality(objective) else None
+    # Only an objective flat at its optimum carries the whisper, see `regularise_with_cost`
+    flat = measures_inequality(objective) or on_capacities_alone(weights_config)
+    whisper = regularisation if flat else None
 
     if objective in COST_OBJECTIVES:
         expr = build_cost_expression(n, objective)
