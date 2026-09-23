@@ -125,7 +125,7 @@ scenario:
   - max-output_pv
   - max-output_wind_on
   - max-output_wind_off
-  - max-output_H2_El  # simultaneous runs with fuel cells at larger slacks at the same time as 
+  - max-output_H2_El  # at larger slacks runs electrolysis and fuel cells at the same time
 
   # Regional inequality (weights -> features)
   #   min-inequality_{quantity}_{denominator}_{op_type}
@@ -136,11 +136,11 @@ scenario:
   #                   - yield       per the energy that potential would yield a year at the hours of its earliest vintage, so that the better wind carries more
   #                   - capita      per head
   #                   - industry    per the electricity industry draws
-  #     op_type       quadtratic | difference | R{range}
+  #     op_type       quadratic | difference | R{range}
   #                   - quadratic   minimises the sum of the squared differences between the regions under the cost bound, a QP
   #                   - difference  the sum of the absolute differences instead, an LP
   #                   - R{range}    holds the regions within {range} of one another and minimises what that costs
-  #     - currently excluded from postprodessing: difference, R{range}
+  #     - currently excluded from postprocessing: difference, R{range}
 
   - min-inequality_onwind_yield_quadratic
   - min-inequality_solar_yield_quadratic
@@ -150,7 +150,7 @@ scenario:
   # Imports (weights -> features)
   #   min-imports_{quantity}_{netting}
   #     netting   - gross         counting every inflow on its own
-  #               Netting: taken within one snapshot and drops what the country only carriesthrough
+  #               Netting: taken within one snapshot and drops what the country only carries through
   #               - net_carrier   netting the flows of one commodity against one another
   #               - net_total     netting every commodity against every other
   #     - currently excluded from postprocessing: gross, net_total, imports_PE_synfuel
@@ -411,7 +411,7 @@ mga:
   # Scales the near-optimal cost rows away from gurobi's `large rhs` warning.
   constraint_factor: 1.0e-03
 
-  # Oobjective regularisation of flat inequality minimization.
+  # Objective regularisation of flat inequality minimization.
   # The largest cost coefficient is this share of the largest one of the objective.
   objective_regularisation: 1.0e-02
 
