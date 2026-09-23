@@ -133,12 +133,18 @@ scenario:
   - min-capac_wind_on
   - min-capac_wind_off
   - min-capac_H2_El
+  # numerical stability not tested for full scale network
+  - max-capac_pv
+  - max-capac_wind_on
+  - max-capac_wind_off
+  - max-capac_H2_El
 
-  # Usage (weights -> features)
-  - max-usage_pv
-  - max-usage_wind_on
-  - max-usage_wind_off
-  - max-usage_H2_El
+  # Output (weights -> features)
+  # minimization not reasonable, it even tries to avoid using existing capacities
+  - max-output_pv
+  - max-output_wind_on
+  - max-output_wind_off
+  - max-output_H2_El  # simultaneous runs with fuel cells at larger slacks at the same time as 
 
   # Regional inequality (weights -> features)
   #   min-inequality_{quantity}_{denominator}_{op_type}
@@ -247,27 +253,27 @@ mga:
           Link:
             p_nom: &h2_el_carriers
               "H2 Electrolysis": 1
-    # Usage of technonogies
-    usage_pv:
+    # Output of technologies
+    output_pv:
       unit: MWh
       weights:
         dynamic:
           Generator:
             p: *pv_carriers
-    usage_wind_on:
+    output_wind_on:
       unit: MWh
       weights:
         dynamic:
           Generator:
             p: *wind_on_carriers
-    usage_wind_off:
+    output_wind_off:
       unit: MWh
       weights:
         dynamic:
           Generator:
             p: *wind_off_carriers
 
-    usage_H2_El:
+    output_H2_El:
       unit: MWh
       weights:
         dynamic:
@@ -378,11 +384,11 @@ mga:
     # - capac_wind_off
     # - capac_H2_El
 
-    # usage:
-    # - usage_pv
-    # - usage_wind_on
-    # - usage_wind_off
-    # - usage_H2_El
+    # output:
+    # - output_pv
+    # - output_wind_on
+    # - output_wind_off
+    # - output_H2_El
 
   # The feature plots are drawn per group, holding the features listed and the
   # pathways of the objectives searching along them; a feature listed nowhere is
@@ -400,11 +406,11 @@ mga:
     - capac_wind_on
     - capac_wind_off
     - capac_H2_El
-    usage:
-    - usage_pv
-    - usage_wind_on
-    - usage_wind_off
-    - usage_H2_El
+    output:
+    - output_pv
+    - output_wind_on
+    - output_wind_off
+    - output_H2_El
     investment:
     - invest_pv
     - invest_wind_on
