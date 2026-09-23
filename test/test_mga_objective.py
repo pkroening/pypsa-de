@@ -168,16 +168,26 @@ def test_a_store_is_priced_however_small_its_term(optimum):
     assert np.isnan(near_optimal_mu(priced))
 
 
+WIND_CAPACITY: dict = {"static": {"Generator": {"p_nom": {"wind": 1.0}}}}
+WIND_OUTPUT: dict = {"dynamic": {"Generator": {"p": {"wind": 1.0}}}}
+
+
 @pytest.mark.parametrize(
-    "alternative_objective", ["min-capex", "min-opex", "min-co2_emissions"]
+    "alternative_objective, weights_config",
+    [
+        ("min-capex", {}),
+        ("min-opex", {}),
+        ("min-co2_emissions", {}),
+        ("max-output_wind", WIND_OUTPUT),
+    ],
 )
-def test_a_cost_or_emission_objective_carries_no_whisper(
-    optimum, alternative_objective
+def test_an_objective_pricing_the_dispatch_carries_no_whisper(
+    optimum, alternative_objective, weights_config
 ):
     """Only an objective flat at its optimum is given one, see `set_mga_objective`."""
     n = held_near_optimum(optimum)
     annotations = set_mga_objective(
-        n, {}, alternative_objective, "DE", regularisation=0.01
+        n, weights_config, alternative_objective, "DE", regularisation=0.01
     )
 
     assert annotations[COST_WEIGHT] == 0.0
@@ -185,10 +195,23 @@ def test_a_cost_or_emission_objective_carries_no_whisper(
     assert annotations[OBJECTIVE_SCALE] == 1.0
 
 
+@pytest.mark.parametrize("alternative_objective", ["min-capac_wind", "max-capac_wind"])
+def test_a_capacity_objective_carries_the_whisper(optimum, alternative_objective):
+    """Flat over every column but the capacities it names, see `regularise_with_cost`."""
+    n = held_near_optimum(optimum)
+    annotations = set_mga_objective(
+        n, WIND_CAPACITY, alternative_objective, "DE", regularisation=0.01
+    )
+
+    assert annotations[COST_WEIGHT] > 0
+    assert annotations[COST_OBJECTIVE] == 0.0
+    assert annotations[OBJECTIVE_SCALE] == 1.0
+
+
 def test_an_inequality_objective_carries_the_whisper(optimum_regions):
     """
-    The one objective flat at its optimum, so the whisper picks among the designs
-    spreading the quantity equally rather than trading its feature for cost.
+    Flat at its optimum, so the whisper picks among the designs spreading the quantity
+    equally rather than trading its feature for cost.
     """
     n = held_near_optimum(optimum_regions, regions=True)
     annotations = set_mga_objective(
