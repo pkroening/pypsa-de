@@ -13,7 +13,6 @@ import pytest
 from scripts.mga.periods import (
     CUMULATIVE,
     sum_expression_over_periods,
-    sum_over_periods,
     unweigh_periods,
     weigh_snapshots,
 )
@@ -43,19 +42,18 @@ def statistic() -> pd.DataFrame:
     ).rename_axis(columns="period")
 
 
-def test_a_statistic_is_summed_as_it_stands(network):
-    assert sum_over_periods(statistic()).to_dict() == {"DE": 11.0, "FR": 22.0}
+def test_a_statistic_is_taken_off_its_discount(network):
     assert unweigh_periods(statistic(), network)[2040].to_dict() == {
         "DE": 2.0,
         "FR": 4.0,
     }
     single = pd.Series({"DE": 1.0})
-    assert sum_over_periods(single) is single
+    assert unweigh_periods(single, network) is single
 
 
 def test_a_statistic_over_anything_else_is_refused(network):
     with pytest.raises(ValueError, match="carrier"):
-        sum_over_periods(statistic().rename_axis(columns="carrier"))
+        unweigh_periods(statistic().rename_axis(columns="carrier"), network)
 
 
 def test_an_expression_is_summed_under_the_weights_it_is_asked_for(network):

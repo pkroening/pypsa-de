@@ -111,6 +111,7 @@ scenario:
   - 2040
   - 2045
 
+  # Per planning horizon, on the cost of the country in that horizon
   slack:
   - 0.025
   - 0.050
@@ -183,7 +184,7 @@ scenario:
 
 mga:
   # Linear increase over planning_horizons to prevent strong leaning early designs and infeasibilities
-  # Myopic only: a perfect foresight run is held to one budget over the whole pathway
+  # Myopic only: a perfect foresight run holds every horizon at the nominal slack
   slack_initial_fraction: 0.75  # not calibrated
 
   # Let degree of freedom for dispatch in foreign countries
@@ -433,7 +434,7 @@ mga:
   # Objective regularisation of the objectives flat at their optimum, an inequality
   # or one on capacities alone; the others price the dispatch themselves.
   # The largest cost coefficient is this share of the largest one of the objective.
-  objective_regularisation: 1.0e-04
+  objective_regularisation: 1.0e-02
 
 
 plotting:
