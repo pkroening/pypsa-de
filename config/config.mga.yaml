@@ -414,7 +414,7 @@ mga:
   # Objective regularisation of the objectives flat at their optimum, an inequality
   # or one on capacities alone; the others price the dispatch themselves.
   # The largest cost coefficient is this share of the largest one of the objective.
-  objective_regularisation: 1.0e-04
+  objective_regularisation: 1.0e-02
 
 
 plotting:
