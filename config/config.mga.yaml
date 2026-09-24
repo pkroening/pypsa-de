@@ -131,21 +131,23 @@ scenario:
 
   # Capacities (weights -> features)
   - min-capac_pv
-  - min-capac_wind_on
-  - min-capac_wind_off
+  - min-capac_wind
   - min-capac_H2_El
-  # numerical stability not tested for full scale network
+  - min-capac_turbine
+  - min-capac_battery
   - max-capac_pv
-  - max-capac_wind_on
-  - max-capac_wind_off
+  - max-capac_wind
   - max-capac_H2_El
+  - max-capac_turbine
+  - max-capac_battery
 
   # Output (weights -> features)
   # minimization not reasonable, it even tries to avoid using existing capacities
   - max-output_pv
-  - max-output_wind_on
-  - max-output_wind_off
-  - max-output_H2_El  # at larger slacks runs electrolysis and fuel cells at the same time
+  - max-output_wind
+  # at larger slacks runs electrolysis and fuel cells at the same time
+  # - max-output_H2_El
+  # similar effects expected for other (e.g., battery charging and dischargin)
 
   # Regional inequality (weights -> features)
   #   min-inequality_{quantity}_{denominator}_{op_type}
@@ -247,6 +249,14 @@ mga:
               "offwind-dc": 1
               "offwind-float": 1
 
+    capac_wind:
+      unit: MW
+      weights:
+        static:
+          Generator:
+            p_nom:
+              <<: [*wind_on_carriers, *wind_off_carriers]
+
     capac_H2_El:
       unit: MW
       weights:
@@ -254,6 +264,31 @@ mga:
           Link:
             p_nom: &h2_el_carriers
               "H2 Electrolysis": 1
+
+    # Firm capacity: the gas and hydrogen turbines, in electrical MW; a link is sized
+    # by its fuel input, so the weight is the electrical efficiency of the 2030
+    # vintage (technology-data; 0.425 and 0.595 by 2045)
+    capac_turbine:
+      unit: MW
+      weights:
+        static:
+          Link:
+            p_nom:
+              "OCGT": 0.41
+              "CCGT": 0.58
+              "H2 OCGT": 0.41
+              "H2 CCGT": 0.58
+
+    # Stationary batteries by their energy, the vehicles' aside
+    capac_battery:
+      unit: MWh
+      weights:
+        static:
+          Store:
+            e_nom:
+              "battery": 1
+              "home battery": 1
+
     # Output of technologies
     output_pv:
       unit: MWh
@@ -273,16 +308,23 @@ mga:
         dynamic:
           Generator:
             p: *wind_off_carriers
-
-    output_H2_El:
+    output_wind:
       unit: MWh
       weights:
         dynamic:
-          Link:
-            # Hydrogen delivered: p1 is negative where the link produces, so -1
-            # counts it positive and `max` looks for more of it
-            p1:
-              "H2 Electrolysis": -1
+          Generator:
+            p:
+              <<: [*wind_on_carriers, *wind_off_carriers]
+
+    # output_H2_El:
+    #   unit: MWh
+    #   weights:
+    #     dynamic:
+    #       Link:
+    #         # Hydrogen delivered: p1 is negative where the link produces, so -1
+    #         # counts it positive and `max` looks for more of it
+    #         p1:
+    #           "H2 Electrolysis": -1
 
     # What the expansion of a technology costs
     invest_pv:
@@ -296,6 +338,27 @@ mga:
 
     invest_H2_El:
       investment: *h2_el_carriers
+
+    invest_wind:
+      investment:
+        <<: [*wind_on_carriers, *wind_off_carriers]
+
+    # An investment counts the capex as it stands, so the turbines weigh one here
+    # rather than their efficiency
+    invest_turbine:
+      investment:
+        "OCGT": 1
+        "CCGT": 1
+        "H2 OCGT": 1
+        "H2 CCGT": 1
+
+    # The store and the inverter, whose cost the charger carries
+    invest_battery:
+      investment:
+        "battery": 1
+        "battery charger": 1
+        "home battery": 1
+        "home battery charger": 1
 
     # Regional inequality
     inequality_investment:
@@ -375,21 +438,10 @@ mga:
   projections:
     investment:
     - invest_pv
-    - invest_wind_on
-    - invest_wind_off
+    - invest_wind
+    - invest_turbine
+    - invest_battery
     - invest_H2_El
-
-    # capacity:
-    # - capac_pv
-    # - capac_wind_on
-    # - capac_wind_off
-    # - capac_H2_El
-
-    # output:
-    # - output_pv
-    # - output_wind_on
-    # - output_wind_off
-    # - output_H2_El
 
   # The feature plots are drawn per group, holding the features listed and the
   # pathways of the objectives searching along them; a feature listed nowhere is
@@ -404,18 +456,18 @@ mga:
     - land
     capacity:
     - capac_pv
-    - capac_wind_on
-    - capac_wind_off
+    - capac_wind
     - capac_H2_El
+    - capac_turbine
+    - capac_battery
     output:
     - output_pv
-    - output_wind_on
-    - output_wind_off
-    - output_H2_El
+    - output_wind
     investment:
     - invest_pv
-    - invest_wind_on
-    - invest_wind_off
+    - invest_wind
+    - invest_turbine
+    - invest_battery
     - invest_H2_El
     - flex_investment
     imports:
