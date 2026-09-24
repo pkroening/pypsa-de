@@ -426,40 +426,49 @@ mga:
 
   # The feature plots are drawn per group, holding the features listed and the
   # pathways of the objectives searching along them; a feature listed nowhere is
-  # not plotted, an objective along one is filed under `other`.
+  # not plotted, an objective along one is filed under `other`. A group may list
+  # other groups by their anchor and holds the features of those.
   feature_groups:
-    cost:
+    cost: &fgroup_cost
     - cost
     - capex
     - opex
-    sustainability:
+    sustainability: &fgroup_sustainability
     - co2_emissions
     - land
-    capacity:
+    capacity: &fgroup_capacity
     - capac_pv
     - capac_wind
     - capac_H2_El
     - capac_turbine
     - capac_battery
-    output:
+    output: &fgroup_output
     - output_pv
     - output_wind
-    investment:
+    investment: &fgroup_investment
     - invest_pv
     - invest_wind
     - invest_turbine
     - invest_battery
     - invest_H2_El
     - flex_investment
-    imports:
+    imports: &fgroup_imports
     - imports_PE_net_carrier
     - imports_PE_fossil_net_carrier
     - imports_PE_electricity_net_carrier
     # - imports_PE_synfuel_net_carrier
-    inequality:
+    inequality: &fgroup_inequality
     - inequality_onwind_yield_quadratic
     - inequality_land_yield_quadratic
     - inequality_investment_capita_quadratic
+    all:
+    - *fgroup_cost
+    - *fgroup_sustainability
+    - *fgroup_capacity
+    - *fgroup_output
+    - *fgroup_investment
+    - *fgroup_imports
+    - *fgroup_inequality
 
   # Scales the near-optimal cost rows away from gurobi's `large rhs` warning.
   constraint_factor: 1.0e-03
