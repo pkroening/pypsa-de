@@ -7,7 +7,6 @@ on one solved network and on its pathway: the rows a run is held by, the neighbo
 fixed to the optimum, the national budget, and how the multipliers read back.
 """
 
-import pandas as pd
 import pypsa
 import pytest
 
@@ -145,7 +144,7 @@ def test_the_rows_hold_the_country_near_its_optimum(optimum):
     )
 
 
-def test_a_neighbour_is_held_per_period_of_a_pathway(pathway_optimum, tmp_path):
+def test_a_pathway_is_held_per_period(pathway_optimum, tmp_path):
     n_opt, path = pathway_optimum
     n = two_countries_pathway()
     fix_foreign_countries(n, path, "DE")
@@ -153,43 +152,63 @@ def test_a_neighbour_is_held_per_period_of_a_pathway(pathway_optimum, tmp_path):
     set_mga_constraints(n, path, "DE", 0.1, 0.05, FACTOR)
 
     rows = n.global_constraints
-    home = f"{NEAR_COST_OPTIMALITY}_DE"
-    foreign = {period: f"{NEAR_COST_OPTIMALITY}_FR-{period}" for period in (2030, 2040)}
-    assert rows.index.to_list() == [home, *foreign.values()]
-    assert pd.isna(rows.at[home, "investment_period"])
+    periods = (2030, 2040)
+    home = {period: f"{NEAR_COST_OPTIMALITY}_DE-{period}" for period in periods}
+    foreign = {period: f"{NEAR_COST_OPTIMALITY}_FR-{period}" for period in periods}
+    assert rows.index.to_list() == [*home.values(), *foreign.values()]
+    assert (rows["type"] == NEAR_COST_OPTIMALITY).sum() == 2
     assert (rows["type"] == FOREIGN_COST_OPTIMALITY).sum() == 2
     stats = dict(groupby=country_grouper, aggregate_across_components=True)
     capex, opex = n_opt.statistics.capex(**stats), n_opt.statistics.opex(**stats)
-    assert rows.at[home, "constant"] == pytest.approx(
-        1.1 * capex.add(opex, fill_value=0.0).loc["DE"].sum()
-    )
-    # France runs on wind in 2030 and burns gas in 2040, so the rows of the two periods
-    # differ, each holding the opex of its period undiscounted
+    cost = capex.add(opex, fill_value=0.0)
+    # Every row holds the cost of its period undiscounted, the German ones the capex
+    # of what is active in the period along; France runs on wind in 2030 and burns
+    # gas in 2040, so its two rows differ
     weights = n_opt.investment_period_weightings["objective"]
     assert opex.at["FR", 2030] == 0.0 and opex.at["FR", 2040] > 0.0
-    for period, name in foreign.items():
-        assert rows.at[name, "investment_period"] == period
-        assert rows.at[name, "constant"] == pytest.approx(
+    for period in periods:
+        assert rows.at[home[period], "investment_period"] == period
+        assert rows.at[home[period], "constant"] == pytest.approx(
+            1.1 * cost.at["DE", period] / weights[period]
+        )
+        assert rows.at[foreign[period], "investment_period"] == period
+        assert rows.at[foreign[period], "constant"] == pytest.approx(
             1.05 * opex.at["FR", period] / weights[period]
         )
 
+    annotate_cost_row(n, {COST_WEIGHT: 0.0, COST_OBJECTIVE: 0.0, OBJECTIVE_SCALE: 1.0})
+    assert rows.loc[list(home.values()), COST_WEIGHT].eq(0.0).all()
     n.model.objective = -n.model["Generator-p_nom"].sel(name="DE0 0 wind")
     status, condition = n.optimize.solve_model(solver_name="highs")
     assert (status, condition) == ("ok", "optimal")
     unscale_constraint_duals(n, FACTOR)
 
-    spent = unweigh_periods(n.statistics.opex(**stats), n).loc["FR"]
-    for period, name in foreign.items():
-        assert spent[period] <= rows.at[name, "constant"] + 1e-6
+    capex, opex = n.statistics.capex(**stats), n.statistics.opex(**stats)
+    spent = unweigh_periods(capex.add(opex, fill_value=0.0), n)
+    run = unweigh_periods(opex, n)
+    for period in periods:
+        assert spent.at["DE", period] <= rows.at[home[period], "constant"] + 1e-6
+        assert run.at["FR", period] <= rows.at[foreign[period], "constant"] + 1e-6
     assert rows["mu"].notna().all()
+    # Wind is built once and paid in both periods, so a German budget binds
+    assert (rows.loc[list(home.values()), "mu"] < 0).any()
 
-    # The split hands a horizon the row of its period alone, named as a myopic run
-    # names it, its multiplier taken out of the money of the pathway
+    # The split hands a horizon the rows of its period alone, named as a myopic run
+    # names them, their multipliers taken out of the money of the pathway, so that
+    # the horizon reads its own rate
     n.export_to_netcdf(tmp_path / "run.nc")
-    horizon = extract_horizon(
-        pypsa.Network(tmp_path / "run.nc"), 2040
-    ).global_constraints
-    assert horizon.index.to_list() == [home, f"{NEAR_COST_OPTIMALITY}_FR"]
-    assert horizon.at[f"{NEAR_COST_OPTIMALITY}_FR", "mu"] == pytest.approx(
-        rows.at[foreign[2040], "mu"] / weights[2040]
+    horizon = extract_horizon(pypsa.Network(tmp_path / "run.nc"), 2030)
+    split = horizon.global_constraints
+    assert split.index.to_list() == [
+        f"{NEAR_COST_OPTIMALITY}_DE",
+        f"{NEAR_COST_OPTIMALITY}_FR",
+    ]
+    assert split.at[f"{NEAR_COST_OPTIMALITY}_DE", "mu"] == pytest.approx(
+        rows.at[home[2030], "mu"] / weights[2030]
     )
+    if rows.at[home[2030], "mu"] < 0:
+        assert near_optimal_mu(horizon) == pytest.approx(
+            -rows.at[home[2030], "mu"] / weights[2030]
+        )
+    with pytest.raises(ValueError, match="split"):
+        near_optimal_mu(n)

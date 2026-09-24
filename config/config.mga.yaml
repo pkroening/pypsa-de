@@ -92,6 +92,7 @@ scenario:
   - 2045
   - 2050
 
+  # Per planning horizon, on the cost of the country in that horizon
   slack:
   - 0.025
   - 0.050
@@ -164,7 +165,7 @@ scenario:
 
 mga:
   # Linear increase over planning_horizons to prevent strong leaning early designs and infeasibilities
-  # Myopic only: a perfect foresight run is held to one budget over the whole pathway
+  # Myopic only: a perfect foresight run holds every horizon at the nominal slack
   slack_initial_fraction: 0.75  # not calibrated
 
   # Let degree of freedom for dispatch in foreign countries

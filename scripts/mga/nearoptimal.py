@@ -7,17 +7,14 @@ import logging
 import pandas as pd
 import pypsa
 
-from scripts.mga.features.cost import build_cost_expression
 from scripts.mga.periods import (
     PERIOD,
     horizons_of,
-    sum_over_periods,
     unweigh_periods,
 )
 from scripts.regional.components import country_grouper
 from scripts.regional.split import (
     group_expression_by_country,
-    split_df_by_country,
     split_expression_by_country,
 )
 
@@ -86,8 +83,8 @@ def near_optimal_mu(n: pypsa.Network) -> float:
 
     if len(home) > 1:
         raise ValueError(
-            f"A run is held near the cost optimum by one row of its own country, not "
-            f"by {list(home)}."
+            f"A horizon is held near the cost optimum by one row of its own country, "
+            f"not by {list(home)}: a pathway is read per horizon, once it is split."
         )
 
     unread = [
@@ -166,15 +163,10 @@ def calculate_slack_myopic(
 
 
 def optimal_costs_of(
-    optimum: pd.DataFrame | pd.Series, country: str, period: int | None
-) -> float:
-    """The costs of `country` at the optimum, in `period` or over the run."""
-    if country not in optimum.index:
-        return 0.0
-
-    spent = optimum.loc[country]
-
-    return float(spent if period is None else spent[period])
+    optimum: pd.DataFrame | pd.Series, country: str
+) -> pd.Series | float:
+    """The costs of `country` at the optimum, per period, nought where it spends none."""
+    return optimum.reindex([country], fill_value=0.0).loc[country]
 
 
 def set_mga_constraints(
@@ -188,87 +180,81 @@ def set_mga_constraints(
     """
     Add near-cost-optimality constraints for
     - country's total costs and
-    - foreign countries opex (fixed capex), one row per period
+    - foreign countries opex (fixed capex)
+    - one per period
     """
     m = n.model
 
     if slack_foreign is None:
         raise ValueError("Please set an explicit slack for the foreign's opex.")
 
+    # The costs of the optimum, per period and undiscounted the way an expression is
+    n_opt = pypsa.Network(network_opt)
+    stats = dict(groupby=country_grouper, aggregate_across_components=True)
+    capex_opt = unweigh_periods(n_opt.statistics.capex(**stats), n_opt)
+    opex_opt = unweigh_periods(n_opt.statistics.opex(**stats), n_opt)
+    cost_opt = capex_opt.add(opex_opt, fill_value=0.0)
+
+    # Costs of the network to be optimized
+    capex_expr = n.optimize.expressions.capex(groupby=country_grouper)
+    opex_expr = n.optimize.expressions.opex(groupby=country_grouper)
+
+    # Build near-cost-optimality constraints
     def calc_cost_bound(optimum: float, slack: float) -> float:
         bound = (1 + slack) * optimum
         if bound < 0:
             raise ValueError("Near cost optimal bound is negative.")
         return bound
 
-    # Get cost-optimal network and values
-    n_opt = pypsa.Network(network_opt)
-    stats = dict(groupby=country_grouper, aggregate_across_components=True)
-    capex_opt = sum_over_periods(n_opt.statistics.capex(**stats))
-    opex_opt = sum_over_periods(n_opt.statistics.opex(**stats))
-    # The foreign rows are per period, undiscounted the way an expression is
-    opex_opt_period = unweigh_periods(n_opt.statistics.opex(**stats), n_opt)
+    constraints = {}
 
-    # Costs of the network to be optimized
-    capex_expr = build_cost_expression(n, "capex")
-    opex_expr = build_cost_expression(n, "opex")
-    opex_expr_period = n.optimize.expressions.opex(groupby=country_grouper)
+    def add_rows(name, expr, optimum, slack, ctype):
+        """One row per period, both sides taken in it."""
+        for period in horizons_of(n):
+            row = name if period is None else f"{name}-{period}"
+            lhs = expr if period is None else expr.sel({PERIOD: period})
+            rhs = float(optimum if period is None else optimum[period])
+            constraints[row] = (lhs, calc_cost_bound(rhs, slack), ctype, period)
 
-    # Build near-cost-optimality constraints
     if country:
-        # Cost-optimal split
-        capex_opt_home, capex_opt_foreign = split_df_by_country(capex_opt, country)
-        opex_opt_home, _ = split_df_by_country(opex_opt, country)
-        _, opex_opt_foreign = split_df_by_country(opex_opt_period, country)
-
         # Expression split
         capex_expr_home, capex_expr_foreign = split_expression_by_country(
             capex_expr, country
         )
-        opex_expr_home, _ = split_expression_by_country(opex_expr, country)
-        _, opex_expr_foreign = split_expression_by_country(opex_expr_period, country)
+        opex_expr_home, opex_expr_foreign = split_expression_by_country(
+            opex_expr, country
+        )
 
         if not capex_expr_foreign.flat.empty:
             raise RuntimeError(
                 "Decision variables of the foreign countries are expected to not carry capital cost."
             )
 
-        constraints = {
-            f"{NEAR_COST_OPTIMALITY}_{country}": (
-                # Expression:
-                capex_expr_home.sum() + opex_expr_home.sum(),
-                # Bound:
-                calc_cost_bound(capex_opt_home.sum() + opex_opt_home.sum(), slack),
-                # Type:
-                NEAR_COST_OPTIMALITY,
-                # Period, None over the pathway:
-                None,
-            )
-        }
-
+        add_rows(
+            name=f"{NEAR_COST_OPTIMALITY}_{country}",
+            expr=capex_expr_home.sum("group") + opex_expr_home.sum("group"),
+            optimum=optimal_costs_of(cost_opt, country),
+            slack=slack,
+            ctype=NEAR_COST_OPTIMALITY,
+        )
         for foreign, expr in group_expression_by_country(opex_expr_foreign).items():
             if not foreign:
                 continue
-            name = f"{NEAR_COST_OPTIMALITY}_{foreign}"
-            for period in horizons_of(n):
-                constraints[name if period is None else f"{name}-{period}"] = (
-                    expr if period is None else expr.sel({PERIOD: period}),
-                    calc_cost_bound(
-                        optimal_costs_of(opex_opt_foreign, foreign, period),
-                        slack_foreign,
-                    ),
-                    FOREIGN_COST_OPTIMALITY,
-                    period,
-                )
-    else:
-        constraints = {
-            NEAR_COST_OPTIMALITY: (
-                capex_expr.sum() + opex_expr.sum(),
-                calc_cost_bound(capex_opt.sum() + opex_opt.sum(), slack),
-                NEAR_COST_OPTIMALITY,
-                None,
+            add_rows(
+                name=f"{NEAR_COST_OPTIMALITY}_{foreign}",
+                expr=expr,
+                optimum=optimal_costs_of(opex_opt, foreign),
+                slack=slack_foreign,
+                ctype=FOREIGN_COST_OPTIMALITY,
             )
-        }
+    else:
+        add_rows(
+            name=NEAR_COST_OPTIMALITY,
+            expr=capex_expr.sum("group") + opex_expr.sum("group"),
+            optimum=cost_opt.sum(),
+            slack=slack,
+            ctype=NEAR_COST_OPTIMALITY,
+        )
 
     # Add near-cost-optimality constraints to the network.
     for cname, (expr, obj_bound, ctype, period) in constraints.items():
