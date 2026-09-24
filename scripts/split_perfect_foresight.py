@@ -51,8 +51,7 @@ def unweigh_duals(m: pypsa.Network, weighting: float) -> None:
     constraints: a perfect foresight run prices a period in the money of the pathway,
     and pypsa takes that weight back off a nodal price, see `assign_duals`, but not off
     a global constraint, so a horizon would read a shadow price a discount factor above
-    the one a myopic run reads. The rows of the pathway itself, the cost bounds, belong
-    to no period and keep theirs, see `near_optimal_mu`.
+    the one a myopic run reads. A row of no period keeps its multiplier.
     """
     if "mu" not in m.global_constraints or not weighting:
         return

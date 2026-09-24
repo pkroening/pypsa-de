@@ -9,9 +9,9 @@ optimization, and the two are not on one scale: a statistic of `n.statistics` is
 discounted per period already, an expression of `n.optimize.expressions` carries the
 plain annuity of its period and is discounted only where the objective sums it.
 Summing the axis therefore weights an expression and leaves a statistic alone, and
-either comes out in the shape a single period network has. A near optimal run is then
-held to one budget over the whole pathway, free to spend earlier or later than the
-cost optimum.
+either comes out in the shape a single period network has. A near optimal run is held
+to a budget per horizon, on the scale of the expressions, so that it cannot shift its
+spending along the pathway, see `set_mga_constraints`.
 
 An amount of money is summed under `objective`, the discount factor; a physical
 quantity under `years`, the years a period stands for, so that it accumulates the way
@@ -61,20 +61,6 @@ def check_periods(statistic: pd.DataFrame) -> None:
         )
 
 
-def sum_over_periods(statistic: pd.DataFrame | pd.Series) -> pd.Series:
-    """
-    Sum a statistic over the investment periods as it stands: the accessor discounts a
-    period already. A series, the statistic of a single period network, is returned
-    as is.
-    """
-    if statistic.ndim == 1:
-        return statistic
-
-    check_periods(statistic)
-
-    return statistic.sum(axis="columns")
-
-
 def unweigh_periods(
     statistic: pd.DataFrame | pd.Series, n: pypsa.Network
 ) -> pd.DataFrame | pd.Series:
@@ -97,9 +83,8 @@ def sum_expression_over_periods(
 ) -> LinearExpression:
     """
     Sum an expression over the investment periods under `DISCOUNTED` or `CUMULATIVE`
-    weights, the counterpart of `sum_over_periods` on the model side; the constant
-    term is weighted along. An expression without a `period` dimension is returned
-    as is.
+    weights, the way the objective does; the constant term is weighted along. An
+    expression without a `period` dimension is returned as is.
     """
     if PERIOD not in expr.dims:
         return expr
