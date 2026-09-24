@@ -242,6 +242,7 @@ rule split_perfect_foresight:
         benchmarks(
             "split_perfect_foresight/base_s_{clusters}_{opts}_{sector_opts}_brownfield_all_years{mga}"
         )
+    priority: 20
     threads: 1
     resources:
         mem_mb=get_memory(10000),
