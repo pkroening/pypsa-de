@@ -278,7 +278,7 @@ def plot_features(
         y_default = {slack: frame.to_numpy() for slack, frame in optimal.items()}
         y_mga = {key: frame.to_numpy() for key, frame in mga.items()}
 
-        for feature in (f for held in groups.values() for f in held):
+        for feature in dict.fromkeys(f for held in groups.values() for f in held):
             logger.info(f"Plotting the pathways of {feature} in {region}")
             i = features.index.get_loc(feature)
 

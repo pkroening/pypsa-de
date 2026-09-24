@@ -265,21 +265,19 @@ mga:
             p_nom: &h2_el_carriers
               "H2 Electrolysis": 1
 
-    # Firm capacity: the gas and hydrogen turbines, in electrical MW; a link is sized
-    # by its fuel input, so the weight is the electrical efficiency of the 2030
-    # vintage (technology-data; 0.425 and 0.595 by 2045)
     capac_turbine:
       unit: MW
       weights:
         static:
           Link:
             p_nom:
+              # Converted to electrical output capacity: a link is sized by its fuel
+              # input, so the weight is the electrical efficiency of the 2030 vintage
               "OCGT": 0.41
               "CCGT": 0.58
               "H2 OCGT": 0.41
               "H2 CCGT": 0.58
 
-    # Stationary batteries by their energy, the vehicles' aside
     capac_battery:
       unit: MWh
       weights:
@@ -288,6 +286,7 @@ mga:
             e_nom:
               "battery": 1
               "home battery": 1
+              # vehicles aside
 
     # Output of technologies
     output_pv:
@@ -296,18 +295,21 @@ mga:
         dynamic:
           Generator:
             p: *pv_carriers
+
     output_wind_on:
       unit: MWh
       weights:
         dynamic:
           Generator:
             p: *wind_on_carriers
+
     output_wind_off:
       unit: MWh
       weights:
         dynamic:
           Generator:
             p: *wind_off_carriers
+
     output_wind:
       unit: MWh
       weights:
@@ -316,15 +318,15 @@ mga:
             p:
               <<: [*wind_on_carriers, *wind_off_carriers]
 
-    # output_H2_El:
-    #   unit: MWh
-    #   weights:
-    #     dynamic:
-    #       Link:
-    #         # Hydrogen delivered: p1 is negative where the link produces, so -1
-    #         # counts it positive and `max` looks for more of it
-    #         p1:
-    #           "H2 Electrolysis": -1
+    output_H2_El:
+      unit: MWh
+      weights:
+        dynamic:
+          Link:
+            # Hydrogen delivered: p1 is negative where the link produces, so -1
+            # counts it positive and `max` looks for more of it
+            p1:
+              "H2 Electrolysis": -1
 
     # What the expansion of a technology costs
     invest_pv:
@@ -352,9 +354,9 @@ mga:
         "H2 OCGT": 1
         "H2 CCGT": 1
 
-    # The store and the inverter, whose cost the charger carries
     invest_battery:
       investment:
+        # store and the inverter
         "battery": 1
         "battery charger": 1
         "home battery": 1
@@ -384,7 +386,7 @@ mga:
           Generator:
             p_nom: *land_carriers
 
-    # Imports of Primary Energy (PE)
+    # Imports of Primary Energy (PE) -> weights=1
     #   `imports` counts what crosses the border, defined per energy carrier it arrives as (bus a connector joins)
     #   `bought_outside` counts what the model buys outside, per carrier of the generator or link standing for the world market.
     imports_PE_electricity:
@@ -445,40 +447,49 @@ mga:
 
   # The feature plots are drawn per group, holding the features listed and the
   # pathways of the objectives searching along them; a feature listed nowhere is
-  # not plotted, an objective along one is filed under `other`.
+  # not plotted, an objective along one is filed under `other`. A group may list
+  # other groups by their anchor and holds the features of those.
   feature_groups:
-    cost:
+    cost: &fgroup_cost
     - cost
     - capex
     - opex
-    sustainability:
+    sustainability: &fgroup_sustainability
     - co2_emissions
     - land
-    capacity:
+    capacity: &fgroup_capacity
     - capac_pv
     - capac_wind
     - capac_H2_El
     - capac_turbine
     - capac_battery
-    output:
-    - output_pv
-    - output_wind
-    investment:
+    # output: &fgroup_output
+    # - output_pv
+    # - output_wind
+    investment: &fgroup_investment
     - invest_pv
     - invest_wind
     - invest_turbine
     - invest_battery
     - invest_H2_El
     - flex_investment
-    imports:
+    imports: &fgroup_imports
     - imports_PE_net_carrier
     - imports_PE_fossil_net_carrier
     - imports_PE_electricity_net_carrier
     # - imports_PE_synfuel_net_carrier
-    inequality:
+    inequality: &fgroup_inequality
     - inequality_onwind_yield_quadratic
     - inequality_land_yield_quadratic
     - inequality_investment_capita_quadratic
+    all:
+    - *fgroup_cost
+    - *fgroup_sustainability
+    - *fgroup_capacity
+    # - *fgroup_output
+    - *fgroup_investment
+    - *fgroup_imports
+    - *fgroup_inequality
 
   # Scales the near-optimal cost rows away from gurobi's `large rhs` warning.
   constraint_factor: 1.0e-03
