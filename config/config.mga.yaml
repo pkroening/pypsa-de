@@ -482,6 +482,14 @@ mga:
     - inequality_onwind_yield_quadratic
     - inequality_land_yield_quadratic
     - inequality_investment_capita_quadratic
+    decision_maker:
+    - cost
+    - capex
+    - co2_emissions
+    - land
+    - imports_PE_net_carrier
+    - inequality_onwind_yield_quadratic
+    - inequality_investment_capita_quadratic
     all:
     - *fgroup_cost
     - *fgroup_sustainability
