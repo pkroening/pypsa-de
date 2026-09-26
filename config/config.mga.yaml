@@ -483,8 +483,8 @@ mga:
   # Scales the near-optimal cost rows away from gurobi's `large rhs` warning.
   constraint_factor: 1.0e-03
 
-  # Objective regularisation of the objectives flat at their optimum, an inequality
-  # or one on capacities alone; the others price the dispatch themselves.
+  # Objective regularisation of the objectives flat at their optimum, an inequality,
+  # an import or one on capacities alone; the others price the dispatch themselves.
   # The largest cost coefficient is this share of the largest one of the objective.
   objective_regularisation: 1.0e-02
 

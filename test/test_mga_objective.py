@@ -208,6 +208,22 @@ def test_a_capacity_objective_carries_the_whisper(optimum, alternative_objective
     assert annotations[OBJECTIVE_SCALE] == 1.0
 
 
+def test_an_import_objective_carries_the_whisper(optimum):
+    """The sum of one variable per snapshot, flat over every flow, see `regularise_with_cost`."""
+    n = held_near_optimum(optimum)
+    annotations = set_mga_objective(
+        n,
+        {"imports": {"AC": 1}},
+        "min-imports_AC_net_carrier",
+        "DE",
+        regularisation=0.01,
+    )
+
+    assert annotations[COST_WEIGHT] > 0
+    assert annotations[COST_OBJECTIVE] == 0.0
+    assert annotations[OBJECTIVE_SCALE] == 1.0
+
+
 def test_an_inequality_objective_carries_the_whisper(optimum_regions):
     """
     Flat at its optimum, so the whisper picks among the designs spreading the quantity
