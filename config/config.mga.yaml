@@ -11,7 +11,7 @@ run:
   default_target_rule: solve_sector_networks_perfect
   prefix: "mga"
   name:
-  - "perfect"
+  - "perfect-V4"
   shared_resources:
     policy: base #stops recalculating
     exclude:
