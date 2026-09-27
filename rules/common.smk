@@ -86,6 +86,20 @@ def config_provider(*keys, default=None):
         return partial(static_getter, keys=keys, default=default)
 
 
+# TODO temporary (2026-09-27): the run did not converge under three solver
+# configurations, see logs/mga/perfect-V4; drop it until it is solved or replaced
+EXCLUDED_MGA_RUNS = {"_min-imports_PE_electricity_net_carrier_0.025"}
+
+
+def study_mga_wildcards(scenario):
+    """`mga_wildcards` less the runs excluded above."""
+    return {
+        key: mga
+        for key, mga in mga_wildcards(scenario).items()
+        if mga not in EXCLUDED_MGA_RUNS
+    }
+
+
 def scenario_wildcards(*exclude):
     """
     Scenario wildcards, the two axes of the mga study replaced by the `{mga}` wildcard.
@@ -97,14 +111,14 @@ def scenario_wildcards(*exclude):
     """
     exclude = ("alternative_objectives", "slack", *exclude)
     swc = {k: v for k, v in config["scenario"].items() if k not in exclude}
-    swc["mga"] = list(mga_wildcards(config["scenario"]).values())
+    swc["mga"] = list(study_mga_wildcards(config["scenario"]).values())
 
     return swc
 
 
 def mga_run_wildcards(w):
     """Getter for the `{mga}` wildcard of every run, see `mga_wildcards`."""
-    return mga_wildcards(config_provider("scenario", default={})(w))
+    return study_mga_wildcards(config_provider("scenario", default={})(w))
 
 
 def mga_objective_weights(w):
