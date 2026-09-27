@@ -60,15 +60,12 @@ def regularise_with_cost(
     complementarity, and a term dropped for its size left the store it priced free to
     fill the budget of a run whose feature was saturated (test run of 2026-09-09).
 
-    An objective on capacities alone, an import or an inequality carries it, being
-    flat over the columns it leaves unpriced: at the scale of the study the barrier
-    does not converge on one without (ensembles of 2026-09-23 and 2026-09-25). An
-    import objective is the sum of one variable per snapshot held above the flows,
-    see `build_import_objective`, so it is as sparse as a capacity objective and fails
-    the same way once its budget binds. A cost, an emission or an output objective
-    prices the dispatch itself and carries none: the cost row holds it where it binds,
-    and where it does not a whisper would trade its feature for cost rather than break
-    a tie. An inequality objective hands in its own scale, see
+    An objective on capacities alone or an inequality carries it, being flat over the
+    columns it leaves unpriced: at the scale of the study the barrier does not converge
+    on one without (ensemble of 2026-09-23). A cost, an emission, an output or an
+    import objective prices the dispatch itself and carries none: the cost row holds it
+    where it binds, and where it does not a whisper would trade its feature for cost
+    rather than break a tie. An inequality objective hands in its own scale, see
     `dispersion_scale` and `difference_scale`, its coefficients saying nothing about the
     units of its shares.
 
@@ -139,11 +136,7 @@ def set_mga_objective(
     objective = parse_feature(alternative_objective)
 
     # Only an objective flat at its optimum carries the whisper, see `regularise_with_cost`
-    flat = (
-        measures_inequality(objective)
-        or on_capacities_alone(weights_config)
-        or measures_imports(alternative_objective)
-    )
+    flat = measures_inequality(objective) or on_capacities_alone(weights_config)
     whisper = regularisation if flat else None
 
     if objective in COST_OBJECTIVES:
