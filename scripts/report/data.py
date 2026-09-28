@@ -12,16 +12,20 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import pypsa
 import yaml
 
 from scripts._helpers import rename_techs
 from scripts.make_global_summary import LEVELS
 from scripts.mga.study import Study, clean_columns, read_features
 from scripts.mga.units import feature_units
+from scripts.regional.split import select_country
 
 OPTIMUM: tuple[str, str] = ("", "")
 RUN_LEVELS: list[str] = ["objective", "slack", "horizon"]
 COST_ROW: str = "GlobalConstraint-near_cost_optimality_{region}"
+# The buses of the electricity balance, the carrier group of `plot_balance_timeseries`
+ELECTRICITY: list[str] = ["AC", "low voltage"]
 
 
 class Results:
@@ -78,6 +82,25 @@ class Results:
         technology = summary.index.get_level_values("carrier").map(rename_techs)
 
         return by_run(summary[at].groupby(technology).sum())
+
+    @cache
+    def electricity_balance(self, horizon: int, region: str = "DE") -> pd.DataFrame:
+        """
+        What flows into and out of the electricity buses of `region` in the cost
+        optimum of `horizon`, in MW: a row per snapshot, a column per component and
+        carrier, positive where it supplies the buses, as `plot_balance_timeseries`
+        reads it. Flows between two buses of the region cancel.
+        """
+        path = next((self.csvs.parent / "networks").glob(f"base_s_*_{horizon}.nc"))
+        balance = pypsa.Network(path).statistics.energy_balance(
+            aggregate_time=False,
+            nice_names=False,
+            groupby=["country", "carrier", "bus_carrier"],
+        )
+        balance = select_country(balance, region)
+        at = balance.index.get_level_values("bus_carrier").isin(ELECTRICITY)
+
+        return balance[at].groupby(["component", "carrier"]).sum().T
 
     @property
     def tech_colors(self) -> dict[str, str]:

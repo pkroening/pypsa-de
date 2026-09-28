@@ -12,6 +12,7 @@ import matplotlib
 import matplotlib.pyplot as plt
 
 TEXT_WIDTH: float = 422.52347 / 72.27  # \textwidth of thesis.tex, in inches
+TEXT_HEIGHT: float = 635.5 / 72.27  # \textheight, the width of a landscape page
 GOLDEN: float = (1 + 5**0.5) / 2
 PNG_DPI: int = 200  # of the png beside a pgf, a look without building the thesis
 SMALL_SIZE: float = 10.95  # \small of the 12pt class, the caption size

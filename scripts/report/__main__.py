@@ -6,9 +6,11 @@ Write the figures and tables of the report off the frozen results of the study.
 
     pixi run --frozen -e dev python -m scripts.report [name ...]
 
-A figure lands in the report's results folder as pgf with a png beside it, a table as
-a booktabs tabular, either with its frame as csv beside it; a pdf preview of a figure
-goes under the results of the study. Without a name, every figure and table is written.
+A figure lands in the report's results folder as pgf with a png beside it, or as pdf
+where it holds too many points for pgf, a table as a booktabs tabular, either with its
+frame as csv beside it; a pdf preview of a figure goes under the results of the study.
+A figure of several parts, such as one per investment period, writes each under its
+name and the part. Without a name, every figure and table is written.
 """
 
 import argparse
@@ -19,7 +21,7 @@ from pandas.io.formats.style import Styler
 
 from scripts.report import style
 from scripts.report.data import Results
-from scripts.report.figures import FIGURES
+from scripts.report.figures import FIGURES, PDF_FIGURES
 from scripts.report.tables import TABLES
 
 logger = logging.getLogger(__name__)
@@ -58,9 +60,15 @@ def main():
         if args.names and name not in args.names:
             continue
         logger.info(f"figure {name}")
-        fig, frame = draw(results)
-        style.save(fig, output / f"{name}.pgf", preview and preview / f"{name}.pdf")
-        frame.to_csv(output / f"{name}.csv")
+        drawn = draw(results)
+        parts = drawn if isinstance(drawn, dict) else {"": drawn}
+        suffix = ".pdf" if name in PDF_FIGURES else ".pgf"
+        for part, (fig, frame) in parts.items():
+            stem = f"{name}_{part}" if part != "" else name
+            style.save(
+                fig, output / f"{stem}{suffix}", preview and preview / f"{stem}.pdf"
+            )
+            frame.to_csv(output / f"{stem}.csv")
 
     for name, build in TABLES.items():
         if args.names and name not in args.names:

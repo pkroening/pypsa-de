@@ -11,9 +11,11 @@ from collections.abc import Callable
 import numpy as np
 import pandas as pd
 
+from scripts._helpers import rename_techs
 from scripts.mga.plot import slack_style
 from scripts.report.data import OPTIMUM, Results, envelope, optimum
 from scripts.report.style import (
+    TEXT_HEIGHT,
     TEXT_WIDTH,
     axis_label,
     in_report_unit,
@@ -22,6 +24,8 @@ from scripts.report.style import (
 )
 
 FIGURES: dict[str, Callable] = {}
+# Figures of too many points to set as pgf, written as pdf in the thesis fonts instead
+PDF_FIGURES: set[str] = set()
 
 CAPACITIES: dict[str, str] = {
     "capac_pv": "PV",
@@ -185,6 +189,23 @@ COST_GROUP: dict[str, str] = {
     for group, (_, technologies) in COST_GROUPS.items()
     for technology in technologies
 }
+# What only an energy balance holds beyond the cost groups, by the carriers of its flows;
+# the vehicles take a colour of their own, the lime of the workflow being the batteries'
+DEMAND: str = "electricity demand"  # every load
+EXCHANGE: str = "imports and exports"
+BALANCE_GROUPS: dict[str, tuple[str, list[str]]] = {
+    DEMAND: ("electricity", []),
+    "electric vehicles": ("#00bcd4", ["BEV charger", "V2G"]),
+    EXCHANGE: ("DC", ["AC", "DC"]),  # the cross-border lines and links
+}
+BALANCE_GROUP: dict[str, str] = {
+    carrier: group
+    for group, (_, carriers) in BALANCE_GROUPS.items()
+    for carrier in carriers
+}
+BALANCE_ORDER: list[str] = [DEMAND, "electric vehicles", *COST_GROUPS, EXCHANGE, OTHER]
+# English, whatever the locale the figures are drawn in
+MONTHS: list[str] = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 
 
 def figure(func: Callable) -> Callable:
@@ -192,8 +213,21 @@ def figure(func: Callable) -> Callable:
     return func
 
 
+def pdf_figure(func: Callable) -> Callable:
+    PDF_FIGURES.add(func.__name__)
+    return figure(func)
+
+
 def group_of(technology: str) -> str:
     return COST_GROUP.get(technology, OTHER)
+
+
+def balance_group(component: str, carrier: str) -> str:
+    """The group of a flow into or out of the electricity buses, see `electricity_balance`."""
+    if component == "Load":
+        return DEMAND
+
+    return BALANCE_GROUP.get(carrier) or group_of(rename_techs(carrier))
 
 
 def by_group(costs: pd.DataFrame) -> pd.DataFrame:
@@ -204,8 +238,16 @@ def by_group(costs: pd.DataFrame) -> pd.DataFrame:
 
 
 def group_color(group: str, colors: dict[str, str]) -> str:
-    """The colour of the carrier a group names first, grey for what no group holds."""
-    return colors[COST_GROUPS[group][0]] if group in COST_GROUPS else OTHER_COLOR
+    """
+    The colour of the carrier a group names first, or the colour it names itself, grey
+    for what no group holds.
+    """
+    groups = COST_GROUPS | BALANCE_GROUPS
+    if group not in groups:
+        return OTHER_COLOR
+    key = groups[group][0]
+
+    return colors.get(key, key)
 
 
 @figure
@@ -379,3 +421,100 @@ def reference_costs(results: Results, kind: str, quantity: str):
     )
 
     return fig, drawn.sort_index()
+
+
+@pdf_figure
+def electricity_balance(results: Results) -> dict[int, tuple]:
+    """
+    Germany's electricity balance in the cost optimum, one figure per investment period,
+    each filling a landscape page: the daily means by group, supply above zero and
+    demand below, on one scale across the periods.
+    """
+    daily = {}
+    for horizon in results.study.x:
+        balance = results.electricity_balance(horizon) / 1e3
+        groups = [balance_group(*flow) for flow in balance.columns]
+        daily[horizon] = daily_means(balance.T.groupby(groups).sum().T)
+    reach = max(
+        max(frame.clip(lower=0).sum(axis=1).max(), -frame.clip(upper=0).sum(axis=1).min())
+        for frame in daily.values()
+    )
+    limit = np.ceil(reach / 50) * 50
+    colors = results.tech_colors
+
+    drawn = {}
+    for horizon, frame in daily.items():
+        # A group too thin to read on the axis joins the rest, which keeps the balance
+        frame = frame.copy()
+        if OTHER not in frame:
+            frame[OTHER] = 0.0
+        thin = frame.columns[
+            (frame.abs().max() < THIN * 2 * limit) & (frame.columns != OTHER)
+        ]
+        frame[OTHER] += frame[thin].sum(axis="columns")
+        frame = frame.drop(columns=thin)
+        frame = frame[[g for g in BALANCE_ORDER if g in frame and (frame[g] != 0).any()]]
+
+        # The page's height left by a caption of one line
+        fig, ax = subplots(width=TEXT_HEIGHT / TEXT_WIDTH, height=0.94 * TEXT_WIDTH)
+        stack_steps(ax, frame, colors)
+        ax.axhline(0, color="black", linewidth=0.5)
+        ax.set_xlim(frame.index[0], frame.index[-1] + pd.Timedelta(days=1))
+        ax.set_ylim(-limit, limit)
+        ax.set_xticks(pd.date_range(frame.index[0], periods=12, freq="MS"), MONTHS)
+        ax.set_ylabel(axis_label("Electricity balance", r"\unit{\giga\watt}"))
+        # The period, centred in the year above what any day reaches
+        ax.text(
+            0.5,
+            0.93 * limit,
+            str(horizon),
+            transform=ax.get_yaxis_transform(),
+            ha="center",
+            va="center",
+        )
+
+        # Supply and demand of a group share its entry, in the order of the stack
+        handles, labels = ax.get_legend_handles_labels()
+        unique = dict(zip(labels, handles))
+        labels = [textwrap.fill(g, LEGEND_WIDTH) for g in frame.columns]
+        labels = [label for label in labels if label in unique]
+        fig.legend(
+            [unique[label] for label in labels],
+            labels,
+            loc="outside lower center",
+            ncols=4,
+        )
+        drawn[horizon] = fig, frame
+
+    return drawn
+
+
+def daily_means(frame: pd.DataFrame) -> pd.DataFrame:
+    """Snapshots of uneven length turned to the mean of each day, every hour once."""
+    start = frame.index[0].normalize()
+    hours = pd.date_range(
+        start, start + pd.DateOffset(years=1), freq="h", inclusive="left"
+    )
+
+    return frame.reindex(hours, method="ffill").resample("D").mean()
+
+
+def stack_steps(ax, frame: pd.DataFrame, colors: dict[str, str]):
+    """Daily values stacked as steps, each group's supply above zero, its demand below."""
+    days = frame.index.append(pd.DatetimeIndex([frame.index[-1] + pd.Timedelta(days=1)]))
+    for part in (frame.clip(lower=0), frame.clip(upper=0)):
+        bottom = np.zeros(len(days))
+        for group in part.columns:
+            # The last day is held to its end
+            values = np.append(part[group].to_numpy(), part[group].iloc[-1])
+            if (values != 0).any():
+                ax.fill_between(
+                    days,
+                    bottom,
+                    bottom + values,
+                    step="post",
+                    linewidth=0,
+                    color=group_color(group, colors),
+                    label=textwrap.fill(group, LEGEND_WIDTH),
+                )
+            bottom = bottom + values
