@@ -51,13 +51,13 @@ REFERENCE_GROUPS: dict[str, list[tuple[str, str, float, str, int]]] = {
     "Carbon dioxide emissions": [
         ("co2_emissions", "Annual emissions", 1e6, MEGATONNES, 0),
     ],
-    "Land": [
+    "Land use": [
         ("land", "Claimed land", 1.0, r"\unit{\square\kilo\metre}", 0),
     ],
     "Regional inequality (Gini coefficient)": [
         ("inequality_investment_capita_gini", "Investments", 1.0, "---", 2),
         ("inequality_onwind_yield_gini", "Onshore wind", 1.0, "---", 2),
-        ("inequality_land_yield_gini", "Land", 1.0, "---", 2),
+        ("inequality_land_yield_gini", "Land use", 1.0, "---", 2),
     ],
     "Energy imports": [
         ("imports_PE_net_carrier", "All carriers", 1e6, TERAWATTHOURS, 0),
@@ -145,7 +145,7 @@ def capacity_extremes(results: Results) -> Styler:
 
 @table
 def objectives_features(results: Results) -> tuple[str, pd.DataFrame]:
-    """The targeted features of costs, emissions, land, inequality and imports."""
+    """The targeted features of costs, emissions, land use, inequality and imports."""
     return objective_table(results, FEATURE_OBJECTIVES)
 
 

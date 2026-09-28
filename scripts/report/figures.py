@@ -37,7 +37,7 @@ FEATURE_OBJECTIVES: dict[str, tuple[str, str]] = {
     "min-capex": ("capex", r"Min.\ capital costs"),
     "min-opex": ("opex", r"Min.\ operational costs"),
     "min-co2_emissions": ("co2_emissions", r"Min.\ \ce{CO2} emissions"),
-    "min-land": ("land", r"Min.\ land"),
+    "min-land": ("land", r"Min.\ land use"),
     "min-inequality_investment_capita_quadratic": (
         "inequality_investment_capita_gini",
         r"Min.\ inequality of investments",
@@ -48,7 +48,7 @@ FEATURE_OBJECTIVES: dict[str, tuple[str, str]] = {
     ),
     "min-inequality_land_yield_quadratic": (
         "inequality_land_yield_gini",
-        r"Min.\ inequality of land",
+        r"Min.\ inequality of land use",
     ),
     "min-imports_PE_net_carrier": (
         "imports_PE_net_carrier",
