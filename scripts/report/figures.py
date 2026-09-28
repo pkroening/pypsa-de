@@ -104,10 +104,9 @@ COST_GROUPS: dict[str, tuple[str, list[str]]] = {
             "H2 pipeline retrofitted",
         ],
     ),
-    "turbines and fuel cells": (
-        "OCGT",
-        ["OCGT", "CCGT", "H2 OCGT", "H2 CCGT", "H2 Fuel Cell"],
-    ),
+    # The technologies of the turbine feature, capac_turbine
+    "turbines": ("OCGT", ["OCGT", "CCGT", "H2 OCGT", "H2 CCGT"]),
+    "fuel cells": ("H2 Fuel Cell", ["H2 Fuel Cell"]),
     "CHP": ("CHP", ["CHP"]),
     "power grid": (
         "transmission lines",
@@ -158,6 +157,7 @@ COST_GROUPS: dict[str, tuple[str, list[str]]] = {
 }
 OTHER: str = "other"
 OTHER_COLOR: str = "#999999"
+THIN: float = 0.1  # Mrd. EUR/a, a group that never reaches it draws no visible bar
 COST_GROUP: dict[str, str] = {
     technology: group
     for group, (_, technologies) in COST_GROUPS.items()
@@ -291,6 +291,11 @@ def reference_capex(results: Results):
     """
     capex = optimum(results.costs("DE", "capital")) / 1e9
     stacked = by_group(capex)
+    # A group too thin to see joins the rest, so the legend names only what shows and
+    # the stack keeps its sum
+    thin = stacked.columns[(stacked.max() < THIN) & (stacked.columns != OTHER)]
+    stacked[OTHER] += stacked[thin].sum(axis="columns")
+    stacked = stacked.drop(columns=thin)
     stacked = stacked.loc[:, (stacked != 0).any()]
     colors = results.tech_colors
 
