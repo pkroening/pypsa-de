@@ -59,11 +59,12 @@ class Results:
         return by_run(row.droplevel("carrier"))
 
     @cache
-    def costs(self, region: str = "DE") -> pd.DataFrame:
+    def costs(self, region: str = "DE", kind: str | None = None) -> pd.DataFrame:
         """
         The annual costs of `region` per run and horizon, a column per technology of
-        the cost summary, see `rename_techs`, capital and marginal costs summed; what
-        the near-cost-optimality row of the region holds, see `make_summary`.
+        the cost summary, see `rename_techs`: the capital or the marginal costs where
+        `kind` names one, both summed otherwise, which is what the near-cost-optimality
+        row of the region holds, see `make_summary`.
         """
         summary = pd.read_csv(
             self.csvs / "nodal_costs.csv",
@@ -71,6 +72,8 @@ class Results:
             header=list(range(len(LEVELS))),
         )
         summary.columns = clean_columns(summary.columns)
+        if kind is not None:
+            summary = summary.xs(kind, level="cost", drop_level=False)
         at = summary.index.get_level_values("location").str.startswith(region)
         technology = summary.index.get_level_values("carrier").map(rename_techs)
 

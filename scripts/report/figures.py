@@ -169,6 +169,22 @@ def figure(func: Callable) -> Callable:
     return func
 
 
+def group_of(technology: str) -> str:
+    return COST_GROUP.get(technology, OTHER)
+
+
+def by_group(costs: pd.DataFrame) -> pd.DataFrame:
+    """Costs of a column per technology folded into the groups, in their order."""
+    groups = costs.columns.map(group_of)
+
+    return costs.T.groupby(groups).sum().T.reindex(columns=[*COST_GROUPS, OTHER])
+
+
+def group_color(group: str, colors: dict[str, str]) -> str:
+    """The colour of the carrier a group names first, grey for what no group holds."""
+    return colors[COST_GROUPS[group][0]] if group in COST_GROUPS else OTHER_COLOR
+
+
 @figure
 def capacity_bands(results: Results):
     """
@@ -231,8 +247,7 @@ def cost_bars(results: Results, slack: str = "0.05"):
         ).items()
     }
     drawn = costs[costs.index.droplevel("horizon").isin(list(runs))]
-    groups = drawn.columns.map(lambda technology: COST_GROUP.get(technology, OTHER))
-    stacked = drawn.T.groupby(groups).sum().T.reindex(columns=[*COST_GROUPS, OTHER])
+    stacked = by_group(drawn)
 
     fig, axes = subplots(
         height=0.95 * TEXT_WIDTH, ncols=len(horizons), sharex=True, sharey=True
@@ -242,13 +257,12 @@ def cost_bars(results: Results, slack: str = "0.05"):
         frame = stacked.xs(horizon, level="horizon").reindex(list(runs)).fillna(0)
         left = np.zeros(len(runs))
         for group in frame.columns:
-            carrier = COST_GROUPS[group][0] if group in COST_GROUPS else None
             ax.barh(
                 y,
                 frame[group],
                 left=left,
                 height=0.75,
-                color=colors[carrier] if carrier else OTHER_COLOR,
+                color=group_color(group, colors),
                 label=group,
             )
             left += frame[group].to_numpy()
@@ -262,7 +276,46 @@ def cost_bars(results: Results, slack: str = "0.05"):
     fig.legend(handles, labels, loc="outside lower center", ncols=2)
 
     drawn.columns = pd.MultiIndex.from_arrays(
-        [groups, drawn.columns], names=["group", "technology"]
+        [drawn.columns.map(group_of), drawn.columns], names=["group", "technology"]
     )
 
     return fig, drawn.sort_index(axis=1)
+
+
+@figure
+def reference_capex(results: Results):
+    """
+    Germany's annual capital costs in the cost optimum per investment period, stacked
+    by technology group, which sum to the capital costs of `reference_features`.
+    """
+    capex = optimum(results.costs("DE", "capital")) / 1e9
+    stacked = by_group(capex)
+    stacked = stacked.loc[:, (stacked != 0).any()]
+    colors = results.tech_colors
+
+    fig, ax = subplots(height=0.6 * TEXT_WIDTH)
+    bottom = np.zeros(len(stacked))
+    for group in stacked.columns:
+        ax.bar(
+            stacked.index,
+            stacked[group],
+            bottom=bottom,
+            width=3,
+            color=group_color(group, colors),
+            label=group,
+        )
+        bottom += stacked[group].to_numpy()
+    ax.set_xticks(results.study.x)
+    ax.set_ylabel(r"\unit{\mrd\eur\per\annum}")
+    ax.grid(axis="x", visible=False)
+
+    # Top to bottom, as the stack reads
+    handles, labels = ax.get_legend_handles_labels()
+    fig.legend(handles[::-1], labels[::-1], loc="outside right upper")
+
+    drawn = capex.T[(capex != 0).any()]
+    drawn.index = pd.MultiIndex.from_arrays(
+        [drawn.index.map(group_of), drawn.index], names=["group", "technology"]
+    )
+
+    return fig, drawn.sort_index()
