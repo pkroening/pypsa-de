@@ -7,10 +7,11 @@ The figures of the report, one function each, returning the figure and the frame
 
 from collections.abc import Callable
 
+import numpy as np
 import pandas as pd
 
 from scripts.mga.plot import slack_style
-from scripts.report.data import Results, envelope, optimum
+from scripts.report.data import OPTIMUM, Results, envelope, optimum
 from scripts.report.style import TEXT_WIDTH, in_report_unit, slack_tex, subplots
 
 FIGURES: dict[str, Callable] = {}
@@ -23,6 +24,144 @@ CAPACITIES: dict[str, str] = {
     "capac_battery": "Batteries",
 }
 COST_OPTIMAL: str = "cost optimal"
+# The objectives of a table, each with the feature it targets and its row label
+FEATURE_OBJECTIVES: dict[str, tuple[str, str]] = {
+    "min-capex": ("capex", r"Min.\ capital costs"),
+    "min-opex": ("opex", r"Min.\ operational costs"),
+    "min-co2_emissions": ("co2_emissions", r"Min.\ \ce{CO2} emissions"),
+    "min-land": ("land", r"Min.\ land"),
+    "min-inequality_investment_capita_quadratic": (
+        "inequality_investment_capita_gini",
+        r"Min.\ inequality of investments",
+    ),
+    "min-inequality_onwind_yield_quadratic": (
+        "inequality_onwind_yield_gini",
+        r"Min.\ inequality of onshore wind",
+    ),
+    "min-inequality_land_yield_quadratic": (
+        "inequality_land_yield_gini",
+        r"Min.\ inequality of land",
+    ),
+    "min-imports_PE_net_carrier": (
+        "imports_PE_net_carrier",
+        r"Min.\ imports of all carriers",
+    ),
+    "min-imports_PE_fossil_net_carrier": (
+        "imports_PE_fossil_net_carrier",
+        r"Min.\ fossil imports",
+    ),
+    "min-imports_PE_electricity_net_carrier": (
+        "imports_PE_electricity_net_carrier",
+        r"Min.\ electricity imports",
+    ),
+}
+FLEXIBILITY_OBJECTIVES: dict[str, tuple[str, str]] = {
+    "min-capac_pv": ("capac_pv", r"Min.\ PV capacity"),
+    "max-capac_pv": ("capac_pv", r"Max.\ PV capacity"),
+    "max-output_pv": ("output_pv", r"Max.\ PV generation"),
+    "min-capac_wind": ("capac_wind", r"Min.\ wind capacity"),
+    "max-capac_wind": ("capac_wind", r"Max.\ wind capacity"),
+    "max-output_wind": ("output_wind", r"Max.\ wind generation"),
+    "min-capac_H2_El": ("capac_H2_El", r"Min.\ electrolysis capacity"),
+    "max-capac_H2_El": ("capac_H2_El", r"Max.\ electrolysis capacity"),
+    "min-capac_turbine": ("capac_turbine", r"Min.\ turbine capacity"),
+    "max-capac_turbine": ("capac_turbine", r"Max.\ turbine capacity"),
+    "min-capac_battery": ("capac_battery", r"Min.\ battery capacity"),
+    "max-capac_battery": ("capac_battery", r"Max.\ battery capacity"),
+}
+
+# The technologies of the cost summary, see `rename_techs`, folded into what a page
+# holds, each group coloured after the carrier it names first
+COST_GROUPS: dict[str, tuple[str, list[str]]] = {
+    "solar": ("solar", ["solar PV", "solar rooftop", "solar-hsat"]),
+    "onshore wind": ("onshore wind", ["onshore wind"]),
+    "offshore wind": (
+        "offshore wind",
+        ["offshore wind", "offshore wind (AC)", "offshore wind (DC)"],
+    ),
+    "biomass and hydro": (
+        "biomass",
+        [
+            "solid biomass",
+            "biogas",
+            "biomass boiler",
+            "unsustainable solid biomass",
+            "unsustainable bioliquids",
+            "unsustainable biogas",
+            "solid biomass for industry",
+            "solid biomass for industry CC",
+            "hydroelectricity",
+        ],
+    ),
+    "batteries": ("battery storage", ["battery storage"]),
+    "electrolysis": ("H2 Electrolysis", ["H2 Electrolysis"]),
+    "hydrogen storage and pipelines": (
+        "H2 Store",
+        [
+            "H2 Store",
+            "H2 pipeline",
+            "H2 pipeline (Kernnetz)",
+            "H2 pipeline retrofitted",
+        ],
+    ),
+    "turbines and fuel cells": (
+        "OCGT",
+        ["OCGT", "CCGT", "H2 OCGT", "H2 CCGT", "H2 Fuel Cell"],
+    ),
+    "CHP": ("CHP", ["CHP"]),
+    "power grid": (
+        "transmission lines",
+        ["transmission lines", "electricity distribution grid"],
+    ),
+    "heat pumps": ("heat pump", ["air heat pump", "ground heat pump"]),
+    "other heating": (
+        "gas boiler",
+        [
+            "gas boiler",
+            "oil boiler",
+            "resistive heater",
+            "solar thermal",
+            "hot water storage",
+            "water pits",
+            "water pits charger",
+            "water pits discharger",
+            "heat vent",
+        ],
+    ),
+    "synthetic fuels": (
+        "Fischer-Tropsch",
+        [
+            "Fischer-Tropsch",
+            "methanolisation",
+            "methanol",
+            "methanation",
+            "Haber-Bosch",
+            "SMR",
+            "SMR CC",
+            "ammonia cracker",
+            "ammonia store",
+            "biomass to liquid",
+            "biomass to liquid CC",
+            "renewable gas",
+            "renewable oil",
+        ],
+    ),
+    "carbon capture and storage": (
+        "DAC",
+        ["DAC", "CO2 sequestration", "co2 sequestered", "process emissions CC"],
+    ),
+    "fossil fuels": (
+        "gas",
+        ["gas", "gas primary", "oil", "oil primary", "coal", "lignite", "uranium"],
+    ),
+}
+OTHER: str = "other"
+OTHER_COLOR: str = "#999999"
+COST_GROUP: dict[str, str] = {
+    technology: group
+    for group, (_, technologies) in COST_GROUPS.items()
+    for technology in technologies
+}
 
 
 def figure(func: Callable) -> Callable:
@@ -50,21 +189,80 @@ def capacity_bands(results: Results):
                 band.index,
                 band["min"],
                 band["max"],
-                alpha=0.4,
                 label=slack_tex(slack),
                 **slack_style(slack, study.slack_range),
             )
             drawn.append(band.assign(feature=feature, slack=slack))
         reference = optimum(frame)[feature] / factor
         ax.plot(
-            reference.index, reference, color="black", marker="x", label=COST_OPTIMAL
+            reference.index,
+            reference,
+            color="black",
+            marker="x",
+            label=COST_OPTIMAL,
+            zorder=3,
         )
         ax.set_title(title)
         ax.set_ylabel(unit)
         ax.set_xticks(study.x)
 
+    # The legend takes the last panel, so the one above it carries the years
     handles, labels = axes.flat[0].get_legend_handles_labels()
-    axes.flat[-1].axis("off")
-    axes.flat[-1].legend(handles, labels, loc="center")
+    axes[-1, -1].axis("off")
+    axes[-1, -1].legend(handles, labels, loc="center")
+    axes[-2, -1].tick_params(labelbottom=True)
 
     return fig, pd.concat(drawn).set_index(["feature", "slack"], append=True)
+
+
+@figure
+def cost_bars(results: Results, slack: str = "0.05"):
+    """
+    Germany's annual costs per investment period, stacked by technology group: the cost
+    optimum over every alternative found at `slack`, one panel per period.
+    """
+    costs = results.costs("DE") / 1e9
+    colors = results.tech_colors
+    horizons = results.study.x
+    runs = {OPTIMUM: COST_OPTIMAL} | {
+        (objective, slack): label
+        for objective, (_, label) in (
+            FEATURE_OBJECTIVES | FLEXIBILITY_OBJECTIVES
+        ).items()
+    }
+    drawn = costs[costs.index.droplevel("horizon").isin(list(runs))]
+    groups = drawn.columns.map(lambda technology: COST_GROUP.get(technology, OTHER))
+    stacked = drawn.T.groupby(groups).sum().T.reindex(columns=[*COST_GROUPS, OTHER])
+
+    fig, axes = subplots(
+        height=0.95 * TEXT_WIDTH, ncols=len(horizons), sharex=True, sharey=True
+    )
+    y = np.arange(len(runs))
+    for ax, horizon in zip(axes, horizons):
+        frame = stacked.xs(horizon, level="horizon").reindex(list(runs)).fillna(0)
+        left = np.zeros(len(runs))
+        for group in frame.columns:
+            carrier = COST_GROUPS[group][0] if group in COST_GROUPS else None
+            ax.barh(
+                y,
+                frame[group],
+                left=left,
+                height=0.75,
+                color=colors[carrier] if carrier else OTHER_COLOR,
+                label=group,
+            )
+            left += frame[group].to_numpy()
+        ax.set_title(str(horizon))
+        ax.set_xlabel(r"\unit{\giga\eur\per\annum}")
+        ax.grid(axis="y", visible=False)
+    axes[0].set_yticks(y, list(runs.values()))
+    axes[0].invert_yaxis()
+
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="outside lower center", ncols=2)
+
+    drawn.columns = pd.MultiIndex.from_arrays(
+        [groups, drawn.columns], names=["group", "technology"]
+    )
+
+    return fig, drawn.sort_index(axis=1)

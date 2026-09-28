@@ -10,14 +10,18 @@ column per feature. The cost optimum is the run of no objective and no slack.
 from functools import cache
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import yaml
 
-from scripts.mga.study import Study, read_features
+from scripts._helpers import rename_techs
+from scripts.make_global_summary import LEVELS
+from scripts.mga.study import Study, clean_columns, read_features
 from scripts.mga.units import feature_units
 
 OPTIMUM: tuple[str, str] = ("", "")
 RUN_LEVELS: list[str] = ["objective", "slack", "horizon"]
+COST_ROW: str = "GlobalConstraint-near_cost_optimality_{region}"
 
 
 class Results:
@@ -34,22 +38,71 @@ class Results:
 
     @cache
     def features(self, region: str = "DE") -> pd.DataFrame:
-        summary = read_features(self.csvs / "features.csv", region)
-        frame = summary.T.droplevel(["cluster", "opt"])
-        frame.index = pd.MultiIndex.from_arrays(
-            [
-                frame.index.get_level_values("alternative_objectives"),
-                frame.index.get_level_values("slack"),
-                frame.index.get_level_values("planning_horizon").astype(int),
-            ],
-            names=RUN_LEVELS,
-        )
+        return by_run(read_features(self.csvs / "features.csv", region))
 
-        return frame
+    @cache
+    def cost_row(self, region: str = "DE") -> pd.DataFrame:
+        """
+        The multipliers of the near-cost-optimality row of `region`, a row per run and
+        horizon, see `evaluate_constraints`: `mu_max` in the units of the objective,
+        `mu_max_eur` against the multiplier the run reads for the German row, empty
+        where that one is not read as binding.
+        """
+        summary = pd.read_csv(
+            self.csvs / "constraints.csv",
+            index_col=[0, 1, 2],
+            header=list(range(len(LEVELS))),
+        )
+        summary.columns = clean_columns(summary.columns)
+        row = summary.xs(COST_ROW.format(region=region), level="constraint")
+
+        return by_run(row.droplevel("carrier"))
+
+    @cache
+    def costs(self, region: str = "DE") -> pd.DataFrame:
+        """
+        The annual costs of `region` per run and horizon, a column per technology of
+        the cost summary, see `rename_techs`, capital and marginal costs summed; what
+        the near-cost-optimality row of the region holds, see `make_summary`.
+        """
+        summary = pd.read_csv(
+            self.csvs / "nodal_costs.csv",
+            index_col=[0, 1, 2, 3],
+            header=list(range(len(LEVELS))),
+        )
+        summary.columns = clean_columns(summary.columns)
+        at = summary.index.get_level_values("location").str.startswith(region)
+        technology = summary.index.get_level_values("carrier").map(rename_techs)
+
+        return by_run(summary[at].groupby(technology).sum())
+
+    @property
+    def tech_colors(self) -> dict[str, str]:
+        """The colours of the workflow's plots, off the config the optimum dumped."""
+        dumped = next((self.csvs.parent / "configs").glob("*_all_years.yaml"))
+        with open(dumped) as file:
+            config = yaml.safe_load(file)
+
+        return config["plotting"]["tech_colors"]
 
     @property
     def study(self) -> Study:
         return Study.spanned_by(read_features(self.csvs / "features.csv", "DE").columns)
+
+
+def by_run(summary: pd.DataFrame) -> pd.DataFrame:
+    """A summary turned to a row per objective, slack and horizon."""
+    frame = summary.T.droplevel(["cluster", "opt"])
+    frame.index = pd.MultiIndex.from_arrays(
+        [
+            frame.index.get_level_values("alternative_objectives"),
+            frame.index.get_level_values("slack"),
+            frame.index.get_level_values("planning_horizon").astype(int),
+        ],
+        names=RUN_LEVELS,
+    )
+
+    return frame
 
 
 def optimum(frame: pd.DataFrame) -> pd.DataFrame:
@@ -78,3 +131,15 @@ def run(frame: pd.DataFrame, objective: str, slack: str) -> pd.DataFrame | None:
         return None
 
     return frame.xs((objective, slack), level=RUN_LEVELS[:2])
+
+
+def change(frame: pd.DataFrame, feature: str) -> pd.Series:
+    """
+    How far every run moves `feature` off the cost optimum of the same horizon, as a
+    share of the magnitude the optimum holds, so that a sign reads the same where the
+    value lies below zero, as the net emissions of the final horizon do.
+    """
+    reference = optimum(frame)[feature]
+    at = reference.reindex(frame.index.get_level_values("horizon")).to_numpy()
+
+    return (frame[feature] - at) / np.abs(at)

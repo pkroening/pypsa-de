@@ -6,14 +6,16 @@ Write the figures and tables of the report off the frozen results of the study.
 
     pixi run --frozen -e dev python -m scripts.report [name ...]
 
-A figure lands in the report as pgf, its frame as csv beside it, and a pdf preview under
-the results; a table lands as a booktabs tabular, its frame as csv beside it. Without a
-name, every figure and table is written.
+A figure lands in the report's results folder as pgf, a table as a booktabs tabular,
+either with its frame as csv beside it; a pdf preview of a figure goes under the
+results of the study. Without a name, every figure and table is written.
 """
 
 import argparse
 import logging
 from pathlib import Path
+
+from pandas.io.formats.style import Styler
 
 from scripts.report import style
 from scripts.report.data import Results
@@ -23,8 +25,7 @@ from scripts.report.tables import TABLES
 logger = logging.getLogger(__name__)
 
 REPORT: Path = Path(__file__).resolve().parents[4] / "report"
-GRAPHICS: str = "02-graphics/04-results"
-TABLE_DIR: str = "04-tables"
+OUTPUT: str = "02-data/04-results"
 
 
 def main():
@@ -49,8 +50,8 @@ def main():
 
     style.setup()
     results = Results(args.results / "csvs", args.config)
-    graphics = args.report / GRAPHICS
-    tables = args.report / TABLE_DIR
+    output = args.report / OUTPUT
+    output.mkdir(parents=True, exist_ok=True)
     preview = None if args.no_preview else args.results / "report"
 
     for name, draw in FIGURES.items():
@@ -58,19 +59,19 @@ def main():
             continue
         logger.info(f"figure {name}")
         fig, frame = draw(results)
-        style.save(fig, graphics / f"{name}.pgf", preview and preview / f"{name}.pdf")
-        frame.to_csv(graphics / f"{name}.csv")
+        style.save(fig, output / f"{name}.pgf", preview and preview / f"{name}.pdf")
+        frame.to_csv(output / f"{name}.csv")
 
     for name, build in TABLES.items():
         if args.names and name not in args.names:
             continue
         logger.info(f"table {name}")
-        styler = build(results)
-        tables.mkdir(parents=True, exist_ok=True)
-        (tables / f"{name}.tex").write_text(
-            styler.to_latex(hrules=True, multicol_align="c")
-        )
-        styler.data.to_csv(tables / f"{name}.csv")
+        built = build(results)
+        if isinstance(built, Styler):
+            built = built.to_latex(hrules=True, multicol_align="c"), built.data
+        tex, data = built
+        (output / f"{name}.tex").write_text(tex)
+        data.to_csv(output / f"{name}.csv")
 
 
 if __name__ == "__main__":
