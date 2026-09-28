@@ -144,22 +144,22 @@ rule all:
             run=config["run"]["name"],
             **config["scenario"],
         ),
-        expand(
-            RESULTS
-            + "figures/networks/power/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.pdf",
-            run=config["run"]["name"],
-            **scenario_wildcards(),
-        ),
-        lambda w: expand(
-            (
-                RESULTS
-                + "figures/networks/hydrogen/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.pdf"
-                if config_provider("sector", "H2_network")(w)
-                else []
-            ),
-            run=config["run"]["name"],
-            **scenario_wildcards(),
-        ),
+        # expand(
+        #     RESULTS
+        #     + "figures/networks/power/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.pdf",
+        #     run=config["run"]["name"],
+        #     **scenario_wildcards(),
+        # ),
+        # lambda w: expand(
+        #     (
+        #         RESULTS
+        #         + "figures/networks/hydrogen/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}.pdf"
+        #         if config_provider("sector", "H2_network")(w)
+        #         else []
+        #     ),
+        #     run=config["run"]["name"],
+        #     **scenario_wildcards(),
+        # ),
         lambda w: expand(
             (
                 RESULTS
