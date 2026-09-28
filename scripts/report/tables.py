@@ -12,7 +12,7 @@ import numpy as np
 import pandas as pd
 from pandas.io.formats.style import Styler
 
-from scripts.report.data import OPTIMUM, Results, change
+from scripts.report.data import OPTIMUM, Results, change, optimum
 from scripts.report.figures import (
     CAPACITIES,
     COST_OPTIMAL,
@@ -36,10 +36,83 @@ NOTE: str = (
     r"without limiting the targeted feature; " + MISSING + " not solved."
 )
 
+BILLION_EUROS: str = r"\unit{\giga\eur\per\annum}"
+MEGATONNES: str = r"\unit{\mega\tonne\per\annum}"
+TERAWATTHOURS: str = r"\unit{\tera\watthour\per\annum}"
+# The features the objectives target, grouped as in chapter 3, each with its row
+# label, the factor a value is divided by, the unit it is then written in and the
+# decimals it is written with
+REFERENCE_GROUPS: dict[str, list[tuple[str, str, float, str, int]]] = {
+    "Costs": [
+        ("cost", "Total annualized costs", 1e9, BILLION_EUROS, 1),
+        ("capex", "Capital costs", 1e9, BILLION_EUROS, 1),
+        ("opex", "Operational costs", 1e9, BILLION_EUROS, 1),
+    ],
+    "Carbon dioxide emissions": [
+        ("co2_emissions", "Annual emissions", 1e6, MEGATONNES, 0),
+    ],
+    "Land": [
+        ("land", "Claimed land", 1.0, r"\unit{\square\kilo\metre}", 0),
+    ],
+    "Regional inequality (Gini coefficient)": [
+        ("inequality_investment_capita_gini", "Investments", 1.0, "---", 2),
+        ("inequality_onwind_yield_gini", "Onshore wind", 1.0, "---", 2),
+        ("inequality_land_yield_gini", "Land", 1.0, "---", 2),
+    ],
+    "Energy imports": [
+        ("imports_PE_net_carrier", "All carriers", 1e6, TERAWATTHOURS, 0),
+        ("imports_PE_fossil_net_carrier", "Fossil carriers", 1e6, TERAWATTHOURS, 0),
+        ("imports_PE_electricity_net_carrier", "Electricity", 1e6, TERAWATTHOURS, 0),
+    ],
+    "Design flexibility": [
+        ("capac_pv", "PV capacity", 1e3, r"\unit{\giga\watt}", 0),
+        ("capac_wind", "Wind capacity", 1e3, r"\unit{\giga\watt}", 0),
+        ("capac_H2_El", "Electrolysis capacity", 1e3, r"\unit{\giga\watt}", 0),
+        ("capac_turbine", "Turbine capacity", 1e3, r"\unit{\giga\watt}", 0),
+        ("capac_battery", "Battery capacity", 1e3, r"\unit{\giga\watthour}", 0),
+        ("output_pv", "PV generation", 1e6, TERAWATTHOURS, 0),
+        ("output_wind", "Wind generation", 1e6, TERAWATTHOURS, 0),
+    ],
+}
+
 
 def table(func: Callable) -> Callable:
     TABLES[func.__name__] = func
     return func
+
+
+@table
+def reference_features(results: Results) -> tuple[str, pd.DataFrame]:
+    """
+    Every feature a targeted objective moves, as the cost optimum holds it in each
+    investment period: the values the changes of the objective tables are read against.
+    """
+    reference = optimum(results.features("DE"))
+    horizons = results.study.x
+    columns = len(horizons)
+    lines = [
+        rf"\begin{{tabularx}}{{\textwidth}}{{@{{}}Xl{'r' * columns}@{{}}}}",
+        r"\toprule",
+        "Feature & Unit & " + " & ".join(str(h) for h in horizons) + r" \\",
+        r"\midrule",
+    ]
+    rows = {}
+    for i, (group, features) in enumerate(REFERENCE_GROUPS.items()):
+        if i:
+            lines.append(r"\addlinespace")
+        lines.append(
+            rf"\multicolumn{{{2 + columns}}}{{@{{}}l}}{{\underline{{{group}}}}} \\"
+        )
+        for feature, label, factor, unit, decimals in features:
+            values = reference.loc[horizons, feature] / factor
+            rows[(group, label)] = values
+            cells = [label, unit, *(fixed(value, decimals) for value in values)]
+            lines.append(" & ".join(cells) + r" \\")
+    lines += [r"\bottomrule", r"\end{tabularx}"]
+    frame = pd.DataFrame(rows).T
+    frame.index.names = ["group", "feature"]
+
+    return "\n".join(lines) + "\n", frame
 
 
 @table
@@ -162,6 +235,17 @@ def objective_table(
     ]
 
     return "\n".join(lines) + "\n", data
+
+
+def fixed(value: float, decimals: int) -> str:
+    """A value with a fixed number of decimals, a rounded zero without its sign."""
+    if not np.isfinite(value):
+        return MISSING
+    text = f"{value:.{decimals}f}"
+    if float(text) == 0:
+        text = f"{0:.{decimals}f}"
+
+    return rf"\num{{{text}}}"
 
 
 def percent_change(value: float) -> str:
