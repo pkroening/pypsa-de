@@ -21,7 +21,7 @@ CAPACITIES: dict[str, str] = {
     "capac_pv": "PV",
     "capac_wind": "Wind",
     "capac_H2_El": "Electrolysis",
-    "capac_turbine": "Turbines",
+    "capac_turbine": "Gas and hydrogen turbines",
     "capac_battery": "Batteries",
 }
 COST_OPTIMAL: str = "cost optimal"
@@ -105,8 +105,9 @@ COST_GROUPS: dict[str, tuple[str, list[str]]] = {
             "H2 pipeline retrofitted",
         ],
     ),
-    # The technologies of the turbine feature, capac_turbine
-    "turbines": ("OCGT", ["OCGT", "CCGT", "H2 OCGT", "H2 CCGT"]),
+    # The technologies of the turbine feature, capac_turbine, split by fuel
+    "hydrogen turbines": ("H2 OCGT", ["H2 OCGT", "H2 CCGT"]),
+    "gas turbines": ("OCGT", ["OCGT", "CCGT"]),
     "fuel cells": ("H2 Fuel Cell", ["H2 Fuel Cell"]),
     "CHP": ("CHP", ["CHP"]),
     "power grid": (
@@ -319,7 +320,7 @@ def reference_costs(results: Results, kind: str):
     stacked = stacked.loc[:, stacked.max() >= THIN]
     colors = results.tech_colors
 
-    fig, ax = subplots(height=0.65 * TEXT_WIDTH)
+    fig, ax = subplots(height=0.7 * TEXT_WIDTH)
     bottom = np.zeros(len(stacked))
     for group in stacked.columns:
         ax.bar(
