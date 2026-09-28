@@ -13,7 +13,13 @@ import pandas as pd
 
 from scripts.mga.plot import slack_style
 from scripts.report.data import OPTIMUM, Results, envelope, optimum
-from scripts.report.style import TEXT_WIDTH, in_report_unit, slack_tex, subplots
+from scripts.report.style import (
+    TEXT_WIDTH,
+    axis_label,
+    in_report_unit,
+    slack_tex,
+    subplots,
+)
 
 FIGURES: dict[str, Callable] = {}
 
@@ -223,7 +229,7 @@ def capacity_bands(results: Results):
             zorder=3,
         )
         ax.set_title(title)
-        ax.set_ylabel(unit)
+        ax.set_ylabel(axis_label("Capacity", unit))
         ax.set_xticks(study.x)
 
     # The legend takes the last panel, so the one above it carries the years
@@ -271,13 +277,21 @@ def cost_bars(results: Results, slack: str = "0.05"):
             )
             left += frame[group].to_numpy()
         ax.set_title(str(horizon))
-        ax.set_xlabel(r"\unit{\mrd\eur\per\annum}")
         ax.grid(axis="y", visible=False)
     axes[0].set_yticks(y, list(runs.values()))
     axes[0].invert_yaxis()
 
+    # The panels, too narrow to carry the axis label each, share it as the title of the
+    # legend below them, which a label of the figure would overlap
     handles, labels = axes[0].get_legend_handles_labels()
-    fig.legend(handles, labels, loc="outside lower center", ncols=2)
+    fig.legend(
+        handles,
+        labels,
+        loc="outside lower center",
+        ncols=2,
+        title=axis_label("Total annualized costs", r"\unit{\mrd\eur\per\annum}"),
+        title_fontsize="medium",
+    )
 
     drawn.columns = pd.MultiIndex.from_arrays(
         [drawn.columns.map(group_of), drawn.columns], names=["group", "technology"]
@@ -292,7 +306,7 @@ def reference_capex(results: Results):
     Germany's annual capital costs in the cost optimum per investment period, stacked
     by technology group, which sum to the capital costs of `reference_features`.
     """
-    return reference_costs(results, "capital")
+    return reference_costs(results, "capital", "Capital costs")
 
 
 @figure
@@ -302,13 +316,13 @@ def reference_opex(results: Results):
     cost optimum per investment period, stacked by technology group, which sum to the
     operational costs of `reference_features`.
     """
-    return reference_costs(results, "marginal")
+    return reference_costs(results, "marginal", "Operational costs")
 
 
-def reference_costs(results: Results, kind: str):
+def reference_costs(results: Results, kind: str, quantity: str):
     """
-    The costs of `kind` in the cost optimum per investment period, stacked by group;
-    the frame drawn keeps every technology.
+    The costs of `kind` in the cost optimum per investment period, stacked by group and
+    named `quantity` on the axis; the frame drawn keeps every technology.
     """
     costs = optimum(results.costs("DE", kind)) / 1e9
     stacked = by_group(costs)
@@ -333,7 +347,7 @@ def reference_costs(results: Results, kind: str):
         )
         bottom += stacked[group].to_numpy()
     ax.set_xticks(results.study.x)
-    ax.set_ylabel(r"\unit{\mrd\eur\per\annum}")
+    ax.set_ylabel(axis_label(quantity, r"\unit{\mrd\eur\per\annum}"))
     ax.grid(axis="x", visible=False)
 
     # Top to bottom, as the stack reads
