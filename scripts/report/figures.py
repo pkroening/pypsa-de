@@ -31,6 +31,7 @@ CAPACITIES: dict[str, str] = {
     "capac_battery": "Batteries",
 }
 COST_OPTIMAL: str = "cost optimal"
+PERIOD: str = r"Investment period $a$"  # the axis of the horizons, without a unit
 # The objectives of a table, each with the feature it targets and its row label
 FEATURE_OBJECTIVES: dict[str, tuple[str, str]] = {
     "min-capex": ("capex", r"Min.\ capital costs"),
@@ -237,6 +238,8 @@ def capacity_bands(results: Results):
     axes[-1, -1].axis("off")
     axes[-1, -1].legend(handles, labels, loc="center")
     axes[-2, -1].tick_params(labelbottom=True)
+    for ax in (axes[-1, 0], axes[-2, -1]):
+        ax.set_xlabel(PERIOD)
 
     return fig, pd.concat(drawn).set_index(["feature", "slack"], append=True)
 
@@ -289,7 +292,9 @@ def cost_bars(results: Results, slack: str = "0.05"):
         labels,
         loc="outside lower center",
         ncols=2,
-        title=axis_label("Total annualized costs", r"\unit{\mrd\eur\per\annum}"),
+        title=axis_label(
+            r"Total annualized costs $\text{TAC}_a$", r"\unit{\mrd\eur\per\annum}"
+        ),
         title_fontsize="medium",
     )
 
@@ -306,7 +311,7 @@ def reference_capex(results: Results):
     Germany's annual capital costs in the cost optimum per investment period, stacked
     by technology group, which sum to the capital costs of `reference_features`.
     """
-    return reference_costs(results, "capital", "Capital costs")
+    return reference_costs(results, "capital", r"Annualized capital costs $C_a$")
 
 
 @figure
@@ -316,7 +321,7 @@ def reference_opex(results: Results):
     cost optimum per investment period, stacked by technology group, which sum to the
     operational costs of `reference_features`.
     """
-    return reference_costs(results, "marginal", "Operational costs")
+    return reference_costs(results, "marginal", r"Annual operational costs $O_a$")
 
 
 def reference_costs(results: Results, kind: str, quantity: str):
@@ -347,6 +352,7 @@ def reference_costs(results: Results, kind: str, quantity: str):
         )
         bottom += stacked[group].to_numpy()
     ax.set_xticks(results.study.x)
+    ax.set_xlabel(PERIOD)
     ax.set_ylabel(axis_label(quantity, r"\unit{\mrd\eur\per\annum}"))
     ax.grid(axis="x", visible=False)
 
