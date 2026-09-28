@@ -176,7 +176,9 @@ COST_GROUPS: dict[str, tuple[str, list[str]]] = {
 }
 OTHER: str = "other"
 OTHER_COLOR: str = "#999999"
-THIN: float = 0.1  # Mrd. EUR/a, a group that never reaches it draws no visible bar
+# A group whose bars stay below this share of the tallest stack, about a point of the
+# axis, cannot be read
+THIN: float = 0.004
 LEGEND_WIDTH: int = 32  # characters of a group's legend entry before it breaks
 COST_GROUP: dict[str, str] = {
     technology: group
@@ -341,12 +343,13 @@ def reference_costs(results: Results, kind: str, quantity: str):
     """
     costs = optimum(results.costs("DE", kind)) / 1e9
     stacked = by_group(costs)
-    # A group too thin to see joins the rest, so the legend names only what shows; the
-    # stack keeps its sum but for a rest that stays too thin to show itself
-    thin = stacked.columns[(stacked.max() < THIN) & (stacked.columns != OTHER)]
+    # A group too thin to read joins the rest, so the legend names only what shows and
+    # the stack keeps its sum
+    tallest = stacked.sum(axis="columns").max()
+    thin = stacked.columns[(stacked.max() < THIN * tallest) & (stacked.columns != OTHER)]
     stacked[OTHER] += stacked[thin].sum(axis="columns")
     stacked = stacked.drop(columns=thin)
-    stacked = stacked.loc[:, stacked.max() >= THIN]
+    stacked = stacked.loc[:, (stacked != 0).any()]
     colors = results.tech_colors
 
     fig, ax = subplots(height=0.7 * TEXT_WIDTH)
