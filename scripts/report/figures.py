@@ -81,13 +81,16 @@ FLEXIBILITY_OBJECTIVES: dict[str, tuple[str, str]] = {
 # The technologies of the cost summary, see `rename_techs`, folded into what a page
 # holds, each group coloured after the carrier it names first
 COST_GROUPS: dict[str, tuple[str, list[str]]] = {
+    # Run-of-river, reservoirs and pumped hydro storage, see `rename_techs`; at the
+    # bottom of a stack, since it stays the same over the pathway
+    "hydroelectricity": ("hydroelectricity", ["hydroelectricity"]),
     "PV": ("solar", ["solar PV", "solar rooftop", "solar-hsat"]),
     "onshore wind": ("onshore wind", ["onshore wind"]),
     "offshore wind": (
         "offshore wind",
         ["offshore wind", "offshore wind (AC)", "offshore wind (DC)"],
     ),
-    "biomass and hydro": (
+    "biomass": (
         "biomass",
         [
             "solid biomass",
@@ -98,7 +101,6 @@ COST_GROUPS: dict[str, tuple[str, list[str]]] = {
             "unsustainable biogas",
             "solid biomass for industry",
             "solid biomass for industry CC",
-            "hydroelectricity",
         ],
     ),
     "batteries": ("battery storage", ["battery storage"]),
