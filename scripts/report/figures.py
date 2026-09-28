@@ -18,7 +18,7 @@ from scripts.report.style import TEXT_WIDTH, in_report_unit, slack_tex, subplots
 FIGURES: dict[str, Callable] = {}
 
 CAPACITIES: dict[str, str] = {
-    "capac_pv": "Solar PV",
+    "capac_pv": "PV",
     "capac_wind": "Wind",
     "capac_H2_El": "Electrolysis",
     "capac_turbine": "Turbines",
@@ -74,7 +74,7 @@ FLEXIBILITY_OBJECTIVES: dict[str, tuple[str, str]] = {
 # The technologies of the cost summary, see `rename_techs`, folded into what a page
 # holds, each group coloured after the carrier it names first
 COST_GROUPS: dict[str, tuple[str, list[str]]] = {
-    "solar": ("solar", ["solar PV", "solar rooftop", "solar-hsat"]),
+    "PV": ("solar", ["solar PV", "solar rooftop", "solar-hsat"]),
     "onshore wind": ("onshore wind", ["onshore wind"]),
     "offshore wind": (
         "offshore wind",
