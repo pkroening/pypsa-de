@@ -159,7 +159,13 @@ COST_GROUPS: dict[str, tuple[str, list[str]]] = {
     ),
     "carbon capture and storage": (
         "DAC",
-        ["DAC", "CO2 sequestration", "co2 sequestered", "process emissions CC"],
+        [
+            "DAC",
+            "CO2 sequestration",
+            "co2 sequestered",
+            "process emissions CC",
+            "gas for industry CC",
+        ],
     ),
     # The power plants in the capital costs, their fuel in the operational ones
     "coal and lignite": ("coal", ["coal", "lignite"]),
