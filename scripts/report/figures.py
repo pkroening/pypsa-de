@@ -150,9 +150,10 @@ COST_GROUPS: dict[str, tuple[str, list[str]]] = {
         "DAC",
         ["DAC", "CO2 sequestration", "co2 sequestered", "process emissions CC"],
     ),
+    # Coloured after coal, since gas shares the orange of the gas boilers
     "fossil fuels": (
-        "gas",
-        ["gas", "gas primary", "oil", "oil primary", "coal", "lignite", "uranium"],
+        "coal",
+        ["coal", "lignite", "gas", "gas primary", "oil", "oil primary", "uranium"],
     ),
 }
 OTHER: str = "other"
