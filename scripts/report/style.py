@@ -29,6 +29,7 @@ PREAMBLE = r"""
 \DeclareSIUnit{\watthour}{Wh}
 \DeclareSIUnit{\eur}{\text{\euro}}
 \DeclareSIUnit{\annum}{a}
+\DeclareSIUnit{\mrd}{Mrd.}
 \usepackage[version=3]{mhchem}
 """
 
@@ -36,7 +37,7 @@ PREAMBLE = r"""
 UNITS: dict[str, tuple[float, str]] = {
     "MW": (1e3, r"\unit{\giga\watt}"),
     "MWh": (1e3, r"\unit{\giga\watthour}"),
-    "EUR": (1e9, r"\unit{\giga\eur}"),
+    "EUR": (1e9, r"\unit{\mrd\eur}"),
 }
 
 

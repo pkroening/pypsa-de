@@ -253,7 +253,7 @@ def cost_bars(results: Results, slack: str = "0.05"):
             )
             left += frame[group].to_numpy()
         ax.set_title(str(horizon))
-        ax.set_xlabel(r"\unit{\giga\eur\per\annum}")
+        ax.set_xlabel(r"\unit{\mrd\eur\per\annum}")
         ax.grid(axis="y", visible=False)
     axes[0].set_yticks(y, list(runs.values()))
     axes[0].invert_yaxis()

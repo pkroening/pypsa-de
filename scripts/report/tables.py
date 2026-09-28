@@ -36,7 +36,7 @@ NOTE: str = (
     r"without limiting the targeted feature; " + MISSING + " not solved."
 )
 
-BILLION_EUROS: str = r"\unit{\giga\eur\per\annum}"
+BILLION_EUROS: str = r"\unit{\mrd\eur\per\annum}"
 MEGATONNES: str = r"\unit{\mega\tonne\per\annum}"
 TERAWATTHOURS: str = r"\unit{\tera\watthour\per\annum}"
 # The features the objectives target, grouped as in chapter 3, each with its row
