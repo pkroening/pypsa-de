@@ -124,9 +124,11 @@ COST_GROUPS: dict[str, tuple[str, list[str]]] = {
         ["transmission lines", "electricity distribution grid"],
     ),
     "heat pumps": ("heat pump", ["air heat pump", "ground heat pump"]),
+    # Coloured after the heat vents, since the gas boilers share the orange of gas
     "other heating (boilers, resistive heaters, heat storage)": (
-        "gas boiler",
+        "heat vent",
         [
+            "heat vent",
             "gas boiler",
             "oil boiler",
             "resistive heater",
@@ -135,7 +137,6 @@ COST_GROUPS: dict[str, tuple[str, list[str]]] = {
             "water pits",
             "water pits charger",
             "water pits discharger",
-            "heat vent",
         ],
     ),
     "synthetic fuels": (
@@ -160,11 +161,12 @@ COST_GROUPS: dict[str, tuple[str, list[str]]] = {
         "DAC",
         ["DAC", "CO2 sequestration", "co2 sequestered", "process emissions CC"],
     ),
-    # Coloured after coal, since gas shares the orange of the gas boilers
-    "fossil fuels": (
-        "coal",
-        ["coal", "lignite", "gas", "gas primary", "oil", "oil primary", "uranium"],
-    ),
+    # The power plants in the capital costs, their fuel in the operational ones
+    "coal and lignite": ("coal", ["coal", "lignite"]),
+    # The fuels bought at German nodes; the gas and oil stores go to the rest. Oil sits
+    # between the greys of coal and of the rest
+    "oil": ("oil", ["oil primary"]),
+    "natural gas": ("gas", ["gas primary"]),
 }
 OTHER: str = "other"
 OTHER_COLOR: str = "#999999"
@@ -265,7 +267,7 @@ def cost_bars(results: Results, slack: str = "0.05"):
     stacked = by_group(drawn)
 
     fig, axes = subplots(
-        height=0.95 * TEXT_WIDTH, ncols=len(horizons), sharex=True, sharey=True
+        height=1.1 * TEXT_WIDTH, ncols=len(horizons), sharex=True, sharey=True
     )
     y = np.arange(len(runs))
     for ax, horizon in zip(axes, horizons):
