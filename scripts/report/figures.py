@@ -291,14 +291,32 @@ def reference_capex(results: Results):
     Germany's annual capital costs in the cost optimum per investment period, stacked
     by technology group, which sum to the capital costs of `reference_features`.
     """
-    capex = optimum(results.costs("DE", "capital")) / 1e9
-    stacked = by_group(capex)
-    # A group too thin to see joins the rest, so the legend names only what shows and
-    # the stack keeps its sum
+    return reference_costs(results, "capital")
+
+
+@figure
+def reference_opex(results: Results):
+    """
+    Germany's annual operational costs, the marginal costs of the cost summary, in the
+    cost optimum per investment period, stacked by technology group, which sum to the
+    operational costs of `reference_features`.
+    """
+    return reference_costs(results, "marginal")
+
+
+def reference_costs(results: Results, kind: str):
+    """
+    The costs of `kind` in the cost optimum per investment period, stacked by group;
+    the frame drawn keeps every technology.
+    """
+    costs = optimum(results.costs("DE", kind)) / 1e9
+    stacked = by_group(costs)
+    # A group too thin to see joins the rest, so the legend names only what shows; the
+    # stack keeps its sum but for a rest that stays too thin to show itself
     thin = stacked.columns[(stacked.max() < THIN) & (stacked.columns != OTHER)]
     stacked[OTHER] += stacked[thin].sum(axis="columns")
     stacked = stacked.drop(columns=thin)
-    stacked = stacked.loc[:, (stacked != 0).any()]
+    stacked = stacked.loc[:, stacked.max() >= THIN]
     colors = results.tech_colors
 
     fig, ax = subplots(height=0.65 * TEXT_WIDTH)
@@ -321,7 +339,7 @@ def reference_capex(results: Results):
     handles, labels = ax.get_legend_handles_labels()
     fig.legend(handles[::-1], labels[::-1], loc="outside right upper")
 
-    drawn = capex.T[(capex != 0).any()]
+    drawn = costs.T[(costs != 0).any()]
     drawn.index = pd.MultiIndex.from_arrays(
         [drawn.index.map(group_of), drawn.index], names=["group", "technology"]
     )
