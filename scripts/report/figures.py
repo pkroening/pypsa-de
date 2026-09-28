@@ -5,6 +5,7 @@
 The figures of the report, one function each, returning the figure and the frame drawn.
 """
 
+import textwrap
 from collections.abc import Callable
 
 import numpy as np
@@ -113,7 +114,7 @@ COST_GROUPS: dict[str, tuple[str, list[str]]] = {
         ["transmission lines", "electricity distribution grid"],
     ),
     "heat pumps": ("heat pump", ["air heat pump", "ground heat pump"]),
-    "other heating": (
+    "other heating (boilers, resistive heaters, heat storage)": (
         "gas boiler",
         [
             "gas boiler",
@@ -158,6 +159,7 @@ COST_GROUPS: dict[str, tuple[str, list[str]]] = {
 OTHER: str = "other"
 OTHER_COLOR: str = "#999999"
 THIN: float = 0.1  # Mrd. EUR/a, a group that never reaches it draws no visible bar
+LEGEND_WIDTH: int = 32  # characters of a group's legend entry before it breaks
 COST_GROUP: dict[str, str] = {
     technology: group
     for group, (_, technologies) in COST_GROUPS.items()
@@ -264,7 +266,7 @@ def cost_bars(results: Results, slack: str = "0.05"):
                 left=left,
                 height=0.75,
                 color=group_color(group, colors),
-                label=group,
+                label=textwrap.fill(group, LEGEND_WIDTH),
             )
             left += frame[group].to_numpy()
         ax.set_title(str(horizon))
@@ -299,7 +301,7 @@ def reference_capex(results: Results):
     stacked = stacked.loc[:, (stacked != 0).any()]
     colors = results.tech_colors
 
-    fig, ax = subplots(height=0.6 * TEXT_WIDTH)
+    fig, ax = subplots(height=0.65 * TEXT_WIDTH)
     bottom = np.zeros(len(stacked))
     for group in stacked.columns:
         ax.bar(
@@ -308,7 +310,7 @@ def reference_capex(results: Results):
             bottom=bottom,
             width=3,
             color=group_color(group, colors),
-            label=group,
+            label=textwrap.fill(group, LEGEND_WIDTH),
         )
         bottom += stacked[group].to_numpy()
     ax.set_xticks(results.study.x)
