@@ -6,9 +6,9 @@ Write the figures and tables of the report off the frozen results of the study.
 
     pixi run --frozen -e dev python -m scripts.report [name ...]
 
-A figure lands in the report's results folder as pgf, a table as a booktabs tabular,
-either with its frame as csv beside it; a pdf preview of a figure goes under the
-results of the study. Without a name, every figure and table is written.
+A figure lands in the report's results folder as pgf with a png beside it, a table as
+a booktabs tabular, either with its frame as csv beside it; a pdf preview of a figure
+goes under the results of the study. Without a name, every figure and table is written.
 """
 
 import argparse

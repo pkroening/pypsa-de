@@ -13,6 +13,7 @@ import matplotlib.pyplot as plt
 
 TEXT_WIDTH: float = 422.52347 / 72.27  # \textwidth of thesis.tex, in inches
 GOLDEN: float = (1 + 5**0.5) / 2
+PNG_DPI: int = 200  # of the png beside a pgf, a look without building the thesis
 SMALL_SIZE: float = 10.95  # \small of the 12pt class, the caption size
 FOOTNOTE_SIZE: float = 10.0
 
@@ -73,6 +74,7 @@ def subplots(width: float = 1.0, height: float | None = None, **kwargs):
 def save(fig, path: Path, preview: Path | None = None):
     path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(path, backend="pgf")
+    fig.savefig(path.with_suffix(".png"), backend="pgf", dpi=PNG_DPI)
     if preview is not None:
         preview.parent.mkdir(parents=True, exist_ok=True)
         fig.savefig(preview, backend="pgf")
