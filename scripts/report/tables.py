@@ -56,7 +56,7 @@ REFERENCE_GROUPS: dict[str, list[tuple[str, str, float, str, int]]] = {
     "Land use": [
         ("land", "Claimed land", 1.0, r"\unit{\square\kilo\metre}", 0),
     ],
-    "Regional inequality (Gini coefficient)": [
+    "Regional inequality": [
         ("inequality_investment_capita_gini", "Investments", 1.0, "---", 2),
         ("inequality_onwind_yield_gini", "Onshore wind", 1.0, "---", 2),
         ("inequality_land_yield_gini", "Land use", 1.0, "---", 2),
@@ -65,6 +65,9 @@ REFERENCE_GROUPS: dict[str, list[tuple[str, str, float, str, int]]] = {
         ("imports_PE_net_carrier", "All carriers", 1e6, TERAWATTHOURS, 0),
         ("imports_PE_fossil_net_carrier", "Fossil carriers", 1e6, TERAWATTHOURS, 0),
         ("imports_PE_electricity_net_carrier", "Electricity", 1e6, TERAWATTHOURS, 0),
+        # No objective targets them; hydrogen, methanol, and renewable gas and oil,
+        # which holds biomethane besides synthetic methane
+        ("imports_PE_synfuel_net_carrier", "Non-fossil fuels", 1e6, TERAWATTHOURS, 0),
     ],
     # Named as the panels of `capacity_bands`
     "Capacities": [
@@ -75,6 +78,8 @@ REFERENCE_GROUPS: dict[str, list[tuple[str, str, float, str, int]]] = {
         ("capac_battery", CAPACITIES["capac_battery"], 1e3, GIGAWATTHOURS, 0),
     ],
 }
+# The measure a group's dimensionless rows share, in the unit column of its title row
+GROUP_UNITS: dict[str, str] = {"Regional inequality": "Gini"}
 
 
 def table(func: Callable) -> Callable:
@@ -85,10 +90,19 @@ def table(func: Callable) -> Callable:
 @table
 def reference_features(results: Results) -> tuple[str, pd.DataFrame]:
     """
-    Every feature a targeted objective moves, as the cost optimum holds it in each
-    investment period: the values the changes of the objective tables are read against.
+    Every feature a targeted objective moves, and the imports of non-fossil fuels, as
+    the cost optimum holds them in each investment period: the values the changes of
+    the objective tables are read against.
     """
-    reference = optimum(results.features("DE"))
+    reference = optimum(results.features("DE")).copy()
+    # A feature the postprocessing left out is measured on the networks of the optimum
+    for rows in REFERENCE_GROUPS.values():
+        for feature, *_ in rows:
+            if feature not in reference:
+                reference[feature] = [
+                    results.measured_on_optimum(feature, horizon)
+                    for horizon in reference.index
+                ]
     horizons = results.study.x
     columns = len(horizons)
     lines = [
@@ -101,9 +115,12 @@ def reference_features(results: Results) -> tuple[str, pd.DataFrame]:
     for i, (group, features) in enumerate(REFERENCE_GROUPS.items()):
         if i:
             lines.append(r"\addlinespace")
-        lines.append(
-            rf"\multicolumn{{{2 + columns}}}{{@{{}}l}}{{\underline{{{group}}}}} \\"
-        )
+        if group in GROUP_UNITS:
+            lines.append(rf"\underline{{{group}}} & {GROUP_UNITS[group]} \\")
+        else:
+            lines.append(
+                rf"\multicolumn{{{2 + columns}}}{{@{{}}l}}{{\underline{{{group}}}}} \\"
+            )
         for feature, label, factor, unit, decimals in features:
             values = reference.loc[horizons, feature] / factor
             rows[(group, label)] = values

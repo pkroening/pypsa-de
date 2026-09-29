@@ -17,6 +17,7 @@ import yaml
 
 from scripts._helpers import rename_techs
 from scripts.make_global_summary import LEVELS
+from scripts.mga.registry import evaluate_weighted_feature
 from scripts.mga.study import Study, clean_columns, read_features
 from scripts.mga.units import feature_units
 from scripts.regional.split import select_country
@@ -101,6 +102,23 @@ class Results:
         at = balance.index.get_level_values("bus_carrier").isin(ELECTRICITY)
 
         return balance[at].groupby(["component", "carrier"]).sum().T
+
+    @cache
+    def measured_on_optimum(
+        self, feature: str, horizon: int, region: str = "DE"
+    ) -> float:
+        """
+        A weighted feature the postprocessing left out, measured on the cost optimum of
+        `horizon` the way `evaluate_features` measures the others, off the feature
+        weights the optimum dumped.
+        """
+        dumped = next((self.csvs.parent / "configs").glob("*_all_years.yaml"))
+        with open(dumped) as file:
+            features = yaml.safe_load(file)["mga"]["features"]
+        path = next((self.csvs.parent / "networks").glob(f"base_s_*_{horizon}.nc"))
+        network = pypsa.Network(path)
+
+        return evaluate_weighted_feature(network, features, feature, region, {})
 
     @property
     def tech_colors(self) -> dict[str, str]:
