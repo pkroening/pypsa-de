@@ -88,8 +88,8 @@ def in_report_unit(unit: str | None) -> tuple[float, str]:
 
 
 def axis_label(quantity: str, unit: str) -> str:
-    """The label of an axis as the thesis writes it, "Quantity / [unit]"."""
-    return f"{quantity} / [{unit}]"
+    """The label of an axis as the thesis writes it, "Quantity / unit"."""
+    return f"{quantity} / {unit}"
 
 
 def slack_percent(slack: str) -> str:
