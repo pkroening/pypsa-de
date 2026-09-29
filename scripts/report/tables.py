@@ -39,6 +39,8 @@ NOTE: str = (
 BILLION_EUROS: str = r"\unit{\mrd\eur\per\annum}"
 MEGATONNES: str = r"\unit{\mega\tonne\per\annum}"
 TERAWATTHOURS: str = r"\unit{\tera\watthour\per\annum}"
+GIGAWATTS: str = r"\unit{\giga\watt}"
+GIGAWATTHOURS: str = r"\unit{\giga\watthour}"
 # The features the objectives target, grouped as in chapter 3, each with its row
 # label, the factor a value is divided by, the unit it is then written in and the
 # decimals it is written with
@@ -64,14 +66,13 @@ REFERENCE_GROUPS: dict[str, list[tuple[str, str, float, str, int]]] = {
         ("imports_PE_fossil_net_carrier", "Fossil carriers", 1e6, TERAWATTHOURS, 0),
         ("imports_PE_electricity_net_carrier", "Electricity", 1e6, TERAWATTHOURS, 0),
     ],
-    "Design flexibility": [
-        ("capac_pv", "PV capacity", 1e3, r"\unit{\giga\watt}", 0),
-        ("capac_wind", "Wind capacity", 1e3, r"\unit{\giga\watt}", 0),
-        ("capac_H2_El", "Electrolysis capacity", 1e3, r"\unit{\giga\watt}", 0),
-        ("capac_turbine", "Turbine capacity", 1e3, r"\unit{\giga\watt}", 0),
-        ("capac_battery", "Battery capacity", 1e3, r"\unit{\giga\watthour}", 0),
-        ("output_pv", "PV generation", 1e6, TERAWATTHOURS, 0),
-        ("output_wind", "Wind generation", 1e6, TERAWATTHOURS, 0),
+    # Named as the panels of `capacity_bands`
+    "Capacities": [
+        ("capac_pv", CAPACITIES["capac_pv"], 1e3, GIGAWATTS, 0),
+        ("capac_wind", CAPACITIES["capac_wind"], 1e3, GIGAWATTS, 0),
+        ("capac_H2_El", CAPACITIES["capac_H2_El"], 1e3, GIGAWATTS, 0),
+        ("capac_turbine", CAPACITIES["capac_turbine"], 1e3, GIGAWATTS, 0),
+        ("capac_battery", CAPACITIES["capac_battery"], 1e3, GIGAWATTHOURS, 0),
     ],
 }
 
