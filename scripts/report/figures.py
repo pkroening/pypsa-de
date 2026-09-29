@@ -85,7 +85,7 @@ FLEXIBILITY_OBJECTIVES: dict[str, tuple[str, str]] = {
 # The technologies of the cost summary, see `rename_techs`, folded into what a page
 # holds, each group coloured after the carrier it names first. A stack holds them in
 # this order from the bottom: the groups that grow over the pathway, those that
-# decline, and carbon capture and storage on top
+# decline, and synthetic fuels and carbon capture and storage on top
 COST_GROUPS: dict[str, tuple[str, list[str]]] = {
     # Run-of-river, reservoirs and pumped hydro storage, see `rename_techs`; at the
     # bottom of a stack, since it stays the same over the pathway
@@ -117,24 +117,6 @@ COST_GROUPS: dict[str, tuple[str, list[str]]] = {
         ["transmission lines", "electricity distribution grid"],
     ),
     "heat pumps": ("heat pump", ["air heat pump", "ground heat pump"]),
-    "synthetic fuels": (
-        "Fischer-Tropsch",
-        [
-            "Fischer-Tropsch",
-            "methanolisation",
-            "methanol",
-            "methanation",
-            "Haber-Bosch",
-            "SMR",
-            "SMR CC",
-            "ammonia cracker",
-            "ammonia store",
-            "biomass to liquid",
-            "biomass to liquid CC",
-            "renewable gas",
-            "renewable oil",
-        ],
-    ),
     # What declines over the pathway
     "CHP": ("CHP", ["CHP"]),
     "biomass": (
@@ -167,11 +149,29 @@ COST_GROUPS: dict[str, tuple[str, list[str]]] = {
     ),
     # The power plants in the capital costs, their fuel in the operational ones
     "coal and lignite": ("coal", ["coal", "lignite"]),
-    # The fuels bought at German nodes; the gas and oil stores go to the rest. Oil sits
-    # between the greys of coal and of the rest
-    "oil": ("oil", ["oil primary"]),
+    # The fuels bought at German nodes, gas below oil and away from the red of carbon
+    # capture; the gas and oil stores go to the rest
     "natural gas": ("gas", ["gas primary"]),
-    # On top, since it grows while the groups below it decline
+    "oil": ("oil", ["oil primary"]),
+    # On top, since they grow while the groups below them decline
+    "synthetic fuels": (
+        "Fischer-Tropsch",
+        [
+            "Fischer-Tropsch",
+            "methanolisation",
+            "methanol",
+            "methanation",
+            "Haber-Bosch",
+            "SMR",
+            "SMR CC",
+            "ammonia cracker",
+            "ammonia store",
+            "biomass to liquid",
+            "biomass to liquid CC",
+            "renewable gas",
+            "renewable oil",
+        ],
+    ),
     "carbon capture and storage": (
         "DAC",
         [

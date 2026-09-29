@@ -106,7 +106,7 @@ def balance_map_paths(kind, w):
 
     return expand(
         RESULTS
-        + f"figures/balances/maps/{kind}/wildcards-{{clusters}}_{{opts}}_{{sector_opts}}_{{planning_horizons}}{{mga}}_{{carrier}}"
+        + f"figures/balances/maps/{kind}/wildcards-{{clusters}}_{{opts}}_{{sector_opts}}_{{planning_horizons}}_{{carrier}}"
         f".{'pdf' if kind == 'static' else 'html'}",
         **scenario_wildcards(),
         run=config["run"]["name"],
