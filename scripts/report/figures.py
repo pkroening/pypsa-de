@@ -83,32 +83,25 @@ FLEXIBILITY_OBJECTIVES: dict[str, tuple[str, str]] = {
 }
 
 # The technologies of the cost summary, see `rename_techs`, folded into what a page
-# holds, each group coloured after the carrier it names first
+# holds, each group coloured after the carrier it names first. A stack holds them in
+# this order from the bottom: the groups that grow over the pathway, those that
+# decline, and carbon capture and storage on top
 COST_GROUPS: dict[str, tuple[str, list[str]]] = {
     # Run-of-river, reservoirs and pumped hydro storage, see `rename_techs`; at the
     # bottom of a stack, since it stays the same over the pathway
     "hydroelectricity": ("hydroelectricity", ["hydroelectricity"]),
+    # The technologies of the design-flexibility features first
     "PV": ("solar", ["solar PV", "solar rooftop", "solar-hsat"]),
     "onshore wind": ("onshore wind", ["onshore wind"]),
     "offshore wind": (
         "offshore wind",
         ["offshore wind", "offshore wind (AC)", "offshore wind (DC)"],
     ),
-    "biomass": (
-        "biomass",
-        [
-            "solid biomass",
-            "biogas",
-            "biomass boiler",
-            "unsustainable solid biomass",
-            "unsustainable bioliquids",
-            "unsustainable biogas",
-            "solid biomass for industry",
-            "solid biomass for industry CC",
-        ],
-    ),
     "batteries": ("battery storage", ["battery storage"]),
     "electrolysis": ("H2 Electrolysis", ["H2 Electrolysis"]),
+    # The technologies of the turbine feature, capac_turbine, split by fuel
+    "hydrogen turbines": ("H2 OCGT", ["H2 OCGT", "H2 CCGT"]),
+    "gas turbines": ("OCGT", ["OCGT", "CCGT"]),
     "hydrogen storage and pipelines": (
         "H2 Store",
         [
@@ -118,31 +111,12 @@ COST_GROUPS: dict[str, tuple[str, list[str]]] = {
             "H2 pipeline retrofitted",
         ],
     ),
-    # The technologies of the turbine feature, capac_turbine, split by fuel
-    "hydrogen turbines": ("H2 OCGT", ["H2 OCGT", "H2 CCGT"]),
-    "gas turbines": ("OCGT", ["OCGT", "CCGT"]),
     "fuel cells": ("H2 Fuel Cell", ["H2 Fuel Cell"]),
-    "CHP": ("CHP", ["CHP"]),
     "power grid": (
         "transmission lines",
         ["transmission lines", "electricity distribution grid"],
     ),
     "heat pumps": ("heat pump", ["air heat pump", "ground heat pump"]),
-    # Coloured after the heat vents, since the gas boilers share the orange of gas
-    "other heating (boilers, resistive heaters, heat storage)": (
-        "heat vent",
-        [
-            "heat vent",
-            "gas boiler",
-            "oil boiler",
-            "resistive heater",
-            "solar thermal",
-            "hot water storage",
-            "water pits",
-            "water pits charger",
-            "water pits discharger",
-        ],
-    ),
     "synthetic fuels": (
         "Fischer-Tropsch",
         [
@@ -161,6 +135,43 @@ COST_GROUPS: dict[str, tuple[str, list[str]]] = {
             "renewable oil",
         ],
     ),
+    # What declines over the pathway
+    "CHP": ("CHP", ["CHP"]),
+    "biomass": (
+        "biomass",
+        [
+            "solid biomass",
+            "biogas",
+            "biomass boiler",
+            "unsustainable solid biomass",
+            "unsustainable bioliquids",
+            "unsustainable biogas",
+            "solid biomass for industry",
+            "solid biomass for industry CC",
+        ],
+    ),
+    # Coloured after the heat vents, since the gas boilers share the orange of gas
+    "other heating (boilers, resistive heaters, heat storage)": (
+        "heat vent",
+        [
+            "heat vent",
+            "gas boiler",
+            "oil boiler",
+            "resistive heater",
+            "solar thermal",
+            "hot water storage",
+            "water pits",
+            "water pits charger",
+            "water pits discharger",
+        ],
+    ),
+    # The power plants in the capital costs, their fuel in the operational ones
+    "coal and lignite": ("coal", ["coal", "lignite"]),
+    # The fuels bought at German nodes; the gas and oil stores go to the rest. Oil sits
+    # between the greys of coal and of the rest
+    "oil": ("oil", ["oil primary"]),
+    "natural gas": ("gas", ["gas primary"]),
+    # On top, since it grows while the groups below it decline
     "carbon capture and storage": (
         "DAC",
         [
@@ -171,12 +182,6 @@ COST_GROUPS: dict[str, tuple[str, list[str]]] = {
             "gas for industry CC",
         ],
     ),
-    # The power plants in the capital costs, their fuel in the operational ones
-    "coal and lignite": ("coal", ["coal", "lignite"]),
-    # The fuels bought at German nodes; the gas and oil stores go to the rest. Oil sits
-    # between the greys of coal and of the rest
-    "oil": ("oil", ["oil primary"]),
-    "natural gas": ("gas", ["gas primary"]),
 }
 OTHER: str = "other"
 OTHER_COLOR: str = "#999999"
@@ -386,9 +391,12 @@ def reference_costs(results: Results, kind: str, quantity: str):
     costs = optimum(results.costs("DE", kind)) / 1e9
     stacked = by_group(costs)
     # A group too thin to read joins the rest, so the legend names only what shows and
-    # the stack keeps its sum
+    # the stack keeps its sum; up to about two points, a slice between two others reads
+    # as a line
     tallest = stacked.sum(axis="columns").max()
-    thin = stacked.columns[(stacked.max() < THIN * tallest) & (stacked.columns != OTHER)]
+    thin = stacked.columns[
+        (stacked.max() < 2 * THIN * tallest) & (stacked.columns != OTHER)
+    ]
     stacked[OTHER] += stacked[thin].sum(axis="columns")
     stacked = stacked.drop(columns=thin)
     stacked = stacked.loc[:, (stacked != 0).any()]
