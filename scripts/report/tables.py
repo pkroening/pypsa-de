@@ -41,10 +41,11 @@ MEGATONNES: str = r"\unit{\mega\tonne\per\annum}"
 TERAWATTHOURS: str = r"\unit{\tera\watthour\per\annum}"
 GIGAWATTS: str = r"\unit{\giga\watt}"
 GIGAWATTHOURS: str = r"\unit{\giga\watthour}"
-# The features the objectives target, grouped as in chapter 3, each with its row
-# label, its symbol in chapter 3 (none for the imports, which chapter 3 names without
-# one), the factor a value is divided by, the unit it is then written in and the
-# decimals it is written with
+# The features the objectives target, grouped as in chapter 3 but with the emissions
+# and the land use together as environmental impacts, each with its row label, its
+# symbol in chapter 3 (none for the imports, which chapter 3 names without one), the
+# factor a value is divided by, the unit it is then written in and the decimals it is
+# written with
 NO_SYMBOL: str = "---"
 GINI: str = r"\(\varPhi_{\text{ineq},\text{DE},a}\)"
 GENERATORS: str = r"\(\tilde{G}_{a,\text{DE}}\)"
@@ -62,17 +63,15 @@ REFERENCE_GROUPS: dict[str, list[tuple[str, str, str, float, str, int]]] = {
         ("capex", "Capital costs", r"\(C_{a,\text{DE}}\)", 1e9, BILLION_EUROS, 1),
         ("opex", "Operational costs", r"\(O_{a,\text{DE}}\)", 1e9, BILLION_EUROS, 1),
     ],
-    "Carbon dioxide emissions": [
+    "Environmental impacts": [
         (
             "co2_emissions",
-            "Annual emissions",
+            "Carbon dioxide emissions",
             r"\(M_{\ce{CO2},a,\text{DE}}\)",
             1e6,
             MEGATONNES,
             0,
         ),
-    ],
-    "Land use": [
         (
             "land",
             "Claimed land",
