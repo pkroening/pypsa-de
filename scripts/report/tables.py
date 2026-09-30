@@ -42,44 +42,101 @@ TERAWATTHOURS: str = r"\unit{\tera\watthour\per\annum}"
 GIGAWATTS: str = r"\unit{\giga\watt}"
 GIGAWATTHOURS: str = r"\unit{\giga\watthour}"
 # The features the objectives target, grouped as in chapter 3, each with its row
-# label, the factor a value is divided by, the unit it is then written in and the
-# decimals it is written with
-REFERENCE_GROUPS: dict[str, list[tuple[str, str, float, str, int]]] = {
+# label, its symbol in chapter 3 (none for the imports and capacities, which chapter 3
+# names without one), the factor a value is divided by, the unit it is then written in
+# and the decimals it is written with
+NO_SYMBOL: str = "---"
+GINI: str = r"\(\varPhi_{\text{ineq},\text{DE},a}\)"
+REFERENCE_GROUPS: dict[str, list[tuple[str, str, str, float, str, int]]] = {
     "Costs": [
-        ("cost", "Total annualized costs", 1e9, BILLION_EUROS, 1),
-        ("capex", "Capital costs", 1e9, BILLION_EUROS, 1),
-        ("opex", "Operational costs", 1e9, BILLION_EUROS, 1),
+        (
+            "cost",
+            "Total annualized costs",
+            r"\(\text{TAC}_{a,\text{DE}}\)",
+            1e9,
+            BILLION_EUROS,
+            1,
+        ),
+        ("capex", "Capital costs", r"\(C_{a,\text{DE}}\)", 1e9, BILLION_EUROS, 1),
+        ("opex", "Operational costs", r"\(O_{a,\text{DE}}\)", 1e9, BILLION_EUROS, 1),
     ],
     "Carbon dioxide emissions": [
-        ("co2_emissions", "Annual emissions", 1e6, MEGATONNES, 0),
+        (
+            "co2_emissions",
+            "Annual emissions",
+            r"\(M_{\ce{CO2},a,\text{DE}}\)",
+            1e6,
+            MEGATONNES,
+            0,
+        ),
     ],
     "Land use": [
-        ("land", "Claimed land", 1.0, r"\unit{\square\kilo\metre}", 0),
+        (
+            "land",
+            "Claimed land",
+            r"\(\varPhi_{\text{land},\text{DE}}\)",
+            1.0,
+            r"\unit{\square\kilo\metre}",
+            0,
+        ),
     ],
     "Regional inequality": [
-        ("inequality_investment_capita_gini", "Investments", 1.0, "---", 2),
-        ("inequality_onwind_yield_gini", "Onshore wind", 1.0, "---", 2),
-        ("inequality_land_yield_gini", "Land use", 1.0, "---", 2),
+        ("inequality_investment_capita_gini", "Investments", GINI, 1.0, "---", 2),
+        ("inequality_onwind_yield_gini", "Onshore wind", GINI, 1.0, "---", 2),
+        ("inequality_land_yield_gini", "Land use", GINI, 1.0, "---", 2),
     ],
     "Energy imports": [
-        ("imports_PE_net_carrier", "All carriers", 1e6, TERAWATTHOURS, 0),
-        ("imports_PE_fossil_net_carrier", "Fossil carriers", 1e6, TERAWATTHOURS, 0),
-        ("imports_PE_electricity_net_carrier", "Electricity", 1e6, TERAWATTHOURS, 0),
+        ("imports_PE_net_carrier", "All carriers", NO_SYMBOL, 1e6, TERAWATTHOURS, 0),
+        (
+            "imports_PE_fossil_net_carrier",
+            "Fossil carriers",
+            NO_SYMBOL,
+            1e6,
+            TERAWATTHOURS,
+            0,
+        ),
+        (
+            "imports_PE_electricity_net_carrier",
+            "Electricity",
+            NO_SYMBOL,
+            1e6,
+            TERAWATTHOURS,
+            0,
+        ),
         # No objective targets them; hydrogen, methanol, and renewable gas and oil,
         # which holds biomethane besides synthetic methane
-        ("imports_PE_synfuel_net_carrier", "Non-fossil fuels", 1e6, TERAWATTHOURS, 0),
+        (
+            "imports_PE_synfuel_net_carrier",
+            "Non-fossil fuels",
+            NO_SYMBOL,
+            1e6,
+            TERAWATTHOURS,
+            0,
+        ),
     ],
     # Named as the panels of `capacity_bands`
     "Capacities": [
-        ("capac_pv", CAPACITIES["capac_pv"], 1e3, GIGAWATTS, 0),
-        ("capac_wind", CAPACITIES["capac_wind"], 1e3, GIGAWATTS, 0),
-        ("capac_H2_El", CAPACITIES["capac_H2_El"], 1e3, GIGAWATTS, 0),
-        ("capac_turbine", CAPACITIES["capac_turbine"], 1e3, GIGAWATTS, 0),
-        ("capac_battery", CAPACITIES["capac_battery"], 1e3, GIGAWATTHOURS, 0),
+        ("capac_pv", CAPACITIES["capac_pv"], NO_SYMBOL, 1e3, GIGAWATTS, 0),
+        ("capac_wind", CAPACITIES["capac_wind"], NO_SYMBOL, 1e3, GIGAWATTS, 0),
+        ("capac_H2_El", CAPACITIES["capac_H2_El"], NO_SYMBOL, 1e3, GIGAWATTS, 0),
+        ("capac_turbine", CAPACITIES["capac_turbine"], NO_SYMBOL, 1e3, GIGAWATTS, 0),
+        (
+            "capac_battery",
+            CAPACITIES["capac_battery"],
+            NO_SYMBOL,
+            1e3,
+            GIGAWATTHOURS,
+            0,
+        ),
     ],
 }
-# The measure a group's dimensionless rows share, in the unit column of its title row
-GROUP_UNITS: dict[str, str] = {"Regional inequality": "Gini"}
+# The column labels left of the investment periods, centered over the two header rows
+LABELS: list[str] = ["Feature", "Symbol", "Unit"]
+# The measure a group's dimensionless rows share, named in its title row
+GROUP_MEASURES: dict[str, str] = {"Regional inequality": "Gini coefficient"}
+# A period column as in the setup table of chapter 3: centered, all periods equally
+# wide, so that a title spanning them sits at their middle
+PERIOD_COLUMN: str = r">{\centering\arraybackslash}p{3.6em}"
 
 
 def table(func: Callable) -> Callable:
@@ -105,26 +162,32 @@ def reference_features(results: Results) -> tuple[str, pd.DataFrame]:
                 ]
     horizons = results.study.x
     columns = len(horizons)
+    gap = r"@{\hspace{6pt}}"
+    periods = f"*{{{columns - 1}}}{{{PERIOD_COLUMN}{gap}}}{PERIOD_COLUMN}"
+    labels = [r"\multirow{2}{*}[-0.55ex]{" + label + "}" for label in LABELS]
     lines = [
-        rf"\begin{{tabularx}}{{\textwidth}}{{@{{}}Xl{'r' * columns}@{{}}}}",
+        r"\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}Xll"
+        + periods
+        + "@{}}",
         r"\toprule",
-        "Feature & Unit & " + " & ".join(str(h) for h in horizons) + r" \\",
-        r"\midrule",
+        " & ".join(labels)
+        + rf" & \multicolumn{{{columns}}}{{c@{{}}}}{{Investment period~\(a\)}} \\",
+        rf"\cmidrule(lr){{{len(LABELS) + 1}-{len(LABELS) + columns}}}",
+        " & " * len(LABELS) + " & ".join(str(h) for h in horizons) + r" \\",
     ]
     rows = {}
-    for i, (group, features) in enumerate(REFERENCE_GROUPS.items()):
-        if i:
-            lines.append(r"\addlinespace")
-        if group in GROUP_UNITS:
-            lines.append(rf"\underline{{{group}}} & {GROUP_UNITS[group]} \\")
-        else:
-            lines.append(
-                rf"\multicolumn{{{2 + columns}}}{{@{{}}l}}{{\underline{{{group}}}}} \\"
-            )
-        for feature, label, factor, unit, decimals in features:
+    for group, features in REFERENCE_GROUPS.items():
+        measure = GROUP_MEASURES.get(group)
+        title = f"{group} ({measure})" if measure else group
+        lines += [
+            r"\midrule",
+            rf"\multicolumn{{{len(LABELS) + columns}}}{{@{{}}l}}{{{title}}} \\",
+            r"\midrule",
+        ]
+        for feature, label, symbol, factor, unit, decimals in features:
             values = reference.loc[horizons, feature] / factor
             rows[(group, label)] = values
-            cells = [label, unit, *(fixed(value, decimals) for value in values)]
+            cells = [label, symbol, unit, *(fixed(value, decimals) for value in values)]
             lines.append(" & ".join(cells) + r" \\")
     lines += [r"\bottomrule", r"\end{tabularx}"]
     frame = pd.DataFrame(rows).T
