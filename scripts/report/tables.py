@@ -43,11 +43,10 @@ GIGAWATTS: str = r"\unit{\giga\watt}"
 GIGAWATTHOURS: str = r"\unit{\giga\watthour}"
 # The features the objectives target, grouped as in chapter 3 but with the emissions
 # and the land use together as environmental impacts, each with its row label, its
-# symbol in chapter 3 (none for the imports, which chapter 3 names without one), the
-# factor a value is divided by, the unit it is then written in and the decimals it is
-# written with
-NO_SYMBOL: str = "---"
+# symbol in chapter 3, the factor a value is divided by, the unit it is then written in
+# and the decimals it is written with
 GINI: str = r"\(\varPhi_{\text{ineq},\text{DE},a}\)"
+IMPORTS: str = r"\(\varPhi_{\text{imp},\text{DE},a}\)"
 GENERATORS: str = r"\(\tilde{G}_{a,\text{DE}}\)"
 LINKS: str = r"\(\tilde{F}_{a,\text{DE}}\)"
 REFERENCE_GROUPS: dict[str, list[tuple[str, str, str, float, str, int]]] = {
@@ -87,11 +86,11 @@ REFERENCE_GROUPS: dict[str, list[tuple[str, str, str, float, str, int]]] = {
         ("inequality_land_yield_gini", "Land use", GINI, 1.0, "---", 2),
     ],
     "Energy imports": [
-        ("imports_PE_net_carrier", "All carriers", NO_SYMBOL, 1e6, TERAWATTHOURS, 0),
+        ("imports_PE_net_carrier", "All carriers", IMPORTS, 1e6, TERAWATTHOURS, 0),
         (
             "imports_PE_fossil_net_carrier",
             "Fossil carriers",
-            NO_SYMBOL,
+            IMPORTS,
             1e6,
             TERAWATTHOURS,
             0,
@@ -99,7 +98,7 @@ REFERENCE_GROUPS: dict[str, list[tuple[str, str, str, float, str, int]]] = {
         (
             "imports_PE_electricity_net_carrier",
             "Electricity",
-            NO_SYMBOL,
+            IMPORTS,
             1e6,
             TERAWATTHOURS,
             0,
@@ -109,7 +108,7 @@ REFERENCE_GROUPS: dict[str, list[tuple[str, str, str, float, str, int]]] = {
         (
             "imports_PE_synfuel_net_carrier",
             "Non-fossil fuels",
-            NO_SYMBOL,
+            IMPORTS,
             1e6,
             TERAWATTHOURS,
             0,

@@ -34,6 +34,41 @@ CAPACITIES: dict[str, str] = {
     "capac_turbine": "Gas and hydrogen turbines",
     "capac_battery": "Batteries",
 }
+# The features of Table 4.1 but the capacities, in its order, each with its panel title,
+# its symbol in chapter 3, the factor a value is divided by and the unit it is then
+# written in, none for the Gini coefficients
+GINI: str = r"$\varPhi_{\text{ineq},\text{DE},a}$"
+IMPORTS: str = r"$\varPhi_{\text{imp},\text{DE},a}$"
+BILLION_EUROS: str = r"\unit{\mrd\eur\per\annum}"
+TERAWATTHOURS: str = r"\unit{\tera\watthour\per\annum}"
+FEATURE_PANELS: dict[str, tuple[str, str, float, str | None]] = {
+    "cost": ("Total annualized costs", r"$\text{TAC}_{a,\text{DE}}$", 1e9, BILLION_EUROS),
+    "capex": ("Capital costs", r"$C_{a,\text{DE}}$", 1e9, BILLION_EUROS),
+    "opex": ("Operational costs", r"$O_{a,\text{DE}}$", 1e9, BILLION_EUROS),
+    "co2_emissions": (
+        r"Carbon dioxide emissions",
+        r"$M_{\ce{CO2},a,\text{DE}}$",
+        1e6,
+        r"\unit{\mega\tonne\per\annum}",
+    ),
+    "land": (
+        "Claimed land",
+        r"$\varPhi_{\text{land},\text{DE},a}$",
+        1e3,
+        r"\qty{e3}{\square\kilo\metre}",
+    ),
+    "inequality_investment_capita_gini": ("Inequality of investments", GINI, 1.0, None),
+    "inequality_onwind_yield_gini": ("Inequality of onshore wind", GINI, 1.0, None),
+    "inequality_land_yield_gini": ("Inequality of land use", GINI, 1.0, None),
+    "imports_PE_net_carrier": ("Imports of all carriers", IMPORTS, 1e6, TERAWATTHOURS),
+    "imports_PE_fossil_net_carrier": ("Fossil imports", IMPORTS, 1e6, TERAWATTHOURS),
+    "imports_PE_electricity_net_carrier": (
+        "Electricity imports",
+        IMPORTS,
+        1e6,
+        TERAWATTHOURS,
+    ),
+}
 COST_OPTIMAL: str = "cost optimal"
 PERIOD: str = r"Investment period $a$"  # the axis of the horizons, without a unit
 # The objectives of a table, each with the feature it targets and its row label
@@ -269,28 +304,9 @@ def capacity_bands(results: Results):
 
     for ax, (feature, title) in zip(axes.flat, CAPACITIES.items()):
         factor, unit = in_report_unit(units.get(feature))
-        for slack in study.slacks:
-            band = envelope(frame, feature, slack) / factor
-            ax.fill_between(
-                band.index,
-                band["min"],
-                band["max"],
-                label=slack_tex(slack),
-                **slack_style(slack, study.slack_range),
-            )
-            drawn.append(band.assign(feature=feature, slack=slack))
-        reference = optimum(frame)[feature] / factor
-        ax.plot(
-            reference.index,
-            reference,
-            color="black",
-            marker="x",
-            label=COST_OPTIMAL,
-            zorder=3,
-        )
+        drawn += draw_bands(ax, frame, feature, factor, study)
         ax.set_title(title)
         ax.set_ylabel(axis_label("Capacity", unit))
-        ax.set_xticks(study.x)
 
     # The legend takes the last panel, so the one above it carries the years
     handles, labels = axes.flat[0].get_legend_handles_labels()
@@ -301,6 +317,63 @@ def capacity_bands(results: Results):
         ax.set_xlabel(PERIOD)
 
     return fig, pd.concat(drawn).set_index(["feature", "slack"], append=True)
+
+
+@figure
+def feature_bands(results: Results):
+    """
+    The German features of chapter 3 over the pathway: the envelope every slack spans
+    around the cost optimum, one row per feature family and one panel per feature.
+    """
+    frame = results.features("DE")
+    study = results.study
+    fig, axes = subplots(height=1.15 * TEXT_WIDTH, nrows=4, ncols=3, sharex=True)
+    drawn = []
+
+    # The panels in the rows of their families; the emissions and the land leave the
+    # last panel of their row to the legend
+    slots = [*axes[0], *axes[1, :2], *axes[2], *axes[3]]
+    for ax, (feature, (title, symbol, factor, unit)) in zip(
+        slots, FEATURE_PANELS.items()
+    ):
+        drawn += draw_bands(ax, frame, feature, factor, study)
+        ax.set_title(title)
+        ax.set_ylabel(axis_label(symbol, unit) if unit else symbol)
+
+    handles, labels = axes[0, 0].get_legend_handles_labels()
+    axes[1, -1].axis("off")
+    axes[1, -1].legend(handles, labels, loc="center")
+    for ax in axes[-1]:
+        ax.set_xlabel(PERIOD)
+
+    return fig, pd.concat(drawn).set_index(["feature", "slack"], append=True)
+
+
+def draw_bands(ax, frame: pd.DataFrame, feature: str, factor: float, study) -> list:
+    """The envelope of every slack and the cost optimum on top, divided by `factor`."""
+    drawn = []
+    for slack in study.slacks:
+        band = envelope(frame, feature, slack) / factor
+        ax.fill_between(
+            band.index,
+            band["min"],
+            band["max"],
+            label=slack_tex(slack),
+            **slack_style(slack, study.slack_range),
+        )
+        drawn.append(band.assign(feature=feature, slack=slack))
+    reference = optimum(frame)[feature] / factor
+    ax.plot(
+        reference.index,
+        reference,
+        color="black",
+        marker="x",
+        label=COST_OPTIMAL,
+        zorder=3,
+    )
+    ax.set_xticks(study.x)
+
+    return drawn
 
 
 @figure
