@@ -318,8 +318,8 @@ def objective_table(
     lines = [
         rf"\begin{{tabularx}}{{\textwidth}}{{@{{}}Xl{'r' * 2 * columns}@{{}}}}",
         r"\toprule",
-        rf" & & \multicolumn{{{columns}}}{{c}}{{Feature change in \unit{{\percent}}}}"
-        rf" & \multicolumn{{{columns}}}{{c}}{{Cost increase in \unit{{\percent}}}} \\",
+        rf" & & \multicolumn{{{columns}}}{{c}}{{Feature change / \unit{{\percent}}}}"
+        rf" & \multicolumn{{{columns}}}{{c}}{{Cost increase / \unit{{\percent}}}} \\",
         rf"\cmidrule(lr){{3-{2 + columns}}} \cmidrule(l){{{3 + columns}-{2 + 2 * columns}}}",
         r"Objective & \(\upvarepsilon_\text{DE}\) & "
         + " & ".join(str(h) for h in horizons * 2)
