@@ -42,11 +42,13 @@ TERAWATTHOURS: str = r"\unit{\tera\watthour\per\annum}"
 GIGAWATTS: str = r"\unit{\giga\watt}"
 GIGAWATTHOURS: str = r"\unit{\giga\watthour}"
 # The features the objectives target, grouped as in chapter 3, each with its row
-# label, its symbol in chapter 3 (none for the imports and capacities, which chapter 3
-# names without one), the factor a value is divided by, the unit it is then written in
-# and the decimals it is written with
+# label, its symbol in chapter 3 (none for the imports, which chapter 3 names without
+# one), the factor a value is divided by, the unit it is then written in and the
+# decimals it is written with
 NO_SYMBOL: str = "---"
 GINI: str = r"\(\varPhi_{\text{ineq},\text{DE},a}\)"
+GENERATORS: str = r"\(\tilde{G}_{a,\text{DE}}\)"
+LINKS: str = r"\(\tilde{F}_{a,\text{DE}}\)"
 REFERENCE_GROUPS: dict[str, list[tuple[str, str, str, float, str, int]]] = {
     "Costs": [
         (
@@ -114,16 +116,16 @@ REFERENCE_GROUPS: dict[str, list[tuple[str, str, str, float, str, int]]] = {
             0,
         ),
     ],
-    # Named as the panels of `capacity_bands`
+    # Named as the panels of `capacity_bands`, installed in Germany
     "Capacities": [
-        ("capac_pv", CAPACITIES["capac_pv"], NO_SYMBOL, 1e3, GIGAWATTS, 0),
-        ("capac_wind", CAPACITIES["capac_wind"], NO_SYMBOL, 1e3, GIGAWATTS, 0),
-        ("capac_H2_El", CAPACITIES["capac_H2_El"], NO_SYMBOL, 1e3, GIGAWATTS, 0),
-        ("capac_turbine", CAPACITIES["capac_turbine"], NO_SYMBOL, 1e3, GIGAWATTS, 0),
+        ("capac_pv", CAPACITIES["capac_pv"], GENERATORS, 1e3, GIGAWATTS, 0),
+        ("capac_wind", CAPACITIES["capac_wind"], GENERATORS, 1e3, GIGAWATTS, 0),
+        ("capac_H2_El", CAPACITIES["capac_H2_El"], LINKS, 1e3, GIGAWATTS, 0),
+        ("capac_turbine", CAPACITIES["capac_turbine"], LINKS, 1e3, GIGAWATTS, 0),
         (
             "capac_battery",
             CAPACITIES["capac_battery"],
-            NO_SYMBOL,
+            r"\(\tilde{E}_{a,\text{DE}}\)",
             1e3,
             GIGAWATTHOURS,
             0,
