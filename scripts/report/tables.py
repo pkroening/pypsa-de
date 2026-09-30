@@ -76,7 +76,7 @@ REFERENCE_GROUPS: dict[str, list[tuple[str, str, str, float, str, int]]] = {
         (
             "land",
             "Claimed land",
-            r"\(\varPhi_{\text{land},\text{DE}}\)",
+            r"\(\varPhi_{\text{land},\text{DE},a}\)",
             1.0,
             r"\unit{\square\kilo\metre}",
             0,
