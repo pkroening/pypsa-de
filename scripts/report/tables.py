@@ -32,8 +32,8 @@ MISSING: str = "--"
 DAGGER: str = r"\rlap{\textsuperscript{\dag}}"
 NOTE: str = (
     r"Feature changes relative to the magnitude of the cost-optimal value; "
-    r"\textsuperscript{\dag}\,near-cost-optimality constraint met with equality "
-    r"without limiting the targeted feature; " + MISSING + " not solved."
+    r"\textsuperscript{\dag}\,whole relative slack spent, although a larger relative "
+    r"slack would not improve the targeted objective; " + MISSING + " not solved."
 )
 
 BILLION_EUROS: str = r"\unit{\mrd\eur\per\annum}"
