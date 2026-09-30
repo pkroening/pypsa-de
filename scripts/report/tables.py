@@ -134,11 +134,23 @@ REFERENCE_GROUPS: dict[str, list[tuple[str, str, str, float, str, int]]] = {
 }
 # The column labels left of the investment periods, centered over the two header rows
 LABELS: list[str] = ["Feature", "Symbol", "Unit"]
-# The measure a group's dimensionless rows share, named in its title row
-GROUP_MEASURES: dict[str, str] = {"Regional inequality": "Gini coefficient"}
+# The measure a group's dimensionless rows share, in the unit column of its title row,
+# with the note under the table that explains it
+GROUP_UNITS: dict[str, tuple[str, str]] = {
+    "Regional inequality": (
+        "Gini",
+        r"Gini coefficient of the shares of the German nodes (\cref{eq:gini}): "
+        r"0 for equal shares, higher values for more unequal shares.",
+    ),
+}
 # A period column as in the setup table of chapter 3: centered, all periods equally
-# wide, so that a title spanning them sits at their middle
-PERIOD_COLUMN: str = r">{\centering\arraybackslash}p{3.6em}"
+# wide, so that a title spanning them sits at their middle, and wide enough for the
+# six-digit land values in small type
+PERIOD_COLUMN: str = r">{\centering\arraybackslash}p{3.25em}"
+# The space between two columns, narrower than the default of two \tabcolsep
+GAP: str = r"@{\hspace{6pt}}"
+# The note on the change column, of the first and the last period
+CHANGE_NOTE: str = "Change from {first} to {last} relative to the {first} value."
 
 
 def table(func: Callable) -> Callable:
@@ -151,7 +163,8 @@ def reference_features(results: Results) -> tuple[str, pd.DataFrame]:
     """
     Every feature a targeted objective moves, and the imports of non-fossil fuels, as
     the cost optimum holds them in each investment period: the values the changes of
-    the objective tables are read against.
+    the objective tables are read against. The last column holds the change from the
+    first to the last period, relative to the magnitude of the first.
     """
     reference = optimum(results.features("DE")).copy()
     # A feature the postprocessing left out is measured on the networks of the optimum
@@ -163,35 +176,64 @@ def reference_features(results: Results) -> tuple[str, pd.DataFrame]:
                     for horizon in reference.index
                 ]
     horizons = results.study.x
+    first, last = horizons[0], horizons[-1]
     columns = len(horizons)
-    gap = r"@{\hspace{6pt}}"
-    periods = f"*{{{columns - 1}}}{{{PERIOD_COLUMN}{gap}}}{PERIOD_COLUMN}"
+    width = len(LABELS) + columns + 1
+    notes = []
+
+    def mark(note: str) -> str:
+        """The tag of a note under the table, the notes lettered in reading order."""
+        tag = chr(ord("a") + len(notes))
+        notes.append(rf"\item[{tag}] {note}")
+        return rf"\tnote{{{tag}}}"
+
     labels = [r"\multirow{2}{*}[-0.55ex]{" + label + "}" for label in LABELS]
     lines = [
-        r"\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}Xll"
-        + periods
-        + "@{}}",
+        r"\begin{threeparttable}",
+        # Small type, so that the features keep their width beside the change column
+        r"\small",
+        r"\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}X"
+        + f"{GAP}l{GAP}l{GAP}*{{{columns}}}{{{PERIOD_COLUMN}{GAP}}}c@{{}}}}",
         r"\toprule",
         " & ".join(labels)
-        + rf" & \multicolumn{{{columns}}}{{c@{{}}}}{{Investment period~\(a\)}} \\",
-        rf"\cmidrule(lr){{{len(LABELS) + 1}-{len(LABELS) + columns}}}",
-        " & " * len(LABELS) + " & ".join(str(h) for h in horizons) + r" \\",
+        + rf" & \multicolumn{{{columns}}}{{c{GAP}}}{{Investment period~\(a\)}}"
+        + " & Change"
+        + mark(CHANGE_NOTE.format(first=first, last=last))
+        + r" \\",
+        rf"\cmidrule(lr){{{len(LABELS) + 1}-{len(LABELS) + columns}}}"
+        + rf" \cmidrule(lr){{{width}-{width}}}",
+        " & " * len(LABELS)
+        + " & ".join(str(h) for h in horizons)
+        + r" & \unit{\percent} \\",
     ]
     rows = {}
     for group, features in REFERENCE_GROUPS.items():
-        measure = GROUP_MEASURES.get(group)
-        title = f"{group} ({measure})" if measure else group
-        lines += [
-            r"\midrule",
-            rf"\multicolumn{{{len(LABELS) + columns}}}{{@{{}}l}}{{{title}}} \\",
-            r"\midrule",
-        ]
+        if group in GROUP_UNITS:
+            unit, note = GROUP_UNITS[group]
+            title = (
+                rf"\multicolumn{{{len(LABELS) - 1}}}{{@{{}}l}}{{{group}}}"
+                + f" & {unit}{mark(note)}"
+                + " &" * (columns + 1)
+            )
+        else:
+            title = rf"\multicolumn{{{width}}}{{@{{}}l}}{{{group}}}"
+        lines += [r"\midrule", title + r" \\", r"\midrule"]
         for feature, label, symbol, factor, unit, decimals in features:
             values = reference.loc[horizons, feature] / factor
-            rows[(group, label)] = values
+            change = (values[last] - values[first]) / abs(values[first])
+            rows[(group, label)] = {**values, "change / %": 100 * change}
             cells = [label, symbol, unit, *(fixed(value, decimals) for value in values)]
+            cells.append(percent_change(change))
             lines.append(" & ".join(cells) + r" \\")
-    lines += [r"\bottomrule", r"\end{tabularx}"]
+    lines += [
+        r"\bottomrule",
+        r"\end{tabularx}",
+        r"\begin{tablenotes}",
+        r"\footnotesize",
+        *notes,
+        r"\end{tablenotes}",
+        r"\end{threeparttable}",
+    ]
     frame = pd.DataFrame(rows).T
     frame.index.names = ["group", "feature"]
 
