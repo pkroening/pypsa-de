@@ -5,6 +5,7 @@
 The figures of the report, one function each, returning the figure and the frame drawn.
 """
 
+import itertools
 import textwrap
 from collections.abc import Callable
 
@@ -467,30 +468,15 @@ def draw_design_space(
     for row, column in np.ndindex(size, size):
         ax = axes[row, column]
         x, y = dims[column], dims[size - 1 - row]
-        for i, (horizon, color) in enumerate(zip(horizons, colors)):
-            at = points.xs(horizon, level="horizon")
-            if x == y:
-                # The range of the technology, on the line where both axes agree, an
-                # earlier and mostly narrower period on top of a later one
+        if x == y:
+            # The range of the technology, on the line where both axes agree, an
+            # earlier and mostly narrower period on top of a later one
+            for i, (horizon, color) in enumerate(zip(horizons, colors)):
+                at = points.xs(horizon, level="horizon")
                 span = [at[x].min(), at[x].max()]
                 ax.plot(span, span, color=color, linewidth=1.2, zorder=3 - 0.1 * i)
-                continue
-            outline = hull_polygon(at[[x, y]])
-            # Closed, unless the pathways of the period lie on a line
-            closed = (
-                pd.concat([outline, outline.iloc[:1]]) if len(outline) > 2 else outline
-            )
-            ax.plot(
-                closed[x], closed[y], color=color, linewidth=1.2, label=str(horizon)
-            )
-            ax.plot(
-                at.loc[OPTIMUM, x],
-                at.loc[OPTIMUM, y],
-                linestyle="none",
-                marker="x",
-                color=color,
-                zorder=3,
-            )
+        else:
+            draw_hulls(ax, points, x, y, horizons)
         ax.set_xlim(0, limits[x])
         ax.set_ylim(0, limits[y])
         # Wrapped, so that the long names keep the panels of equal size
@@ -500,20 +486,98 @@ def draw_design_space(
             ax.set_ylabel(textwrap.fill(INVESTMENTS[y], 16))
 
     fig.supylabel(axis_label(quantity, unit), fontsize="medium")
-    # The periods, and the cost optimum of each, below the grid in place of a label of
-    # the x axes, which the legend would overlap
-    handles, labels = axes[-1, 1].get_legend_handles_labels()
+    period_legend(fig, axes[-1, 1], horizons, axis_label(quantity, unit))
+
+    return fig
+
+
+@figure
+def feature_space_cumulative(results: Results, slack: str = READING_SLACK):
+    """
+    The features of chapter 3 at `slack` against the cumulative capital costs of the
+    technologies of `design_space_cumulative`: a row per feature, in the order of
+    `feature_bands`, a column per technology, the outline of the convex hull of the
+    explored pathways in each investment period and the cost optimum of each period
+    marked. A feature keeps one scale in its row, around the values it takes.
+    """
+    horizons = results.study.x
+    capital = explored(results.capital_costs("DE"), slack)[list(INVESTMENTS)]
+    technologies = cumulative(capital.dropna(), horizons) / 1e9
+    factors = pd.Series({f: factor for f, (_, _, factor, _) in FEATURE_PANELS.items()})
+    features = explored(results.features("DE"), slack)[list(FEATURE_PANELS)] / factors
+    points = technologies.join(features, how="inner").dropna()
+    limits = 1.05 * technologies.max()
+
+    columns, rows = list(INVESTMENTS), list(FEATURE_PANELS)
+    fig, axes = subplots(
+        height=0.9 * TEXT_HEIGHT,
+        nrows=len(rows),
+        ncols=len(columns),
+        sharex="col",
+        sharey="row",
+    )
+    for (row, y), (column, x) in itertools.product(enumerate(rows), enumerate(columns)):
+        ax = axes[row, column]
+        draw_hulls(ax, points, x, y, horizons)
+        ax.set_xlim(0, limits[x])
+        if row == len(rows) - 1:
+            ax.set_xlabel(textwrap.fill(INVESTMENTS[x], 12))
+        if column == 0:
+            # Across, since a row is too low for its name written upward
+            title, _, _, unit = FEATURE_PANELS[y]
+            name = textwrap.fill(title, 16)
+            ax.set_ylabel(
+                name + ("\n/ " + unit if unit else ""),
+                rotation=0,
+                ha="right",
+                va="center",
+            )
+
+    quantity = axis_label("Cumulative capital costs", r"\unit{\mrd\eur}")
+    period_legend(fig, axes[-1, 0], horizons, quantity)
+
+    return fig, points
+
+
+def draw_hulls(ax, points: pd.DataFrame, x: str, y: str, horizons: list[int]):
+    """
+    The outline of the convex hull of the explored pathways in the plane of `x` and
+    `y`, one per investment period, and the cost optimum of each period marked.
+    """
+    for horizon, color in zip(horizons, PERIOD_COLORS):
+        at = points.xs(horizon, level="horizon")
+        outline = hull_polygon(at[[x, y]])
+        # Closed, unless the pathways of the period lie on a line
+        closed = (
+            pd.concat([outline, outline.iloc[:1]]) if len(outline) > 2 else outline
+        )
+        ax.plot(closed[x], closed[y], color=color, linewidth=1.2, label=str(horizon))
+        ax.plot(
+            at.loc[OPTIMUM, x],
+            at.loc[OPTIMUM, y],
+            linestyle="none",
+            marker="x",
+            color=color,
+            zorder=3,
+        )
+
+
+def period_legend(fig, ax, horizons: list[int], quantity: str):
+    """
+    The periods, and the cost optimum of each, below the grid in place of a label of
+    the x axes, which the legend would overlap; `quantity` names what the x axes
+    measure.
+    """
+    handles, labels = ax.get_legend_handles_labels()
     marker = mlines.Line2D([], [], linestyle="none", marker="x", color="black")
     fig.legend(
         [*handles, marker],
         [*labels, COST_OPTIMAL],
         loc="outside lower center",
         ncols=len(horizons) + 1,
-        title=axis_label(quantity, unit) + r", investment period $a$",
+        title=quantity + r", investment period $a$",
         title_fontsize="medium",
     )
-
-    return fig
 
 
 @figure
