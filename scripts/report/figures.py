@@ -412,7 +412,12 @@ def design_space(results: Results, slack: str = READING_SLACK):
 
 
 @figure
-def design_space_cumulative(results: Results, slack: str = READING_SLACK):
+def design_space_cumulative(results: Results) -> dict[str, tuple]:
+    """`design_space_cumulative_at` at every slack of the study, see `per_slack`."""
+    return per_slack(results, design_space_cumulative_at)
+
+
+def design_space_cumulative_at(results: Results, slack: str):
     """
     `design_space` over the cumulative capital costs of the technologies: what a
     pathway has spent on the fleet of a technology up to and including a period, the
@@ -427,6 +432,20 @@ def design_space_cumulative(results: Results, slack: str = READING_SLACK):
         draw_design_space(points, results.study.x, quantity, r"\unit{\mrd\eur}"),
         points,
     )
+
+
+def per_slack(results: Results, draw: Callable) -> dict[str, tuple]:
+    """
+    A figure drawn by `draw` at every slack of the study: the slack chapter 4 reads
+    under the plain name of the figure, every other one for the appendix under its
+    percentage, the decimal point written as an underscore, such as `_2_5`.
+    """
+    figures = {}
+    for slack in results.study.slacks:
+        percent = f"{float(slack) * 100:g}".replace(".", "_")
+        figures["" if slack == READING_SLACK else percent] = draw(results, slack)
+
+    return figures
 
 
 def cumulative(frame: pd.DataFrame, horizons: list[int]) -> pd.DataFrame:
@@ -492,7 +511,12 @@ def draw_design_space(
 
 
 @figure
-def feature_space_cumulative(results: Results, slack: str = READING_SLACK):
+def feature_space_cumulative(results: Results) -> dict[str, tuple]:
+    """`feature_space_cumulative_at` at every slack of the study, see `per_slack`."""
+    return per_slack(results, feature_space_cumulative_at)
+
+
+def feature_space_cumulative_at(results: Results, slack: str):
     """
     The features of chapter 3 at `slack` against the cumulative capital costs of the
     technologies of `design_space_cumulative`: a row per feature, in the order of
