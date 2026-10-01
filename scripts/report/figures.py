@@ -34,7 +34,7 @@ CAPACITIES: dict[str, str] = {
     "capac_pv": "PV",
     "capac_wind": "Wind",
     "capac_H2_El": "Electrolysis",
-    "capac_turbine": "Gas and hydrogen turbines",
+    "capac_turbine": "Turbines",
     "capac_battery": "Batteries",
 }
 # The features of Table 4.1 but the capacities, in its order, each with its panel title,
@@ -86,7 +86,11 @@ INVESTMENTS: dict[str, str] = {
 }
 FLEXIBILITY: str = "flex_investment"  # the design flexibility of a pathway
 FLEXIBILITY_MAP: str = "Blues"  # one hue, apart from the oranges of the slacks
-PERIOD_MAP: str = "Purples"  # the periods in order, apart from slacks and flexibility
+# The investment periods in order, one purple hue apart from the slacks and the
+# flexibility: the hue of the dark end of matplotlib's Purples (OKLCH 296°), lightness
+# in equal steps from 0.78, the lightest with 2:1 contrast on white, to 0.22, so that
+# neighbouring periods lie about 19 apart in OKLab (x 100) where Purples reached 12.5
+PERIOD_COLORS: list[str] = ["#bea8f9", "#8966d1", "#542c94", "#220446"]
 # The objectives of a table, each with the feature it targets and its row label
 FEATURE_OBJECTIVES: dict[str, tuple[str, str]] = {
     "min-capex": ("capex", r"Min.\ capital costs"),
@@ -404,7 +408,7 @@ def design_space(results: Results, slack: str = READING_SLACK):
     dims = list(INVESTMENTS)
     points = explored(results.features("DE"), slack)[dims].dropna() / 1e9
     horizons = results.study.x
-    colors = colormaps[PERIOD_MAP](np.linspace(0.45, 1.0, len(horizons)))
+    colors = PERIOD_COLORS[: len(horizons)]
     limits = 1.05 * points.max()
 
     size = len(dims)
