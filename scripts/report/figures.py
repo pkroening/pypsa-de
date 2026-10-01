@@ -13,6 +13,7 @@ import numpy as np
 import pandas as pd
 from matplotlib import colormaps
 from matplotlib import lines as mlines
+from matplotlib.ticker import MaxNLocator
 
 from scripts._helpers import rename_techs
 from scripts.mga.hull import hull_polygon
@@ -87,6 +88,9 @@ INVESTMENTS: dict[str, str] = {
 }
 FLEXIBILITY: str = "flex_investment"  # the design flexibility of a pathway
 FLEXIBILITY_MAP: str = "Blues"  # one hue, apart from the oranges of the slacks
+# The type of `feature_pairs`, whose panels are too small for the text size
+PAIR_TICK_SIZE: float = 6.0
+PAIR_LABEL_SIZE: float = 7.0
 # One colour per investment period, every pair far apart, since all periods share a
 # panel: green, blue, purple and red, in the order of their hues, chosen in OKLCH apart
 # from the oranges of the slacks to keep the closest pair as far apart as possible;
@@ -438,7 +442,6 @@ def draw_design_space(points: pd.DataFrame, horizons: list[int], quantity: str):
     keeps one scale in its column and its row, `quantity` names what the axes measure.
     """
     dims = list(INVESTMENTS)
-    colors = PERIOD_COLORS[: len(horizons)]
     limits = 1.05 * points.max()
 
     size = len(dims)
@@ -451,12 +454,7 @@ def draw_design_space(points: pd.DataFrame, horizons: list[int], quantity: str):
         ax = axes[row, column]
         x, y = dims[column], dims[size - 1 - row]
         if x == y:
-            # The range of the technology, on the line where both axes agree, an
-            # earlier and mostly narrower period on top of a later one
-            for i, (horizon, color) in enumerate(zip(horizons, colors)):
-                at = points.xs(horizon, level="horizon")
-                span = [at[x].min(), at[x].max()]
-                ax.plot(span, span, color=color, linewidth=1.2, zorder=3 - 0.1 * i)
+            draw_ranges(ax, points, x, horizons)
         else:
             draw_hulls(ax, points, x, y, horizons)
         ax.set_xlim(0, limits[x])
@@ -527,7 +525,91 @@ def feature_space_at(results: Results, slack: str):
     return fig, points
 
 
-def draw_hulls(ax, points: pd.DataFrame, x: str, y: str, horizons: list[int]):
+@figure
+def feature_pairs(results: Results) -> dict[str, tuple]:
+    """`feature_pairs_at` at every slack of the study, see `per_slack`."""
+    return per_slack(results, feature_pairs_at)
+
+
+def feature_pairs_at(results: Results, slack: str):
+    """
+    The features of chapter 3 at `slack` against one another, a full grid of one panel
+    per pair as `design_space` draws the technologies: the outline of the convex hull
+    of the explored pathways in each investment period, the cost optimum of each period
+    marked and the range of each feature on the diagonal. A feature keeps one scale in
+    its column and its row, around the values it takes. Eleven features make 121
+    panels, so the type, the lines and the marks are smaller than elsewhere.
+    """
+    horizons = results.study.x
+    dims = list(FEATURE_PANELS)
+    factors = pd.Series({f: factor for f, (_, _, factor, _) in FEATURE_PANELS.items()})
+    points = explored(results.features("DE"), slack)[dims].dropna() / factors
+    low, high = points.min(), points.max()
+    margin = 0.05 * (high - low)
+
+    size = len(dims)
+    fig, axes = subplots(
+        height=0.85 * TEXT_HEIGHT, nrows=size, ncols=size, sharex="col", sharey="row"
+    )
+    for row, column in np.ndindex(size, size):
+        ax = axes[row, column]
+        x, y = dims[column], dims[size - 1 - row]
+        if x == y:
+            draw_ranges(ax, points, x, horizons, linewidth=0.8)
+        else:
+            draw_hulls(ax, points, x, y, horizons, linewidth=0.8, markersize=3)
+        ax.set_xlim(low[x] - margin[x], high[x] + margin[x])
+        ax.set_ylim(low[y] - margin[y], high[y] + margin[y])
+        ax.xaxis.set_major_locator(MaxNLocator(2))
+        ax.yaxis.set_major_locator(MaxNLocator(2))
+        ax.tick_params(labelsize=PAIR_TICK_SIZE, length=2, pad=1)
+        if row == size - 1:
+            ax.set_xlabel(feature_name(x), rotation=90, fontsize=PAIR_LABEL_SIZE)
+        if column == 0:
+            ax.set_ylabel(
+                feature_name(y),
+                rotation=0,
+                ha="right",
+                va="center",
+                fontsize=PAIR_LABEL_SIZE,
+            )
+
+    # The first panel off the diagonal holds the periods
+    period_legend(fig, axes[-1, 1], horizons, None)
+
+    return fig, points
+
+
+def feature_name(feature: str) -> str:
+    """The name of a feature over its unit, wrapped for a small panel."""
+    title, _, _, unit = FEATURE_PANELS[feature]
+    name = textwrap.fill(title, 14)
+
+    return name + ("\n/ " + unit if unit else "")
+
+
+def draw_ranges(
+    ax, points: pd.DataFrame, x: str, horizons: list[int], linewidth: float = 1.2
+):
+    """
+    The range of `x` in each investment period, on the line where both axes agree, an
+    earlier and mostly narrower period on top of a later one.
+    """
+    for i, (horizon, color) in enumerate(zip(horizons, PERIOD_COLORS)):
+        at = points.xs(horizon, level="horizon")
+        span = [at[x].min(), at[x].max()]
+        ax.plot(span, span, color=color, linewidth=linewidth, zorder=3 - 0.1 * i)
+
+
+def draw_hulls(
+    ax,
+    points: pd.DataFrame,
+    x: str,
+    y: str,
+    horizons: list[int],
+    linewidth: float = 1.2,
+    markersize: float | None = None,
+):
     """
     The outline of the convex hull of the explored pathways in the plane of `x` and
     `y`, one per investment period, and the cost optimum of each period marked.
@@ -539,18 +621,21 @@ def draw_hulls(ax, points: pd.DataFrame, x: str, y: str, horizons: list[int]):
         closed = (
             pd.concat([outline, outline.iloc[:1]]) if len(outline) > 2 else outline
         )
-        ax.plot(closed[x], closed[y], color=color, linewidth=1.2, label=str(horizon))
+        ax.plot(
+            closed[x], closed[y], color=color, linewidth=linewidth, label=str(horizon)
+        )
         ax.plot(
             at.loc[OPTIMUM, x],
             at.loc[OPTIMUM, y],
             linestyle="none",
             marker="x",
+            markersize=markersize,
             color=color,
             zorder=3,
         )
 
 
-def period_legend(fig, ax, horizons: list[int], quantity: str):
+def period_legend(fig, ax, horizons: list[int], quantity: str | None):
     """
     The periods, and the cost optimum of each, below the grid, titled by what the x
     axes measure, `quantity`, in place of a label of the figure, which the legend would
