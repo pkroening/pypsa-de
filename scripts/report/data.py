@@ -154,19 +154,27 @@ def optimum(frame: pd.DataFrame) -> pd.DataFrame:
     return frame.xs(OPTIMUM, level=RUN_LEVELS[:2])
 
 
-def envelope(frame: pd.DataFrame, feature: str, slack: str) -> pd.DataFrame:
+def explored(frame: pd.DataFrame, slack: str) -> pd.DataFrame:
     """
-    The least and the most of `feature` any run within `slack` holds, per horizon: the
-    runs of that slack, of every tighter one, and the cost optimum, which every slack
-    holds, see `clouds_of`.
+    The set of explored pathways of chapter 3 at `slack`: the runs of that slack, of
+    every tighter one, and the cost optimum, which every slack holds, see `clouds_of`.
+    The rows of the optimum measured against one slack, which carry the design
+    flexibility alone, are left out.
     """
+    objectives = frame.index.get_level_values("objective")
     slacks = pd.to_numeric(frame.index.get_level_values("slack"), errors="coerce")
-    within = slacks <= float(slack)
+    alternatives = (objectives != "") & (slacks <= float(slack))
     at_optimum = frame.index.droplevel("horizon").isin([OPTIMUM])
 
-    return (
-        frame.loc[within | at_optimum, feature].groupby("horizon").agg(["min", "max"])
-    )
+    return frame[alternatives | at_optimum]
+
+
+def envelope(frame: pd.DataFrame, feature: str, slack: str) -> pd.DataFrame:
+    """
+    The least and the most of `feature` any pathway explored at `slack` holds, per
+    horizon, see `explored`.
+    """
+    return explored(frame, slack)[feature].groupby("horizon").agg(["min", "max"])
 
 
 def run(frame: pd.DataFrame, objective: str, slack: str) -> pd.DataFrame | None:

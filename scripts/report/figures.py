@@ -10,10 +10,13 @@ from collections.abc import Callable
 
 import numpy as np
 import pandas as pd
+from matplotlib import colormaps
+from matplotlib import lines as mlines
 
 from scripts._helpers import rename_techs
+from scripts.mga.hull import hull_polygon
 from scripts.mga.plot import slack_style
-from scripts.report.data import OPTIMUM, Results, envelope, optimum
+from scripts.report.data import OPTIMUM, Results, envelope, explored, optimum
 from scripts.report.style import (
     TEXT_HEIGHT,
     TEXT_WIDTH,
@@ -71,6 +74,19 @@ FEATURE_PANELS: dict[str, tuple[str, str, float, str | None]] = {
 }
 COST_OPTIMAL: str = "cost optimal"
 PERIOD: str = r"Investment period $a$"  # the axis of the horizons, without a unit
+READING_SLACK: str = "0.05"  # the slack chapter 4 reads the alternatives at
+# The axes of the design space of chapter 3, the annualized investments in the
+# technologies of the design flexibility, in its order and named as `capacity_bands`
+INVESTMENTS: dict[str, str] = {
+    "invest_pv": CAPACITIES["capac_pv"],
+    "invest_wind": CAPACITIES["capac_wind"],
+    "invest_H2_El": CAPACITIES["capac_H2_El"],
+    "invest_turbine": CAPACITIES["capac_turbine"],
+    "invest_battery": CAPACITIES["capac_battery"],
+}
+FLEXIBILITY: str = "flex_investment"  # the design flexibility of a pathway
+FLEXIBILITY_MAP: str = "Blues"  # one hue, apart from the oranges of the slacks
+PERIOD_MAP: str = "Purples"  # the periods in order, apart from slacks and flexibility
 # The objectives of a table, each with the feature it targets and its row label
 FEATURE_OBJECTIVES: dict[str, tuple[str, str]] = {
     "min-capex": ("capex", r"Min.\ capital costs"),
@@ -377,7 +393,142 @@ def draw_bands(ax, frame: pd.DataFrame, feature: str, factor: float, study) -> l
 
 
 @figure
-def cost_bars(results: Results, slack: str = "0.05"):
+def design_space(results: Results, slack: str = READING_SLACK):
+    """
+    The design space of chapter 3 at `slack` projected onto every pair of its
+    technologies, after Figure S7 of van Greevenbroek et al. (2025): a full grid of one
+    panel per pair, the outline of the convex hull of the explored pathways in each
+    investment period and the cost optimum of each period marked; the diagonal holds the
+    range of a technology alone. A technology keeps one scale in its column and its row.
+    """
+    dims = list(INVESTMENTS)
+    points = explored(results.features("DE"), slack)[dims].dropna() / 1e9
+    horizons = results.study.x
+    colors = colormaps[PERIOD_MAP](np.linspace(0.45, 1.0, len(horizons)))
+    limits = 1.05 * points.max()
+
+    size = len(dims)
+    fig, axes = subplots(
+        height=1.1 * TEXT_WIDTH, nrows=size, ncols=size, sharex="col", sharey="row"
+    )
+    # Both axes run through the technologies in the same order, x from the left and y
+    # from the bottom as in the reference, so the diagonal rises to the right
+    for row, column in np.ndindex(size, size):
+        ax = axes[row, column]
+        x, y = dims[column], dims[size - 1 - row]
+        for i, (horizon, color) in enumerate(zip(horizons, colors)):
+            at = points.xs(horizon, level="horizon")
+            if x == y:
+                # The range of the technology, on the line where both axes agree, an
+                # earlier and mostly narrower period on top of a later one
+                span = [at[x].min(), at[x].max()]
+                ax.plot(span, span, color=color, linewidth=1.2, zorder=3 - 0.1 * i)
+                continue
+            outline = hull_polygon(at[[x, y]])
+            # Closed, unless the pathways of the period lie on a line
+            closed = (
+                pd.concat([outline, outline.iloc[:1]]) if len(outline) > 2 else outline
+            )
+            ax.plot(
+                closed[x], closed[y], color=color, linewidth=1.2, label=str(horizon)
+            )
+            ax.plot(
+                at.loc[OPTIMUM, x],
+                at.loc[OPTIMUM, y],
+                linestyle="none",
+                marker="x",
+                color=color,
+                zorder=3,
+            )
+        ax.set_xlim(0, limits[x])
+        ax.set_ylim(0, limits[y])
+        # Wrapped, so that the long names keep the panels of equal size
+        if row == size - 1:
+            ax.set_xlabel(textwrap.fill(INVESTMENTS[x], 12))
+        if column == 0:
+            ax.set_ylabel(textwrap.fill(INVESTMENTS[y], 16))
+
+    fig.supylabel(
+        axis_label(r"Annualized investment $u_{p,a,s}$", BILLION_EUROS),
+        fontsize="medium",
+    )
+    # The periods, and the cost optimum of each, below the grid in place of a label of
+    # the x axes, which the legend would overlap
+    handles, labels = axes[-1, 1].get_legend_handles_labels()
+    marker = mlines.Line2D([], [], linestyle="none", marker="x", color="black")
+    fig.legend(
+        [*handles, marker],
+        [*labels, COST_OPTIMAL],
+        loc="outside lower center",
+        ncols=len(horizons) + 1,
+        title=axis_label(r"Annualized investment $u_{p,a,s}$", BILLION_EUROS)
+        + r", investment period $a$",
+        title_fontsize="medium",
+    )
+
+    return fig, points
+
+
+@figure
+def design_flexibility(results: Results, slack: str = READING_SLACK):
+    """
+    The design flexibility of chapter 3 of the cost optimum and every alternative found
+    at `slack`, per investment period and in the order of `cost_bars`: the indicator
+    read at the investments of each pathway in the design space of that slack.
+    """
+    flexibility = results.features("DE")[FLEXIBILITY].unstack("horizon")
+    horizons = results.study.x
+    # The optimum is measured against every slack apart, see `cost_optimal_pathway`
+    runs = {("", slack): COST_OPTIMAL} | {
+        (objective, slack): label
+        for objective, (_, label) in (
+            FEATURE_OBJECTIVES | FLEXIBILITY_OBJECTIVES
+        ).items()
+    }
+    drawn = flexibility.reindex(list(runs))[horizons]
+    values = drawn.to_numpy(dtype=float)
+
+    fig, ax = subplots(width=0.8, height=0.9 * TEXT_WIDTH)
+    colors = colormaps[FLEXIBILITY_MAP]
+    mesh = ax.pcolormesh(
+        values, cmap=colors, vmin=0, vmax=1, edgecolors="white", linewidth=0.5
+    )
+    for (row, column), value in np.ndenumerate(values):
+        if not np.isfinite(value):
+            continue
+        red, green, blue, _ = colors(value)
+        dark = 0.2126 * red + 0.7152 * green + 0.0722 * blue < 0.5
+        ax.text(
+            column + 0.5,
+            row + 0.5,
+            f"{value:.2f}",
+            ha="center",
+            va="center",
+            color="white" if dark else "black",
+        )
+    ax.set_xticks(np.arange(len(horizons)) + 0.5, horizons)
+    ax.set_yticks(np.arange(len(runs)) + 0.5, list(runs.values()))
+    ax.invert_yaxis()
+    ax.xaxis.tick_top()
+    ax.xaxis.set_label_position("top")
+    ax.set_xlabel(PERIOD)
+    ax.tick_params(length=0)
+    ax.grid(visible=False)
+    # The cost optimum, the targeted features and the capacities apart
+    for boundary in (1, 1 + len(FEATURE_OBJECTIVES)):
+        ax.axhline(boundary, color="white", linewidth=3)
+    bar = fig.colorbar(
+        mesh, ax=ax, label=r"Design flexibility $\varPsi_{p,a}$", aspect=40
+    )
+    # A long colorbar is rasterized, which pgf writes as an image beside the figure that
+    # the thesis does not find
+    bar.solids.set_rasterized(False)
+
+    return fig, drawn
+
+
+@figure
+def cost_bars(results: Results, slack: str = READING_SLACK):
     """
     Germany's annual costs per investment period, stacked by technology group: the cost
     optimum over every alternative found at `slack`, one panel per period.

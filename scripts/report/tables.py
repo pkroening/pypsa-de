@@ -18,6 +18,7 @@ from scripts.report.figures import (
     COST_OPTIMAL,
     FEATURE_OBJECTIVES,
     FLEXIBILITY_OBJECTIVES,
+    READING_SLACK,
 )
 from scripts.report.style import in_report_unit, slack_percent
 
@@ -30,11 +31,13 @@ NO_MULTIPLIER: float = 1e-9
 TABLE_LEVELS: list[str] = ["objective", "slack"]
 MISSING: str = "--"
 DAGGER: str = r"\rlap{\textsuperscript{\dag}}"
-NOTE: str = (
-    r"Feature changes relative to the magnitude of the cost-optimal value; "
+# The note under an objective table, the marks explained only where the table sets them
+NOTE: str = r"Feature changes relative to the magnitude of the cost-optimal value"
+DAGGER_NOTE: str = (
     r"\textsuperscript{\dag}\,whole relative slack spent, although a larger relative "
-    r"slack would not improve the targeted objective; " + MISSING + " not solved."
+    r"slack would not improve the targeted objective"
 )
+MISSING_NOTE: str = MISSING + " not solved"
 
 BILLION_EUROS: str = r"\unit{\mrd\eur\per\annum}"
 MEGATONNES: str = r"\unit{\mega\tonne\per\annum}"
@@ -268,7 +271,16 @@ def capacity_extremes(results: Results) -> Styler:
 
 @table
 def objectives_features(results: Results) -> tuple[str, pd.DataFrame]:
-    """The targeted features of costs, emissions, land use, inequality and imports."""
+    """
+    The targeted features of costs, emissions, land use, inequality and imports at the
+    slack chapter 4 reads them at.
+    """
+    return objective_table(results, FEATURE_OBJECTIVES, [READING_SLACK])
+
+
+@table
+def objectives_features_slacks(results: Results) -> tuple[str, pd.DataFrame]:
+    """The targeted features at every slack, for the appendix."""
     return objective_table(results, FEATURE_OBJECTIVES)
 
 
@@ -279,19 +291,22 @@ def objectives_flexibility(results: Results) -> tuple[str, pd.DataFrame]:
 
 
 def objective_table(
-    results: Results, objectives: dict[str, tuple[str, str]]
+    results: Results,
+    objectives: dict[str, tuple[str, str]],
+    slacks: list[str] | None = None,
 ) -> tuple[str, pd.DataFrame]:
     """
-    What every objective found at every slack, per investment period: how far it moved
-    the feature it targets off the cost optimum and how much of Germany's costs it
-    spent for it, with the periods marked where it spent the whole slack although the
-    German row limits nothing there. A run that did not solve reads as missing.
+    What every objective found at `slacks`, every slack of the study unless given, per
+    investment period: how far it moved the feature it targets off the cost optimum
+    and how much of Germany's costs it spent for it, with the periods marked where it
+    spent the whole slack although the German row limits nothing there. A run that did
+    not solve reads as missing. A table of one slack leaves out the column naming it.
     """
     frame = results.features("DE")
     row = results.cost_row("DE")
     study = results.study
     horizons = study.x
-    slacks = sorted(study.slacks, key=float)
+    slacks = sorted(slacks or study.slacks, key=float)
     cost = change(frame, "cost")
 
     measured = {}
@@ -315,23 +330,43 @@ def objective_table(
     data = data.unstack("horizon")
 
     columns = len(horizons)
+    per_slack = len(slacks) > 1
+    labels = ["Objective", r"\(\upvarepsilon_\text{DE}\)"][: 1 + per_slack]
+    lead = len(labels)
+    # With one row each, the objectives take the room of the slack column and the numbers
+    # sit closer, as in `reference_features`, so that a name breaks without hyphens
+    if per_slack:
+        layout = "Xl" + "r" * 2 * columns
+    else:
+        layout = r">{\raggedright\arraybackslash}X" + f"*{{{2 * columns}}}{{{GAP}r}}"
+    spans = (
+        " &" * lead
+        + rf" \multicolumn{{{columns}}}{{c}}{{Feature change / \unit{{\percent}}}}"
+        + rf" & \multicolumn{{{columns}}}{{c}}{{Cost increase / \unit{{\percent}}}} \\"
+    )
     lines = [
-        rf"\begin{{tabularx}}{{\textwidth}}{{@{{}}Xl{'r' * 2 * columns}@{{}}}}",
+        rf"\begin{{tabularx}}{{\textwidth}}{{@{{}}{layout}@{{}}}}",
         r"\toprule",
-        rf" & & \multicolumn{{{columns}}}{{c}}{{Feature change / \unit{{\percent}}}}"
-        rf" & \multicolumn{{{columns}}}{{c}}{{Cost increase / \unit{{\percent}}}} \\",
-        rf"\cmidrule(lr){{3-{2 + columns}}} \cmidrule(l){{{3 + columns}-{2 + 2 * columns}}}",
-        r"Objective & \(\upvarepsilon_\text{DE}\) & "
-        + " & ".join(str(h) for h in horizons * 2)
-        + r" \\",
+        spans,
+        rf"\cmidrule(lr){{{lead + 1}-{lead + columns}}}"
+        rf" \cmidrule(l){{{lead + 1 + columns}-{lead + 2 * columns}}}",
+        " & ".join(labels + [str(h) for h in horizons * 2]) + r" \\",
         r"\midrule",
     ]
+    daggered = missing = False
     for i, (objective, (_, label)) in enumerate(objectives.items()):
-        if i:
+        if i and per_slack:
             lines.append(r"\addlinespace")
         for j, slack in enumerate(slacks):
-            first = rf"\multirow{{{len(slacks)}}}{{=}}{{{label}}}" if j == 0 else ""
-            cells = [first, slack_percent(slack)]
+            if not per_slack:
+                cells = [label]
+            elif j == 0:
+                cells = [
+                    rf"\multirow{{{len(slacks)}}}{{=}}{{{label}}}",
+                    slack_percent(slack),
+                ]
+            else:
+                cells = ["", slack_percent(slack)]
             run = (
                 data.loc[(objective, slack)]
                 if (objective, slack) in data.index
@@ -346,15 +381,22 @@ def objective_table(
                     cells.append(MISSING)
                     continue
                 marked = bool(run[("unlimiting", horizon)])
+                daggered |= marked
                 cells.append(
                     cost_increase(run[("cost", horizon)]) + (DAGGER if marked else "")
                 )
+            missing |= MISSING in cells
             lines.append(" & ".join(cells) + r" \\")
+    note = "; ".join(
+        [NOTE]
+        + ([DAGGER_NOTE] if daggered else [])
+        + ([MISSING_NOTE] if missing else [])
+    )
     lines += [
         r"\bottomrule",
         r"\end{tabularx}",
         r"\par\smallskip",
-        rf"{{\footnotesize\raggedright {NOTE}\par}}",
+        rf"{{\footnotesize\raggedright {note}.\par}}",
     ]
 
     return "\n".join(lines) + "\n", data
