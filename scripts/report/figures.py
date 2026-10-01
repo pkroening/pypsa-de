@@ -737,11 +737,11 @@ def feature_heatmap(results: Results) -> dict[str, tuple]:
 
 def feature_heatmap_at(results: Results, slack: str):
     """
-    The features of chapter 3 of the cost optimum and every alternative found at
-    `slack`, each the mean over the investment periods, in the order of `cost_bars`,
-    after the decision-maker heatmap of the study: a cell is coloured by where its
-    value lies between the least and the most desirable value of its column, and the
-    feature an alternative targets is framed.
+    The features of chapter 3 of the cost optimum and the alternatives of the feature
+    objectives found at `slack`, each the mean over the investment periods, after the
+    decision-maker heatmap of the study: a cell is coloured by where its value lies
+    between the least and the most desirable value of its column, and the feature an
+    alternative targets is framed.
     """
     columns = [*FEATURE_PANELS, FLEXIBILITY]
     means = results.features("DE")[columns].groupby(level=["objective", "slack"]).mean()
@@ -749,9 +749,7 @@ def feature_heatmap_at(results: Results, slack: str):
     means.loc[OPTIMUM, FLEXIBILITY] = means.loc[("", slack), FLEXIBILITY]
     runs = {OPTIMUM: COST_OPTIMAL} | {
         (objective, slack): label
-        for objective, (_, label) in (
-            FEATURE_OBJECTIVES | FLEXIBILITY_OBJECTIVES
-        ).items()
+        for objective, (_, label) in FEATURE_OBJECTIVES.items()
     }
     factors = {f: factor for f, (_, _, factor, _) in FEATURE_PANELS.items()}
     drawn = means.reindex(list(runs))[columns] / pd.Series(factors | {FLEXIBILITY: 1.0})
@@ -766,7 +764,7 @@ def feature_heatmap_at(results: Results, slack: str):
     desirable = desirable.fillna(0.5).where(drawn.notna())
 
     values = desirable.to_numpy(dtype=float)
-    fig, ax = subplots(height=1.1 * TEXT_WIDTH)
+    fig, ax = subplots(height=0.8 * TEXT_WIDTH)
     colors = colormaps[DESIRABILITY_MAP]
     mesh = ax.pcolormesh(
         values, cmap=colors, vmin=0, vmax=1, edgecolors="white", linewidth=0.5
@@ -824,9 +822,8 @@ def feature_heatmap_at(results: Results, slack: str):
     ax.xaxis.tick_top()
     ax.tick_params(length=0)
     ax.grid(visible=False)
-    # The cost optimum, the targeted features and the capacities apart
-    for boundary in (1, 1 + len(FEATURE_OBJECTIVES)):
-        ax.axhline(boundary, color="white", linewidth=3)
+    # The cost optimum apart from the alternatives
+    ax.axhline(1, color="white", linewidth=3)
     bar = fig.colorbar(mesh, ax=ax, aspect=40)
     bar.set_ticks([0, 1], labels=["least\ndesirable", "most\ndesirable"])
     # A long colorbar is rasterized, which pgf writes as an image beside the figure that
