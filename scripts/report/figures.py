@@ -436,16 +436,14 @@ def design_space_cumulative_at(results: Results, slack: str):
 
 def per_slack(results: Results, draw: Callable) -> dict[str, tuple]:
     """
-    A figure drawn by `draw` at every slack of the study: the slack chapter 4 reads
-    under the plain name of the figure, every other one for the appendix under its
-    percentage, the decimal point written as an underscore, such as `_2_5`.
+    A figure drawn by `draw` at every slack of the study, each under the name of the
+    figure and its percentage, the decimal point written as an underscore, such as
+    `_2_5`.
     """
-    figures = {}
-    for slack in results.study.slacks:
-        percent = f"{float(slack) * 100:g}".replace(".", "_")
-        figures["" if slack == READING_SLACK else percent] = draw(results, slack)
-
-    return figures
+    return {
+        f"{float(slack) * 100:g}".replace(".", "_"): draw(results, slack)
+        for slack in results.study.slacks
+    }
 
 
 def cumulative(frame: pd.DataFrame, horizons: list[int]) -> pd.DataFrame:
