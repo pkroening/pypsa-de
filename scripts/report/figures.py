@@ -603,7 +603,12 @@ def period_legend(fig, ax, horizons: list[int], quantity: str):
 
 
 @figure
-def design_flexibility(results: Results, slack: str = READING_SLACK):
+def design_flexibility(results: Results) -> dict[str, tuple]:
+    """`design_flexibility_at` at every slack of the study, see `per_slack`."""
+    return per_slack(results, design_flexibility_at)
+
+
+def design_flexibility_at(results: Results, slack: str):
     """
     The design flexibility of chapter 3 of the cost optimum and every alternative found
     at `slack`, per investment period and in the order of `cost_bars`: the indicator
@@ -628,6 +633,8 @@ def design_flexibility(results: Results, slack: str = READING_SLACK):
     )
     for (row, column), value in np.ndenumerate(values):
         if not np.isfinite(value):
+            # A run that did not solve, marked as the tables mark it
+            ax.text(column + 0.5, row + 0.5, "--", ha="center", va="center")
             continue
         red, green, blue, _ = colors(value)
         dark = 0.2126 * red + 0.7152 * green + 0.0722 * blue < 0.5
