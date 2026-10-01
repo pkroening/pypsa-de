@@ -552,19 +552,24 @@ def draw_hulls(ax, points: pd.DataFrame, x: str, y: str, horizons: list[int]):
 
 def period_legend(fig, ax, horizons: list[int], quantity: str):
     """
-    The periods, and the cost optimum of each, below the grid in place of a label of
-    the x axes, which the legend would overlap; `quantity` names what the x axes
-    measure.
+    The periods, and the cost optimum of each, below the grid, titled by what the x
+    axes measure, `quantity`, in place of a label of the figure, which the legend would
+    overlap; the periods are named in front of their colours.
     """
     handles, labels = ax.get_legend_handles_labels()
     marker = mlines.Line2D([], [], linestyle="none", marker="x", color="black")
+    name = mlines.Line2D([], [], linestyle="none")
     fig.legend(
-        [*handles, marker],
-        [*labels, COST_OPTIMAL],
+        [name, *handles, marker],
+        [rf"{PERIOD}:", *labels, COST_OPTIMAL],
         loc="outside lower center",
-        ncols=len(horizons) + 1,
-        title=quantity + r", investment period $a$",
+        ncols=len(horizons) + 2,
+        title=quantity,
         title_fontsize="medium",
+        # Closer than the defaults, so that the row fits the text width
+        handlelength=1.5,
+        handletextpad=0.4,
+        columnspacing=1.0,
     )
 
 
