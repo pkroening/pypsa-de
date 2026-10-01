@@ -496,8 +496,9 @@ def feature_space_at(results: Results, slack: str):
     limits = 1.05 * technologies.max()
 
     columns, rows = list(INVESTMENTS), list(FEATURE_PANELS)
+    # A page, less the room of a caption of four lines
     fig, axes = subplots(
-        height=0.9 * TEXT_HEIGHT,
+        height=0.85 * TEXT_HEIGHT,
         nrows=len(rows),
         ncols=len(columns),
         sharex="col",
