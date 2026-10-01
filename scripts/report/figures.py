@@ -436,9 +436,9 @@ def design_space_cumulative_at(results: Results, slack: str):
 
 def per_slack(results: Results, draw: Callable) -> dict[str, tuple]:
     """
-    A figure drawn by `draw` at every slack of the study, each under the name of the
-    figure and its percentage, the decimal point written as an underscore, such as
-    `_2_5`.
+    What `draw` makes of every slack of the study, a figure or a table, each under
+    its name and the percentage of the slack, the decimal point written as an
+    underscore, such as `_2_5`.
     """
     return {
         f"{float(slack) * 100:g}".replace(".", "_"): draw(results, slack)

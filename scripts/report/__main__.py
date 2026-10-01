@@ -9,8 +9,8 @@ Write the figures and tables of the report off the frozen results of the study.
 A figure lands in the report's results folder as pgf with a png beside it, or as pdf
 where it holds too many points for pgf, a table as a booktabs tabular, either with its
 frame as csv beside it; a pdf preview of a figure goes under the results of the study.
-A figure of several parts, such as one per investment period, writes each under its
-name and the part. Without a name, every figure and table is written.
+A figure or table of several parts, such as one per investment period or slack, writes
+each under its name and the part. Without a name, every figure and table is written.
 """
 
 import argparse
@@ -75,11 +75,14 @@ def main():
             continue
         logger.info(f"table {name}")
         built = build(results)
-        if isinstance(built, Styler):
-            built = built.to_latex(hrules=True, multicol_align="c"), built.data
-        tex, data = built
-        (output / f"{name}.tex").write_text(tex)
-        data.to_csv(output / f"{name}.csv")
+        parts = built if isinstance(built, dict) else {"": built}
+        for part, made in parts.items():
+            if isinstance(made, Styler):
+                made = made.to_latex(hrules=True, multicol_align="c"), made.data
+            tex, data = made
+            stem = f"{name}_{part}" if part != "" else name
+            (output / f"{stem}.tex").write_text(tex)
+            data.to_csv(output / f"{stem}.csv")
 
 
 if __name__ == "__main__":

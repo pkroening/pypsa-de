@@ -18,7 +18,7 @@ from scripts.report.figures import (
     COST_OPTIMAL,
     FEATURE_OBJECTIVES,
     FLEXIBILITY_OBJECTIVES,
-    READING_SLACK,
+    per_slack,
 )
 from scripts.report.style import in_report_unit, slack_percent
 
@@ -270,24 +270,31 @@ def capacity_extremes(results: Results) -> Styler:
 
 
 @table
-def objectives_features(results: Results) -> tuple[str, pd.DataFrame]:
+def objectives_features(results: Results) -> dict[str, tuple]:
     """
-    The targeted features of costs, emissions, land use, inequality and imports at the
-    slack chapter 4 reads them at.
+    The targeted features of costs, emissions, land use, inequality and imports, a
+    table per slack, see `per_slack`.
     """
-    return objective_table(results, FEATURE_OBJECTIVES, [READING_SLACK])
+    return per_slack(results, objectives_features_at)
+
+
+def objectives_features_at(results: Results, slack: str) -> tuple[str, pd.DataFrame]:
+    """The targeted features of costs, emissions, land use, inequality and imports."""
+    return objective_table(results, FEATURE_OBJECTIVES, [slack])
 
 
 @table
-def objectives_features_slacks(results: Results) -> tuple[str, pd.DataFrame]:
-    """The targeted features at every slack, for the appendix."""
-    return objective_table(results, FEATURE_OBJECTIVES)
+def objectives_flexibility(results: Results) -> dict[str, tuple]:
+    """
+    The capacities and the generation spanning the design space, a table per slack,
+    see `per_slack`.
+    """
+    return per_slack(results, objectives_flexibility_at)
 
 
-@table
-def objectives_flexibility(results: Results) -> tuple[str, pd.DataFrame]:
+def objectives_flexibility_at(results: Results, slack: str) -> tuple[str, pd.DataFrame]:
     """The capacities and the generation spanning the design space."""
-    return objective_table(results, FLEXIBILITY_OBJECTIVES)
+    return objective_table(results, FLEXIBILITY_OBJECTIVES, [slack])
 
 
 def objective_table(
