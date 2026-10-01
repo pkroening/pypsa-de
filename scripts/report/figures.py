@@ -86,12 +86,12 @@ INVESTMENTS: dict[str, str] = {
 }
 FLEXIBILITY: str = "flex_investment"  # the design flexibility of a pathway
 FLEXIBILITY_MAP: str = "Blues"  # one hue, apart from the oranges of the slacks
-# One colour per investment period, every pair apart under normal vision and red-green
-# colour blindness, since all periods share a panel: green, sky blue, violet and wine,
-# in the order of their hues, chosen in OKLCH apart from the oranges of the slacks;
-# every pair at least 20 apart in OKLab (x 100) under protanopia and deuteranopia and 21
-# under normal vision, each at least 3:1 against white
-PERIOD_COLORS: list[str] = ["#58a219", "#1c9ac1", "#532bc7", "#9a0f51"]
+# One colour per investment period, every pair far apart, since all periods share a
+# panel: green, blue, purple and red, in the order of their hues, chosen in OKLCH apart
+# from the oranges of the slacks to keep the closest pair as far apart as possible;
+# every pair at least 31 apart in OKLab (x 100) under normal vision and 15 under each
+# simulated colour blindness, each at least 3:1 against white
+PERIOD_COLORS: list[str] = ["#799f12", "#0548ab", "#ca41fc", "#ab0c1d"]
 # The objectives of a table, each with the feature it targets and its row label
 FEATURE_OBJECTIVES: dict[str, tuple[str, str]] = {
     "min-capex": ("capex", r"Min.\ capital costs"),
