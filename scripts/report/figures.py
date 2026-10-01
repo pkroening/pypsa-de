@@ -15,7 +15,7 @@ from matplotlib import colormaps
 from matplotlib import lines as mlines
 
 from scripts._helpers import rename_techs
-from scripts.mga.hull import SLICE_LEVELS, flexibility, hull_polygon
+from scripts.mga.hull import hull_polygon
 from scripts.mga.plot import slack_style
 from scripts.report.data import OPTIMUM, Results, envelope, explored, optimum
 from scripts.report.style import (
@@ -600,91 +600,6 @@ def period_legend(fig, ax, horizons: list[int], quantity: str):
         title=quantity + r", investment period $a$",
         title_fontsize="medium",
     )
-
-
-@figure
-def design_flexibility_curves(results: Results) -> dict[str, tuple]:
-    """`design_flexibility_curves_at` at every slack of the study, see `per_slack`."""
-    return per_slack(results, design_flexibility_curves_at)
-
-
-def design_flexibility_curves_at(results: Results, slack: str):
-    """
-    The design flexibility of chapter 3 with one technology fixed, after Figure 5 of
-    van Greevenbroek et al. (2025): a row per investment period and a column per
-    technology, the indicator over the annualized capital costs of the installed
-    capacities the technology is fixed at, cut off where it reaches zero, and the cost
-    optimum marked where the indicator of a pathway is read, see `cloud_flexibility`.
-    """
-    horizons = results.study.x
-    dims = list(INVESTMENTS)
-    points = explored(results.capital_costs("DE"), slack)[dims].dropna()
-
-    fig, axes = subplots(
-        height=0.85 * TEXT_WIDTH,
-        nrows=len(horizons),
-        ncols=len(dims),
-        sharex="col",
-        sharey=True,
-    )
-    drawn = []
-    for (row, horizon), (column, dim) in itertools.product(
-        enumerate(horizons), enumerate(dims)
-    ):
-        ax = axes[row, column]
-        cloud = points.xs(horizon, level="horizon")
-        curve = flexibility(cloud, dim, SLICE_LEVELS)
-        curve.index = curve.index / 1e9
-        spanned = cut_off(curve)
-        ax.plot(spanned.index, spanned, color=PERIOD_COLORS[row])
-        at = cloud.loc[OPTIMUM, dim] / 1e9
-        ax.plot(
-            at,
-            np.interp(at, curve.index, curve),
-            linestyle="none",
-            marker="x",
-            color="black",
-            label=COST_OPTIMAL,
-            zorder=3,
-        )
-        drawn.append(
-            spanned.rename_axis("fixed")
-            .rename("flexibility")
-            .reset_index()
-            .assign(horizon=horizon, technology=dim)
-        )
-        if row == 0:
-            ax.set_title(INVESTMENTS[dim])
-        if column == 0:
-            ax.set_ylabel(str(horizon))
-    axes[0, 0].set_ylim(0, 1.05)
-    axes[0, 0].set_yticks([0, 0.5, 1])
-
-    fig.supylabel(r"Design flexibility $\psi_{a,s}$", fontsize="medium")
-    # The marker below the grid, titled by what the x axes measure, which a label of
-    # the figure would overlap
-    handles, labels = axes[0, 0].get_legend_handles_labels()
-    fig.legend(
-        handles[:1],
-        labels[:1],
-        loc="outside lower center",
-        title=axis_label(r"Fixed annualized capital costs $\xi$", BILLION_EUROS),
-        title_fontsize="medium",
-    )
-
-    return fig, pd.concat(drawn).set_index(["horizon", "technology", "fixed"])
-
-
-def cut_off(curve: pd.Series) -> pd.Series:
-    """
-    The stretch of a curve the study still spans something over, ends included, the
-    way `plot_flexibility` cuts it.
-    """
-    inside = curve[curve > 0]
-    if inside.empty:
-        return inside
-
-    return curve.loc[inside.index[0] : inside.index[-1]]
 
 
 @figure
