@@ -401,14 +401,60 @@ def draw_bands(ax, frame: pd.DataFrame, feature: str, factor: float, study) -> l
 def design_space(results: Results, slack: str = READING_SLACK):
     """
     The design space of chapter 3 at `slack` projected onto every pair of its
-    technologies, after Figure S7 of van Greevenbroek et al. (2025): a full grid of one
-    panel per pair, the outline of the convex hull of the explored pathways in each
-    investment period and the cost optimum of each period marked; the diagonal holds the
-    range of a technology alone. A technology keeps one scale in its column and its row.
+    technologies, after Figure S7 of van Greevenbroek et al. (2025), over the
+    annualized investments of each period, see `draw_design_space`.
+    """
+    points = explored(results.features("DE"), slack)[list(INVESTMENTS)].dropna() / 1e9
+    quantity = r"Annualized investment $u_{p,a,s}$"
+
+    return draw_design_space(points, results.study.x, quantity), points
+
+
+@figure
+def design_space_cumulative(results: Results, slack: str = READING_SLACK):
+    """
+    `design_space` over the cumulative capital costs of the technologies: what a
+    pathway has spent on the fleet of a technology up to and including a period, the
+    annualized capital costs of every period weighted by the years it stands for, see
+    `cumulative`, so that a later period lies further out than an earlier one.
+    """
+    capital = explored(results.capital_costs("DE"), slack)[list(INVESTMENTS)]
+    points = cumulative(capital.dropna(), results.study.x) / 1e9
+    quantity = "Cumulative capital costs"
+
+    return (
+        draw_design_space(points, results.study.x, quantity, r"\unit{\mrd\eur}"),
+        points,
+    )
+
+
+def cumulative(frame: pd.DataFrame, horizons: list[int]) -> pd.DataFrame:
+    """
+    The annual values of every run summed over the periods up to each horizon, each
+    period weighted by the years it stands for, until the next period and the last as
+    long as the one before, the years weighting of chapter 2.
+    """
+    following = [*horizons[1:], 2 * horizons[-1] - horizons[-2]]
+    years = pd.Series(np.subtract(following, horizons), horizons)
+    weighted = frame.mul(years, axis=0, level="horizon").sort_index()
+
+    return weighted.groupby(level=["objective", "slack"]).cumsum()
+
+
+def draw_design_space(
+    points: pd.DataFrame,
+    horizons: list[int],
+    quantity: str,
+    unit: str = BILLION_EUROS,
+):
+    """
+    A full grid of one panel per pair of technologies, the outline of the convex hull
+    of the explored pathways in each investment period and the cost optimum of each
+    period marked; the diagonal holds the range of a technology alone. A technology
+    keeps one scale in its column and its row, `quantity` names what the axes measure
+    in `unit`.
     """
     dims = list(INVESTMENTS)
-    points = explored(results.features("DE"), slack)[dims].dropna() / 1e9
-    horizons = results.study.x
     colors = PERIOD_COLORS[: len(horizons)]
     limits = 1.05 * points.max()
 
@@ -453,10 +499,7 @@ def design_space(results: Results, slack: str = READING_SLACK):
         if column == 0:
             ax.set_ylabel(textwrap.fill(INVESTMENTS[y], 16))
 
-    fig.supylabel(
-        axis_label(r"Annualized investment $u_{p,a,s}$", BILLION_EUROS),
-        fontsize="medium",
-    )
+    fig.supylabel(axis_label(quantity, unit), fontsize="medium")
     # The periods, and the cost optimum of each, below the grid in place of a label of
     # the x axes, which the legend would overlap
     handles, labels = axes[-1, 1].get_legend_handles_labels()
@@ -466,12 +509,11 @@ def design_space(results: Results, slack: str = READING_SLACK):
         [*labels, COST_OPTIMAL],
         loc="outside lower center",
         ncols=len(horizons) + 1,
-        title=axis_label(r"Annualized investment $u_{p,a,s}$", BILLION_EUROS)
-        + r", investment period $a$",
+        title=axis_label(quantity, unit) + r", investment period $a$",
         title_fontsize="medium",
     )
 
-    return fig, points
+    return fig
 
 
 @figure

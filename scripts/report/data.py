@@ -17,6 +17,7 @@ import yaml
 
 from scripts._helpers import rename_techs
 from scripts.make_global_summary import LEVELS
+from scripts.mga.features.investment import priced_technologies
 from scripts.mga.registry import evaluate_weighted_feature
 from scripts.mga.study import Study, clean_columns, read_features
 from scripts.mga.units import feature_units
@@ -71,6 +72,36 @@ class Results:
         `kind` names one, both summed otherwise, which is what the near-cost-optimality
         row of the region holds, see `make_summary`.
         """
+        summary = self.nodal_costs(region, kind)
+        technology = summary.index.get_level_values("carrier").map(rename_techs)
+
+        return by_run(summary.groupby(technology).sum())
+
+    @cache
+    def capital_costs(self, region: str = "DE") -> pd.DataFrame:
+        """
+        The annualized capital costs of `region` per run and horizon, a column per
+        investment feature of the mga config, each summing the carriers the feature
+        weighs, see `priced_technologies`: the costs of every active component, the
+        fleet standing in a horizon, where the investment feature counts what the
+        horizon builds.
+        """
+        with open(self.config) as file:
+            features = yaml.safe_load(file)["mga"]["features"]
+        summary = self.nodal_costs(region, "capital")
+        carriers = summary.index.get_level_values("carrier")
+        priced = {}
+        for feature, weights in priced_technologies(features).items():
+            weighed = carriers.map(weights).fillna(0.0).to_numpy()
+            priced[feature] = summary.mul(weighed, axis=0).sum()
+
+        return by_run(pd.DataFrame(priced).T)
+
+    def nodal_costs(self, region: str, kind: str | None = None) -> pd.DataFrame:
+        """
+        The rows of the cost summary at the nodes of `region`, a row per component and
+        carrier, of the capital or the marginal costs where `kind` names one.
+        """
         summary = pd.read_csv(
             self.csvs / "nodal_costs.csv",
             index_col=[0, 1, 2, 3],
@@ -80,9 +111,8 @@ class Results:
         if kind is not None:
             summary = summary.xs(kind, level="cost", drop_level=False)
         at = summary.index.get_level_values("location").str.startswith(region)
-        technology = summary.index.get_level_values("carrier").map(rename_techs)
 
-        return by_run(summary[at].groupby(technology).sum())
+        return summary[at]
 
     @cache
     def electricity_balance(self, horizon: int, region: str = "DE") -> pd.DataFrame:
