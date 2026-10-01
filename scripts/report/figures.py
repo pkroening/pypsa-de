@@ -13,6 +13,7 @@ import numpy as np
 import pandas as pd
 from matplotlib import colormaps
 from matplotlib import lines as mlines
+from matplotlib.patches import Rectangle
 from matplotlib.ticker import MaxNLocator
 
 from scripts._helpers import rename_techs
@@ -88,6 +89,11 @@ INVESTMENTS: dict[str, str] = {
 }
 FLEXIBILITY: str = "flex_investment"  # the design flexibility of a pathway
 FLEXIBILITY_MAP: str = "Blues"  # one hue, apart from the oranges of the slacks
+# Undesirable red, desirable blue, white between, the blue of `design_flexibility`
+DESIRABILITY_MAP: str = "RdBu"
+# The features a pathway is better off holding more of; every other one is better low
+MORE_DESIRABLE: set[str] = {FLEXIBILITY}
+HEATMAP_SIZE: float = 7.0  # the type of `feature_heatmap`, whose cells are narrow
 # The type of `feature_pairs`, whose panels are too small for the text size
 PAIR_TICK_SIZE: float = 6.0
 PAIR_LABEL_SIZE: float = 7.0
@@ -721,6 +727,113 @@ def design_flexibility_at(results: Results, slack: str):
     bar.solids.set_rasterized(False)
 
     return fig, drawn
+
+
+@figure
+def feature_heatmap(results: Results) -> dict[str, tuple]:
+    """`feature_heatmap_at` at every slack of the study, see `per_slack`."""
+    return per_slack(results, feature_heatmap_at)
+
+
+def feature_heatmap_at(results: Results, slack: str):
+    """
+    The features of chapter 3 of the cost optimum and every alternative found at
+    `slack`, each the mean over the investment periods, in the order of `cost_bars`,
+    after the decision-maker heatmap of the study: a cell is coloured by where its
+    value lies between the least and the most desirable value of its column, and the
+    feature an alternative targets is framed.
+    """
+    columns = [*FEATURE_PANELS, FLEXIBILITY]
+    means = results.features("DE")[columns].groupby(level=["objective", "slack"]).mean()
+    # The optimum is measured against every slack apart, see `cost_optimal_pathway`
+    means.loc[OPTIMUM, FLEXIBILITY] = means.loc[("", slack), FLEXIBILITY]
+    runs = {OPTIMUM: COST_OPTIMAL} | {
+        (objective, slack): label
+        for objective, (_, label) in (
+            FEATURE_OBJECTIVES | FLEXIBILITY_OBJECTIVES
+        ).items()
+    }
+    factors = {f: factor for f, (_, _, factor, _) in FEATURE_PANELS.items()}
+    drawn = means.reindex(list(runs))[columns] / pd.Series(factors | {FLEXIBILITY: 1.0})
+
+    # Where a value lies between the least and the most desirable one of its column; a
+    # column every pathway holds alike is neither
+    low, high = drawn.min(), drawn.max()
+    span = (high - low).where(lambda spread: spread > 0)
+    desirable = (high - drawn) / span
+    for column in MORE_DESIRABLE:
+        desirable[column] = (drawn[column] - low[column]) / span[column]
+    desirable = desirable.fillna(0.5).where(drawn.notna())
+
+    values = desirable.to_numpy(dtype=float)
+    fig, ax = subplots(height=1.1 * TEXT_WIDTH)
+    colors = colormaps[DESIRABILITY_MAP]
+    mesh = ax.pcolormesh(
+        values, cmap=colors, vmin=0, vmax=1, edgecolors="white", linewidth=0.5
+    )
+    for (row, column), score in np.ndenumerate(values):
+        value = drawn.iat[row, column]
+        if not np.isfinite(value):
+            # A run that did not solve, marked as the tables mark it
+            ax.text(
+                column + 0.5,
+                row + 0.5,
+                "--",
+                ha="center",
+                va="center",
+                fontsize=HEATMAP_SIZE,
+            )
+            continue
+        # The shares below one with two decimals, everything else whole
+        decimals = 2 if abs(high.iloc[column]) <= 1 else 0
+        text = f"{value:.{decimals}f}"
+        if float(text) == 0:
+            text = f"{0:.{decimals}f}"
+        red, green, blue, _ = colors(score)
+        dark = 0.2126 * red + 0.7152 * green + 0.0722 * blue < 0.5
+        ax.text(
+            column + 0.5,
+            row + 0.5,
+            text,
+            ha="center",
+            va="center",
+            fontsize=HEATMAP_SIZE,
+            color="white" if dark else "black",
+        )
+    # The feature each alternative targets
+    for row, run in enumerate(runs):
+        if run[0] in FEATURE_OBJECTIVES:
+            column = columns.index(FEATURE_OBJECTIVES[run[0]][0])
+            ax.add_patch(
+                Rectangle(
+                    (column, row), 1, 1, fill=False, edgecolor="black", linewidth=1.2
+                )
+            )
+
+    # Upward on one line each, so that no column reads the unit of its neighbour
+    names = [
+        axis_label(title, unit) if unit else title
+        for title, _, _, unit in FEATURE_PANELS.values()
+    ]
+    names.append("Design flexibility")
+    ax.set_xticks(
+        np.arange(len(columns)) + 0.5, names, rotation=90, fontsize=HEATMAP_SIZE
+    )
+    ax.set_yticks(np.arange(len(runs)) + 0.5, list(runs.values()))
+    ax.invert_yaxis()
+    ax.xaxis.tick_top()
+    ax.tick_params(length=0)
+    ax.grid(visible=False)
+    # The cost optimum, the targeted features and the capacities apart
+    for boundary in (1, 1 + len(FEATURE_OBJECTIVES)):
+        ax.axhline(boundary, color="white", linewidth=3)
+    bar = fig.colorbar(mesh, ax=ax, aspect=40)
+    bar.set_ticks([0, 1], labels=["least\ndesirable", "most\ndesirable"])
+    # A long colorbar is rasterized, which pgf writes as an image beside the figure that
+    # the thesis does not find
+    bar.solids.set_rasterized(False)
+
+    return fig, pd.concat({"value": drawn, "desirability": desirable}, axis=1)
 
 
 @figure
