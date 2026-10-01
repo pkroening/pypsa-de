@@ -399,39 +399,23 @@ def draw_bands(ax, frame: pd.DataFrame, feature: str, factor: float, study) -> l
 
 
 @figure
-def design_space(results: Results, slack: str = READING_SLACK):
+def design_space(results: Results) -> dict[str, tuple]:
+    """`design_space_at` at every slack of the study, see `per_slack`."""
+    return per_slack(results, design_space_at)
+
+
+def design_space_at(results: Results, slack: str):
     """
     The design space of chapter 3 at `slack` projected onto every pair of its
     technologies, after Figure S7 of van Greevenbroek et al. (2025), over the
-    annualized investments of each period, see `draw_design_space`.
-    """
-    points = explored(results.features("DE"), slack)[list(INVESTMENTS)].dropna() / 1e9
-    quantity = r"Annualized investment $u_{p,a,s}$"
-
-    return draw_design_space(points, results.study.x, quantity), points
-
-
-@figure
-def design_space_cumulative(results: Results) -> dict[str, tuple]:
-    """`design_space_cumulative_at` at every slack of the study, see `per_slack`."""
-    return per_slack(results, design_space_cumulative_at)
-
-
-def design_space_cumulative_at(results: Results, slack: str):
-    """
-    `design_space` over the cumulative capital costs of the technologies: what a
-    pathway has spent on the fleet of a technology up to and including a period, the
-    annualized capital costs of every period weighted by the years it stands for, see
-    `cumulative`, so that a later period lies further out than an earlier one.
+    annualized capital costs of the capacities of each technology installed in a
+    period, see `draw_design_space` and `Results.capital_costs`.
     """
     capital = explored(results.capital_costs("DE"), slack)[list(INVESTMENTS)]
-    points = cumulative(capital.dropna(), results.study.x) / 1e9
-    quantity = "Cumulative capital costs"
+    points = capital.dropna() / 1e9
+    quantity = r"Annualized capital costs $C_a$"
 
-    return (
-        draw_design_space(points, results.study.x, quantity, r"\unit{\mrd\eur}"),
-        points,
-    )
+    return draw_design_space(points, results.study.x, quantity), points
 
 
 def per_slack(results: Results, draw: Callable) -> dict[str, tuple]:
@@ -446,31 +430,12 @@ def per_slack(results: Results, draw: Callable) -> dict[str, tuple]:
     }
 
 
-def cumulative(frame: pd.DataFrame, horizons: list[int]) -> pd.DataFrame:
-    """
-    The annual values of every run summed over the periods up to each horizon, each
-    period weighted by the years it stands for, until the next period and the last as
-    long as the one before, the years weighting of chapter 2.
-    """
-    following = [*horizons[1:], 2 * horizons[-1] - horizons[-2]]
-    years = pd.Series(np.subtract(following, horizons), horizons)
-    weighted = frame.mul(years, axis=0, level="horizon").sort_index()
-
-    return weighted.groupby(level=["objective", "slack"]).cumsum()
-
-
-def draw_design_space(
-    points: pd.DataFrame,
-    horizons: list[int],
-    quantity: str,
-    unit: str = BILLION_EUROS,
-):
+def draw_design_space(points: pd.DataFrame, horizons: list[int], quantity: str):
     """
     A full grid of one panel per pair of technologies, the outline of the convex hull
     of the explored pathways in each investment period and the cost optimum of each
     period marked; the diagonal holds the range of a technology alone. A technology
-    keeps one scale in its column and its row, `quantity` names what the axes measure
-    in `unit`.
+    keeps one scale in its column and its row, `quantity` names what the axes measure.
     """
     dims = list(INVESTMENTS)
     colors = PERIOD_COLORS[: len(horizons)]
@@ -502,29 +467,29 @@ def draw_design_space(
         if column == 0:
             ax.set_ylabel(textwrap.fill(INVESTMENTS[y], 16))
 
-    fig.supylabel(axis_label(quantity, unit), fontsize="medium")
-    period_legend(fig, axes[-1, 1], horizons, axis_label(quantity, unit))
+    fig.supylabel(axis_label(quantity, BILLION_EUROS), fontsize="medium")
+    period_legend(fig, axes[-1, 1], horizons, axis_label(quantity, BILLION_EUROS))
 
     return fig
 
 
 @figure
-def feature_space_cumulative(results: Results) -> dict[str, tuple]:
-    """`feature_space_cumulative_at` at every slack of the study, see `per_slack`."""
-    return per_slack(results, feature_space_cumulative_at)
+def feature_space(results: Results) -> dict[str, tuple]:
+    """`feature_space_at` at every slack of the study, see `per_slack`."""
+    return per_slack(results, feature_space_at)
 
 
-def feature_space_cumulative_at(results: Results, slack: str):
+def feature_space_at(results: Results, slack: str):
     """
-    The features of chapter 3 at `slack` against the cumulative capital costs of the
-    technologies of `design_space_cumulative`: a row per feature, in the order of
+    The features of chapter 3 at `slack` against the annualized capital costs of the
+    installed capacities, the axes of `design_space`: a row per feature, in the order of
     `feature_bands`, a column per technology, the outline of the convex hull of the
     explored pathways in each investment period and the cost optimum of each period
     marked. A feature keeps one scale in its row, around the values it takes.
     """
     horizons = results.study.x
     capital = explored(results.capital_costs("DE"), slack)[list(INVESTMENTS)]
-    technologies = cumulative(capital.dropna(), horizons) / 1e9
+    technologies = capital.dropna() / 1e9
     factors = pd.Series({f: factor for f, (_, _, factor, _) in FEATURE_PANELS.items()})
     features = explored(results.features("DE"), slack)[list(FEATURE_PANELS)] / factors
     points = technologies.join(features, how="inner").dropna()
@@ -555,7 +520,7 @@ def feature_space_cumulative_at(results: Results, slack: str):
                 va="center",
             )
 
-    quantity = axis_label("Cumulative capital costs", r"\unit{\mrd\eur}")
+    quantity = axis_label(r"Annualized capital costs $C_a$", BILLION_EUROS)
     period_legend(fig, axes[-1, 0], horizons, quantity)
 
     return fig, points
