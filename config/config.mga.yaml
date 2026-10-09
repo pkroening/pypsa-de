@@ -141,6 +141,24 @@ scenario:
   - max-capac_turbine
   - max-capac_battery
 
+  # Capacities built up to a horizon (weights -> features)
+  #   max-capac_{technology}_{horizon}
+  #     horizon   a planning horizon but the last, which the objectives above count up to
+  #   A capacity over the pathway improves at the lowest cost through the last vintage,
+  #   so the near optimal space of an earlier horizon is spanned by a run counting the
+  #   expansion of every period up to that horizon alone; after it the pathway
+  #   completes at least cost
+  - max-capac_pv_2035
+  - max-capac_wind_2035
+  - max-capac_H2_El_2035
+  - max-capac_turbine_2035
+  - max-capac_battery_2035
+  - max-capac_pv_2040
+  - max-capac_wind_2040
+  - max-capac_H2_El_2040
+  - max-capac_turbine_2040
+  - max-capac_battery_2040
+
   # Output (weights -> features)
   # minimization not reasonable, it even tries to avoid using existing capacities
   - max-output_pv
@@ -328,34 +346,36 @@ mga:
             p1:
               "H2 Electrolysis": -1
 
-    # What the expansion of a technology costs
-    invest_pv:
-      investment: *pv_carriers
+    # What the fleet of a technology costs: the annualised capital cost of everything
+    # of it standing in the horizon, built, inherited or there before, one part of
+    # `capex` above
+    capex_pv:
+      capex: *pv_carriers
 
-    invest_wind_on:
-      investment: *wind_on_carriers
+    capex_wind_on:
+      capex: *wind_on_carriers
 
-    invest_wind_off:
-      investment: *wind_off_carriers
+    capex_wind_off:
+      capex: *wind_off_carriers
 
-    invest_H2_El:
-      investment: *h2_el_carriers
+    capex_H2_El:
+      capex: *h2_el_carriers
 
-    invest_wind:
-      investment:
+    capex_wind:
+      capex:
         <<: [*wind_on_carriers, *wind_off_carriers]
 
-    # An investment counts the capex as it stands, so the turbines weigh one here
-    # rather than their efficiency
-    invest_turbine:
-      investment:
+    # A capex counts as it stands, so the turbines weigh one here rather than their
+    # efficiency
+    capex_turbine:
+      capex:
         "OCGT": 1
         "CCGT": 1
         "H2 OCGT": 1
         "H2 CCGT": 1
 
-    invest_battery:
-      investment:
+    capex_battery:
+      capex:
         # store and the inverter
         "battery": 1
         "battery charger": 1
@@ -438,12 +458,12 @@ mga:
   # Used for projection and a flexibility indicator.
   # Defined as one list of features each. 
   projections:
-    investment:
-    - invest_pv
-    - invest_wind
-    - invest_turbine
-    - invest_battery
-    - invest_H2_El
+    capex:
+    - capex_pv
+    - capex_wind
+    - capex_turbine
+    - capex_battery
+    - capex_H2_El
 
   # The feature plots are drawn per group, holding the features listed and the
   # pathways of the objectives searching along them; a feature listed nowhere is
@@ -466,13 +486,13 @@ mga:
     # output: &fgroup_output
     # - output_pv
     # - output_wind
-    investment: &fgroup_investment
-    - invest_pv
-    - invest_wind
-    - invest_turbine
-    - invest_battery
-    - invest_H2_El
-    - flex_investment
+    capex: &fgroup_capex
+    - capex_pv
+    - capex_wind
+    - capex_turbine
+    - capex_battery
+    - capex_H2_El
+    - flex_capex
     imports: &fgroup_imports
     - imports_PE_net_carrier
     - imports_PE_fossil_net_carrier
@@ -495,7 +515,7 @@ mga:
     - *fgroup_sustainability
     - *fgroup_capacity
     # - *fgroup_output
-    - *fgroup_investment
+    - *fgroup_capex
     - *fgroup_imports
     - *fgroup_inequality
 

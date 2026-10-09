@@ -17,7 +17,8 @@ from functools import partial
 import pandas as pd
 import pypsa
 
-from scripts.mga.features import carbon, cost, investment
+from scripts.mga.features import capex, carbon, cost
+from scripts.mga.features.capex import priced_technologies, technology_capex
 from scripts.mga.features.carbon import co2_features
 from scripts.mga.features.cost import cost_features
 from scripts.mga.features.imports import (
@@ -42,10 +43,6 @@ from scripts.mga.features.inequality.naming import (
     inequality_denominators,
     measures_inequality,
     parse_denominator,
-)
-from scripts.mga.features.investment import (
-    priced_technologies,
-    technology_investments,
 )
 from scripts.mga.features.weighted import weighted_contributions
 from scripts.mga.naming import DIFFERENCE, parse_feature
@@ -164,11 +161,11 @@ def built_in_features(
     """
     The features measured by a function of their own rather than by carrier weights, per
     name. The names are reserved unless the config gives one weights, and features
-    sharing a function are measured in one go. The investments are the ones the config
-    names itself, see `priced_technologies`.
+    sharing a function are measured in one go. The capex features are the ones the
+    config names itself, see `priced_technologies`.
     """
     technologies = priced_technologies(features_config)
-    priced = partial(technology_investments, technologies=technologies)
+    priced = partial(technology_capex, technologies=technologies)
 
     return {
         **dict.fromkeys(technologies, priced),
@@ -198,10 +195,10 @@ def built_in_units() -> dict[str, str]:
 
 def configured_units(features_config: dict) -> dict[str, str]:
     """
-    The unit of every feature the mga config names but a family measures: an investment
-    carries the currency of the family pricing it, see `technology_investments`.
+    The unit of every feature the mga config names but a family measures: a capex
+    feature carries the currency of the family pricing it, see `technology_capex`.
     """
-    return dict.fromkeys(priced_technologies(features_config), investment.UNIT)
+    return dict.fromkeys(priced_technologies(features_config), capex.UNIT)
 
 
 def variant_name(feature: str, measure: str) -> str:
