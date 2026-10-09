@@ -44,7 +44,7 @@ New, thesis-only files:
 
 - MGA library, `scripts/mga/`:
   one module per feature family under `scripts/mga/features/`
-  (`cost.py`, `carbon.py`, `imports.py`, `investment.py`,
+  (`cost.py`, `carbon.py`, `imports.py`, `capex.py`,
   `weighted.py` and the `inequality/` subpackage), the machinery around them beside it
   (`labels.py`, `naming.py`, `weights.py`, `periods.py`, `registry.py`,
   `objective.py`, `nearoptimal.py`, `sufficiency.py`, `foreign.py`, `population.py`,
@@ -81,9 +81,10 @@ acyclic. `prepare_mga.py` keeps its name because `solve_network` loads it by pat
 and calls the function named after the file.
 
 A feature of `config/config.mga.yaml` is defined by flat carrier-to-weight mappings:
-`weights` per component attribute for a capacity or a flow, and for an import
-`imports` per commodity crossing the border and `bought_outside` per carrier the model
-buys outside. The parts are defined first and a whole merges their anchors with `<<`,
+`weights` per component attribute for a capacity or a flow, `capex` per carrier for
+what a fleet costs, and for an import `imports` per commodity crossing the border and
+`bought_outside` per carrier the model buys outside. The parts are defined first and a
+whole merges their anchors with `<<`,
 so a number is written down once. A number restating the model's own config, a land
 density or a conversion efficiency, is written as a number rather than derived, with
 the pypsa-de override noted beside it; keep the two in step.
