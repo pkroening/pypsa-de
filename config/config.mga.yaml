@@ -159,13 +159,13 @@ scenario:
   - max-capac_turbine_2040
   - max-capac_battery_2040
 
-  # Output (weights -> features)
-  # minimization not reasonable, it even tries to avoid using existing capacities
-  - max-output_pv
-  - max-output_wind
-  # at larger slacks runs electrolysis and fuel cells at the same time
-  # - max-output_H2_El
-  # similar effects expected for other (e.g., battery charging and dischargin)
+  # # Output (weights -> features)
+  # # minimization not reasonable, it even tries to avoid using existing capacities
+  # - max-output_pv
+  # - max-output_wind
+  # # at larger slacks runs electrolysis and fuel cells at the same time
+  # # - max-output_H2_El
+  # # similar effects expected for other (e.g., battery charging and dischargin)
 
   # Regional inequality (weights -> features)
   #   min-inequality_{quantity}_{denominator}_{op_type}
