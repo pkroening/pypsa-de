@@ -30,7 +30,12 @@ from scripts.mga.features.weighted import (
     build_weighted_objective,
     on_capacities_alone,
 )
-from scripts.mga.naming import parse_feature, parse_measure, parse_optimization_sense
+from scripts.mga.naming import (
+    parse_feature,
+    parse_horizon,
+    parse_measure,
+    parse_optimization_sense,
+)
 from scripts.mga.nearoptimal import (
     COST_OBJECTIVE,
     COST_WEIGHT,
@@ -134,6 +139,17 @@ def set_mga_objective(
     """
     sense = parse_optimization_sense(alternative_objective)
     objective = parse_feature(alternative_objective)
+
+    # A capacity objective alone counts its expansion up to a horizon, see
+    # `build_weighted_objective`
+    if parse_horizon(alternative_objective) is not None and (
+        measures_inequality(objective) or not on_capacities_alone(weights_config)
+    ):
+        raise ValueError(
+            f"{alternative_objective} names a horizon, which only a capacity objective "
+            "counts its expansion up to: a cost, an emission, a flow and an import are "
+            "summed over the pathway, an inequality is read per horizon already."
+        )
 
     # Only an objective flat at its optimum carries the whisper, see `regularise_with_cost`
     flat = measures_inequality(objective) or on_capacities_alone(weights_config)

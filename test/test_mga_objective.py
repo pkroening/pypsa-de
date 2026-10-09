@@ -25,7 +25,7 @@ from scripts.mga.nearoptimal import (
 )
 from scripts.mga.objective import regularise_with_cost, set_mga_objective
 from scripts.regional.components import country_grouper
-from test.mga_networks import two_countries
+from test.mga_networks import two_countries, two_countries_pathway
 
 FACTOR: float = 1e-3
 BARRIER: dict = dict(
@@ -244,3 +244,43 @@ def test_a_capex_objective_is_read_on_the_operating_layer(optimum):
     mu = -rows.at[f"{NEAR_COST_OPTIMALITY}_DE", "mu"]
     assert mu > annotations[COST_WEIGHT]
     assert near_optimal_mu(n) == pytest.approx(mu + annotations[COST_WEIGHT])
+
+
+@pytest.mark.parametrize(
+    "alternative_objective, weights_config",
+    [
+        ("min-capex_2030", {}),
+        ("min-co2_emissions_2030", {}),
+        ("min-imports_PE_net_carrier_2030", {}),
+        ("max-output_wind_2030", WIND_OUTPUT),
+        ("min-inequality_wind_capita_quadratic_2030", WIND_CAPACITY),
+    ],
+)
+def test_a_horizon_is_counted_by_a_capacity_objective_alone(
+    alternative_objective, weights_config
+):
+    with pytest.raises(ValueError, match="names a horizon"):
+        set_mga_objective(two_countries(), weights_config, alternative_objective, "DE")
+
+
+def test_a_capacity_objective_counts_the_expansion_up_to_its_horizon():
+    """`max-capac_wind_2030` puts no coefficient on the vintage of 2040."""
+    n = two_countries_pathway()
+    n.generators.loc["DE0 0 wind", ["build_year", "lifetime"]] = [2030, 30]
+    n.add(
+        "Generator",
+        "DE0 0 wind-2040",
+        bus="DE0 0",
+        carrier="wind",
+        p_nom_extendable=True,
+        capital_cost=20.0,
+        build_year=2040,
+        lifetime=30,
+    )
+    n.optimize.create_model(multi_investment_periods=True)
+    set_mga_objective(n, WIND_CAPACITY, "max-capac_wind_2030", "DE")
+
+    p_nom = n.model["Generator-p_nom"]
+    priced = set(np.unique(n.model.objective.expression.vars.values))
+    assert int(p_nom.sel(name="DE0 0 wind").labels) in priced
+    assert int(p_nom.sel(name="DE0 0 wind-2040").labels) not in priced

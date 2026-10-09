@@ -10,7 +10,9 @@ the variables of the model and `weighted_contributions` reads the same weights o
 a solved network, so that what a run is optimized for is what is reported for it.
 A capacity counts as it stands, existing and built alike; the model holds a variable
 of what it may build alone, so an objective moves that part and the rest is a
-constant it takes none of. A weight on a flow makes the objective an activity one, which Lau et al. (2024),
+constant it takes none of. Over a pathway every vintage counts, or the ones built up to
+the horizon an objective names, see `build_weighted_objective`. A weight on a flow
+makes the objective an activity one, which Lau et al. (2024),
 https://doi.org/10.1088/2753-3751/ad7d10, find does not keep the least-cost
 dispatch.
 """
@@ -21,6 +23,7 @@ from linopy import merge
 from linopy.expressions import LinearExpression
 
 from scripts.mga.labels import DYNAMIC, INDEX, STATIC
+from scripts.mga.naming import parse_horizon
 from scripts.mga.weights import (
     carrier_weights,
     port_weights,
@@ -96,12 +99,19 @@ def build_weighted_objective(
     Build an objective from the carrier weights of the mga config, see
     `objective_weights`, which `evaluate_features` reads the same way off the solved
     network: the weighted variables of the model, see `weighted_expressions`, merged
-    over the union of the components. An import objective is built by its family, see
-    `build_import_objective`.
+    over the union of the components. A horizon at the end of the name counts the
+    expansion of every period up to it alone, see `parse_horizon`. An import objective
+    is built by its family, see `build_import_objective`.
     """
-    terms = weighted_expressions(
-        n, objective_weights(n, weights_config, country), sense
-    )
+    weights = objective_weights(n, weights_config, country)
+    horizon = parse_horizon(alternative_objective)
+    if horizon is not None:
+        # The vintages built after the horizon are dropped
+        weights = {
+            key: w[n.components[key[1]].static.loc[w.index, "build_year"] <= horizon]
+            for key, w in weights.items()
+        }
+    terms = weighted_expressions(n, weights, sense)
     if not terms:
         raise ValueError(
             f"None of the weights of {alternative_objective} apply to a component "

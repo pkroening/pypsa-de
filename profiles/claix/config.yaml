@@ -47,9 +47,7 @@ slurm-efficiency-report-path: "logs/slurm_efficiency_reports"
 # Resources
 # ---------------------------------------------------------------------------
 default-resources:
-  # A new, unused account/partition pair has to be associated first by running
-  # e.g. `sbatch -A <account> -p <partition> -t 1 --wrap 'hostname'`
-  slurm_account: rwth1542
+  slurm_account: thes2299
   runtime: 9min
   threads: 1
   mem_mb: 2540
