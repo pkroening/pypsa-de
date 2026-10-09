@@ -32,6 +32,9 @@ LEGEND_GW = [1, 5, 10]
 SIMPLIFY = 4e3  # tolerance of the outlines, in metres of the projection, about 0.5 pt
 NORTH = 64.0  # latitude of the upper edge; further north, Norway and Sweden hold no node
 MARGIN = 0.02  # around the regions, as a share of their width
+# Of the text height: with a caption of up to two lines, the figure stays below the 0.7
+# of the page that LaTeX gives a float above text
+HEIGHT = 0.62
 FOCUS = "DE"
 FOCUS_COLOR = "#e4e4e4"
 LAND_COLOR = "#f2f2f2"  # land outside the model
@@ -108,11 +111,11 @@ if __name__ == "__main__":
         [nodes.loc[edges.bus0].values, nodes.loc[edges.bus1].values], axis=1
     )
 
-    # The map spans the text width; its height is set below, once the legend is known
+    # The map spans the width of the figure, which is set below, once the legend is known
     aspect = (y1 - y0) / (x1 - x0)
-    width = style.TEXT_WIDTH
+    height = HEIGHT * style.TEXT_HEIGHT
     fig, ax = plt.subplots(
-        figsize=(width, width * aspect),
+        figsize=(height / aspect, height),
         layout="constrained",
         subplot_kw={"projection": proj},
     )
@@ -181,12 +184,11 @@ if __name__ == "__main__":
         columnspacing=1.0,
     )
 
-    # The height at which the map fills the width: the map keeps its aspect ratio, so a
-    # box the legend leaves too low would narrow it
+    # The width at which the map fills the figure: the map keeps its aspect ratio in the
+    # height the legend leaves it
     fig.draw_without_rendering()
-    box = ax.get_position(original=True)
-    w, h = fig.get_size_inches()
-    fig.set_figheight(h + box.width * w * aspect - box.height * h)
+    legend = height * (1 - ax.get_position(original=True).height)
+    fig.set_figwidth((height - legend) / aspect)
 
     path = Path(snakemake.output.map)
     fig.savefig(path, backend="pgf")
