@@ -8,9 +8,9 @@ One run is one objective at one slack over one pathway, named twice: by the `{mg
 wildcard the workflow carries it under and by the objective function it is searched
 along. Both are built and read back here, so the workflow and everything reading the
 results split them the same way. The tags at the end of a name are read by three
-parsers, a family parsing what is its own: `RANGE` and `MEASURE` here, `NETTING` in
-`features/imports.py` and the denominator by `parse_denominator` in
-`features/inequality/naming.py`.
+parsers, a family parsing what is its own: `RANGE`, `MEASURE` and `HORIZON` here,
+`NETTING` in `features/imports.py` and the denominator by `parse_denominator` in
+`features/inequality/naming.py`. A horizon is the last tag of a name.
 """
 
 import re
@@ -24,6 +24,10 @@ RANGE = re.compile(r"_R(?P<range>[0-9]+(?:\.[0-9]+)?)$")
 QUADRATIC: str = "quadratic"
 DIFFERENCE: str = "difference"
 MEASURE = re.compile(rf"_(?P<measure>{QUADRATIC}|{DIFFERENCE})$")
+
+# The horizon a capacity objective counts its expansion up to, a year of the pathway,
+# see `parse_horizon`
+HORIZON = re.compile(r"_(?P<horizon>[0-9]{4})$")
 
 
 def mga_wildcards(scenario: dict) -> dict[tuple[str, str], str]:
@@ -73,7 +77,7 @@ def parse_feature(alternative_objective: str) -> str:
     """
     feature = alternative_objective.split(sep="-", maxsplit=1)[-1]
 
-    return MEASURE.sub("", RANGE.sub("", feature))
+    return MEASURE.sub("", RANGE.sub("", HORIZON.sub("", feature)))
 
 
 def parse_range(alternative_objective: str) -> float | None:
@@ -99,3 +103,14 @@ def parse_measure(alternative_objective: str) -> str:
     found = MEASURE.search(RANGE.sub("", alternative_objective))
 
     return "" if found is None else found["measure"]
+
+
+def parse_horizon(alternative_objective: str) -> int | None:
+    """
+    The horizon a capacity objective counts its expansion up to, `max-capac_wind_2035`
+    summing what every period up to 2035 builds rather than every vintage of the
+    pathway, see `build_weighted_objective`; None where the objective names none.
+    """
+    found = HORIZON.search(alternative_objective)
+
+    return None if found is None else int(found["horizon"])

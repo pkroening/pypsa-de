@@ -34,11 +34,13 @@ The thesis adds a `{mga}` wildcard (empty for the cost-optimal run,
 solves and all postprocessing. An objective says how it reads its feature in tags at
 the end of the name: an inequality feature takes a denominator and a measure,
 `inequality_wind_capita_quadratic`, or a range, `inequality_wind_capita_R0.01`; an
-import feature a netting, `imports_PE_fossil_net_carrier`. One spelling names one run,
-so a name leaving a tag out is refused rather than read as a default. The measured
+import feature a netting, `imports_PE_fossil_net_carrier`; a capacity feature may take
+a horizon, `capac_wind_2035`, the expansion of every period up to that horizon rather
+than of the whole pathway, the last horizon spelled without one. One spelling names one
+run, so a name leaving a tag out is refused rather than read as a default. The measured
 side reports every feature under every reading, named the same way, so a run reads
 back under the name it was searched along. `scripts/mga/naming.py` parses the feature,
-the measure and the range; a family parses what is its own.
+the measure, the range and the horizon; a family parses what is its own.
 
 New, thesis-only files:
 
