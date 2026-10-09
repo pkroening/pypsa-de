@@ -31,6 +31,7 @@ GW_WIDTH = 0.3  # line width per GW of capacity, in points
 LEGEND_GW = [1, 5, 10]
 SIMPLIFY = 4e3  # tolerance of the outlines, in metres of the projection, about 0.5 pt
 NORTH = 64.0  # latitude of the upper edge; further north, Norway and Sweden hold no node
+MARGIN = 0.02  # around the regions, as a share of their width
 FOCUS = "DE"
 FOCUS_COLOR = "#e4e4e4"
 LAND_COLOR = "#f2f2f2"  # land outside the model
@@ -70,6 +71,24 @@ if __name__ == "__main__":
     proj = load_projection(snakemake.params.plotting)
     colors = snakemake.params.plotting["tech_colors"]
 
+    # The extent of the regions in the projection, cut at the latitude `NORTH`, with a
+    # margin on every side
+    x0, y0, x1, y1 = (
+        regions.to_crs(4326)
+        .clip_by_rect(-180, -90, 180, NORTH)
+        .to_crs(proj.proj4_init)
+        .total_bounds
+    )
+    margin = MARGIN * (x1 - x0)
+    x0, y0, x1, y1 = x0 - margin, y0 - margin, x1 + margin, y1 + margin
+    west, south, east, _ = regions.to_crs(4326).total_bounds
+    land = (
+        gpd.GeoSeries(list(cfeature.LAND.with_scale("50m").geometries()), crs=4326)
+        .clip((west - 10, south - 10, east + 10, NORTH + 10))
+        .to_crs(proj.proj4_init)
+        .simplify(SIMPLIFY)
+    )
+
     regions = regions.to_crs(proj.proj4_init)
     regions["geometry"] = regions.simplify(SIMPLIFY)
     regions["country"] = regions.index.str[:2]
@@ -89,25 +108,15 @@ if __name__ == "__main__":
         [nodes.loc[edges.bus0].values, nodes.loc[edges.bus1].values], axis=1
     )
 
-    # The extent of the regions in the projection, cut at the latitude `NORTH`
-    west, south, east, _ = regions.to_crs("EPSG:4326").total_bounds
-    land = (
-        gpd.GeoSeries(list(cfeature.LAND.with_scale("50m").geometries()), crs=4326)
-        .clip((west - 10, south - 10, east + 10, NORTH + 10))
-        .to_crs(proj.proj4_init)
-        .simplify(SIMPLIFY)
-    )
-    lon, lat = np.meshgrid(np.linspace(west, east, 50), np.linspace(south, NORTH, 50))
-    box = proj.transform_points(ccrs.PlateCarree(), lon, lat)
-    x0, y0 = box[..., 0].min(), box[..., 1].min()
-    x1, y1 = box[..., 0].max(), box[..., 1].max()
-
+    # The map spans the text width; its height is set below, once the legend is known
+    aspect = (y1 - y0) / (x1 - x0)
     width = style.TEXT_WIDTH
     fig, ax = plt.subplots(
-        figsize=(width, width * (y1 - y0) / (x1 - x0) + 0.5),
+        figsize=(width, width * aspect),
         layout="constrained",
         subplot_kw={"projection": proj},
     )
+    fig.get_layout_engine().set(w_pad=0)
     ax.set_extent([x0, x1, y0, y1], crs=proj)
     ax.axis("off")
     land.plot(ax=ax, facecolor=LAND_COLOR, edgecolor="none")
@@ -171,6 +180,13 @@ if __name__ == "__main__":
         handletextpad=0.4,
         columnspacing=1.0,
     )
+
+    # The height at which the map fills the width: the map keeps its aspect ratio, so a
+    # box the legend leaves too low would narrow it
+    fig.draw_without_rendering()
+    box = ax.get_position(original=True)
+    w, h = fig.get_size_inches()
+    fig.set_figheight(h + box.width * w * aspect - box.height * h)
 
     path = Path(snakemake.output.map)
     fig.savefig(path, backend="pgf")
