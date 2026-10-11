@@ -202,7 +202,6 @@ COST_GROUPS: dict[str, tuple[str, list[str]]] = {
         [
             "solid biomass",
             "biogas",
-            "biomass boiler",
             "unsustainable solid biomass",
             "unsustainable bioliquids",
             "unsustainable biogas",
@@ -210,13 +209,13 @@ COST_GROUPS: dict[str, tuple[str, list[str]]] = {
             "solid biomass for industry CC",
         ],
     ),
-    # Coloured after the heat vents, since the gas boilers share the orange of gas
-    "other heating (boilers, resistive heaters, heat storage)": (
+    # Coloured after the gas boilers, the most of them; the orange of gas shows only in
+    # the operational costs, where the boilers cost next to nothing
+    "boilers": ("gas boiler", ["gas boiler", "oil boiler", "biomass boiler"]),
+    "other heating (resistive heaters, heat storage)": (
         "heat vent",
         [
             "heat vent",
-            "gas boiler",
-            "oil boiler",
             "resistive heater",
             "solar thermal",
             "hot water storage",
