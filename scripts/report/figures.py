@@ -163,6 +163,9 @@ FLEXIBILITY_OBJECTIVES: dict[str, tuple[str, str]] = {
 # The heating that is neither heat pumps nor boilers, a group of its own for the
 # resistive heaters of `electricity_balance`
 OTHER_HEATING: str = "other heating (resistive heaters, heat storage)"
+# The coal and lignite power plants, which the operational costs name by their fuel,
+# see `reference_opex`
+COAL_PLANTS: str = "coal and lignite power plants"
 # The technologies of the cost summary, see `rename_techs`, folded into what a page
 # holds, each group coloured after the carrier it names first. A stack holds them in
 # this order from the bottom: the groups that grow over the pathway, those that
@@ -227,8 +230,9 @@ COST_GROUPS: dict[str, tuple[str, list[str]]] = {
             "water pits discharger",
         ],
     ),
-    # The power plants in the capital costs, their fuel in the operational ones
-    "coal and lignite": ("coal", ["coal", "lignite"]),
+    # The power plants in the capital costs and the electricity balance, their fuel in
+    # the operational costs
+    COAL_PLANTS: ("coal", ["coal", "lignite"]),
     # The fuels bought at German nodes, gas below oil and away from the red of carbon
     # capture; the gas and oil stores go to the rest
     "natural gas": ("gas", ["gas primary"]),
@@ -939,19 +943,31 @@ def reference_opex(results: Results):
     """
     Germany's annual operational costs, the marginal costs of the cost summary, in the
     cost optimum per investment period, stacked by technology group, which sum to the
-    operational costs of `reference_features`.
+    operational costs of `reference_features`. Here, the group of the coal and lignite
+    power plants holds almost only the coal and lignite bought, some of it still after
+    the plants retire, so it goes by the fuel, as natural gas and oil do.
     """
-    return reference_costs(results, "marginal", r"Annual operational costs $O_a$")
+    return reference_costs(
+        results,
+        "marginal",
+        r"Annual operational costs $O_a$",
+        names={COAL_PLANTS: "coal and lignite"},
+    )
 
 
 def reference_costs(
-    results: Results, kind: str, quantity: str, rest: tuple[str, ...] = ()
+    results: Results,
+    kind: str,
+    quantity: str,
+    rest: tuple[str, ...] = (),
+    names: dict[str, str] | None = None,
 ):
     """
     The costs of `kind` in the cost optimum per investment period, stacked by group and
-    named `quantity` on the axis, the groups of `rest` folded into the rest; the frame
-    drawn keeps every technology.
+    named `quantity` on the axis, the groups of `rest` folded into the rest and those of
+    `names` called so; the frame drawn keeps every technology.
     """
+    names = names or {}
     costs = optimum(results.costs("DE", kind)) / 1e9
     stacked = by_group(costs)
     # A group too thin to read joins the rest, as do the groups of `rest`, so the legend
@@ -976,7 +992,7 @@ def reference_costs(
             bottom=bottom,
             width=3,
             color=group_color(group, colors),
-            label=textwrap.fill(group, LEGEND_WIDTH),
+            label=textwrap.fill(names.get(group, group), LEGEND_WIDTH),
         )
         bottom += stacked[group].to_numpy()
     ax.set_xticks(results.study.x)
@@ -989,8 +1005,10 @@ def reference_costs(
     fig.legend(handles[::-1], labels[::-1], loc="outside right upper")
 
     drawn = costs.T[(costs != 0).any()]
+    groups = drawn.index.map(group_of)
     drawn.index = pd.MultiIndex.from_arrays(
-        [drawn.index.map(group_of), drawn.index], names=["group", "technology"]
+        [groups.map(lambda group: names.get(group, group)), drawn.index],
+        names=["group", "technology"],
     )
 
     return fig, drawn.sort_index()
