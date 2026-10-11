@@ -89,8 +89,8 @@ INVESTMENTS: dict[str, str] = {
     "capex_battery": CAPACITIES["capac_battery"],
 }
 FLEXIBILITY: str = "flex_capex"  # the design flexibility of a pathway
-FLEXIBILITY_MAP: str = "Blues"  # one hue, apart from the oranges of the slacks
-# Undesirable red, desirable blue, white between, the blue of `design_flexibility`
+# Undesirable red, desirable blue, white between; `design_flexibility` spans it from the
+# least to the greatest design flexibility
 DESIRABILITY_MAP: str = "RdBu"
 # The features a pathway is better off holding more of; every other one is better low
 MORE_DESIRABLE: set[str] = {FLEXIBILITY}
@@ -686,7 +686,8 @@ def design_flexibility_at(results: Results, slack: str):
     The design flexibility of chapter 3 of the cost optimum and every alternative found
     at `slack`, per investment period and in the order of `cost_bars`: the indicator
     read at the annualized capital costs of each pathway in the design space of that
-    slack.
+    slack, coloured as the design flexibility of `feature_heatmap`: from the least value
+    of the figure in red to the greatest in blue.
     """
     flexibility = results.features("DE")[FLEXIBILITY].unstack("horizon")
     horizons = results.study.x
@@ -701,16 +702,21 @@ def design_flexibility_at(results: Results, slack: str):
     values = drawn.to_numpy(dtype=float)
 
     fig, ax = subplots(width=0.8, height=1.2 * TEXT_WIDTH)
-    colors = colormaps[FLEXIBILITY_MAP]
+    colors = colormaps[DESIRABILITY_MAP]
     mesh = ax.pcolormesh(
-        values, cmap=colors, vmin=0, vmax=1, edgecolors="white", linewidth=0.5
+        values,
+        cmap=colors,
+        vmin=np.nanmin(values),
+        vmax=np.nanmax(values),
+        edgecolors="white",
+        linewidth=0.5,
     )
     for (row, column), value in np.ndenumerate(values):
         if not np.isfinite(value):
             # A run that did not solve, marked as the tables mark it
             ax.text(column + 0.5, row + 0.5, "--", ha="center", va="center")
             continue
-        red, green, blue, _ = colors(value)
+        red, green, blue, _ = colors(mesh.norm(value))
         dark = 0.2126 * red + 0.7152 * green + 0.0722 * blue < 0.5
         ax.text(
             column + 0.5,
