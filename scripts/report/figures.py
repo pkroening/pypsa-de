@@ -160,6 +160,9 @@ FLEXIBILITY_OBJECTIVES: dict[str, tuple[str, str]] = {
     "max-capac_battery_2040": ("capac_battery", r"Max.\ battery capacity by 2040"),
 }
 
+# The heating that is neither heat pumps nor boilers, a group of its own for the
+# resistive heaters of `electricity_balance`
+OTHER_HEATING: str = "other heating (resistive heaters, heat storage)"
 # The technologies of the cost summary, see `rename_techs`, folded into what a page
 # holds, each group coloured after the carrier it names first. A stack holds them in
 # this order from the bottom: the groups that grow over the pathway, those that
@@ -212,7 +215,7 @@ COST_GROUPS: dict[str, tuple[str, list[str]]] = {
     # Coloured after the gas boilers, the most of them; the orange of gas shows only in
     # the operational costs, where the boilers cost next to nothing
     "boilers": ("gas boiler", ["gas boiler", "oil boiler", "biomass boiler"]),
-    "other heating (resistive heaters, heat storage)": (
+    OTHER_HEATING: (
         "heat vent",
         [
             "heat vent",
@@ -920,8 +923,15 @@ def reference_capex(results: Results):
     """
     Germany's annual capital costs in the cost optimum per investment period, stacked
     by technology group, which sum to the capital costs of `reference_features`.
+    Biomass and other heating, hardly more than a line here, join the rest; their
+    groups count in `reference_opex` and `electricity_balance`.
     """
-    return reference_costs(results, "capital", r"Annualized capital costs $C_a$")
+    return reference_costs(
+        results,
+        "capital",
+        r"Annualized capital costs $C_a$",
+        rest=("biomass", OTHER_HEATING),
+    )
 
 
 @figure
@@ -934,19 +944,23 @@ def reference_opex(results: Results):
     return reference_costs(results, "marginal", r"Annual operational costs $O_a$")
 
 
-def reference_costs(results: Results, kind: str, quantity: str):
+def reference_costs(
+    results: Results, kind: str, quantity: str, rest: tuple[str, ...] = ()
+):
     """
     The costs of `kind` in the cost optimum per investment period, stacked by group and
-    named `quantity` on the axis; the frame drawn keeps every technology.
+    named `quantity` on the axis, the groups of `rest` folded into the rest; the frame
+    drawn keeps every technology.
     """
     costs = optimum(results.costs("DE", kind)) / 1e9
     stacked = by_group(costs)
-    # A group too thin to read joins the rest, so the legend names only what shows and
-    # the stack keeps its sum; up to about two points, a slice between two others reads
-    # as a line
+    # A group too thin to read joins the rest, as do the groups of `rest`, so the legend
+    # names only what shows and the stack keeps its sum; up to about two points, a slice
+    # between two others reads as a line
     tallest = stacked.sum(axis="columns").max()
     thin = stacked.columns[
-        (stacked.max() < 2 * THIN * tallest) & (stacked.columns != OTHER)
+        ((stacked.max() < 2 * THIN * tallest) | stacked.columns.isin(rest))
+        & (stacked.columns != OTHER)
     ]
     stacked[OTHER] += stacked[thin].sum(axis="columns")
     stacked = stacked.drop(columns=thin)
