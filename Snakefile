@@ -228,12 +228,12 @@ rule all:
         #     **config["scenario"],
         # ),
         # Balances:
-        expand(
-            RESULTS
-            + "figures/balances/timeseries/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}",
-            run=config["run"]["name"],
-            **scenario_wildcards(),
-        ),
+        # expand(
+        #     RESULTS
+        #     + "figures/balances/timeseries/wildcards-{clusters}_{opts}_{sector_opts}_{planning_horizons}{mga}",
+        #     run=config["run"]["name"],
+        #     **scenario_wildcards(),
+        # ),
         # # Every interactive HTML inlines its own multi-MB JS bundle:
         # expand(
         #     RESULTS
