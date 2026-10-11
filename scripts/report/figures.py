@@ -337,7 +337,7 @@ def group_color(group: str, colors: dict[str, str]) -> str:
 def capacity_bands(results: Results):
     """
     The German capacities over the pathway: the envelope every slack spans around the
-    cost optimum, one panel per capacity.
+    cost optimum, one panel per capacity, each from zero.
     """
     frame = results.features("DE")
     study = results.study
@@ -348,6 +348,7 @@ def capacity_bands(results: Results):
     for ax, (feature, title) in zip(axes.flat, CAPACITIES.items()):
         factor, unit = in_report_unit(units.get(feature))
         drawn += draw_bands(ax, frame, feature, factor, study)
+        ax.set_ylim(bottom=0)
         ax.set_title(title)
         ax.set_ylabel(axis_label("Capacity", unit))
 
@@ -406,6 +407,7 @@ def draw_bands(ax, frame: pd.DataFrame, feature: str, factor: float, study) -> l
         )
         drawn.append(band.assign(feature=feature, slack=slack))
     reference = optimum(frame)[feature] / factor
+    # Unclipped, so that a marker on an axis from zero shows whole
     ax.plot(
         reference.index,
         reference,
@@ -413,6 +415,7 @@ def draw_bands(ax, frame: pd.DataFrame, feature: str, factor: float, study) -> l
         marker="x",
         label=COST_OPTIMAL,
         zorder=3,
+        clip_on=False,
     )
     ax.set_xticks(study.x)
 
