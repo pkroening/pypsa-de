@@ -447,7 +447,7 @@ def design_space_at(results: Results, slack: str):
     """
     capital = explored(results.capital_costs("DE"), slack)[list(INVESTMENTS)]
     points = capital.dropna() / 1e9
-    quantity = r"Annualized capital costs $C_a$"
+    quantity = r"Annualized capital costs $u_{p,a,s}$"
 
     return draw_design_space(points, results.study.x, quantity), points
 
@@ -549,7 +549,7 @@ def feature_space_at(results: Results, slack: str):
                 va="center",
             )
 
-    quantity = axis_label(r"Annualized capital costs $C_a$", BILLION_EUROS)
+    quantity = axis_label(r"Annualized capital costs $u_{p,a,s}$", BILLION_EUROS)
     period_legend(fig, axes[-1, 0], horizons, quantity)
 
     return fig, points
