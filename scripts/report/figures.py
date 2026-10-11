@@ -351,14 +351,15 @@ def capacity_bands(results: Results):
         ax.set_ylim(bottom=0)
         ax.set_title(title)
         ax.set_ylabel(axis_label("Capacity", unit))
+        # The years under every panel: the one above the legend needs them, and its
+        # row would stand apart if it alone carried them
+        ax.tick_params(labelbottom=True)
 
-    # The legend takes the last panel, so the one above it carries the years
+    # The legend takes the last panel
     handles, labels = axes.flat[0].get_legend_handles_labels()
     axes[-1, -1].axis("off")
     axes[-1, -1].legend(handles, labels, loc="center")
-    axes[-2, -1].tick_params(labelbottom=True)
-    for ax in (axes[-1, 0], axes[-2, -1]):
-        ax.set_xlabel(PERIOD)
+    axes[-1, 0].set_xlabel(PERIOD)
 
     return fig, pd.concat(drawn).set_index(["feature", "slack"], append=True)
 
