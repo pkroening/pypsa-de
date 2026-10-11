@@ -17,7 +17,7 @@ import yaml
 
 from scripts._helpers import rename_techs
 from scripts.make_global_summary import LEVELS
-from scripts.mga.features.investment import priced_technologies
+from scripts.mga.features.capex import priced_technologies
 from scripts.mga.registry import evaluate_weighted_feature
 from scripts.mga.study import Study, clean_columns, read_features
 from scripts.mga.units import feature_units
@@ -81,10 +81,9 @@ class Results:
     def capital_costs(self, region: str = "DE") -> pd.DataFrame:
         """
         The annualized capital costs of `region` per run and horizon, a column per
-        investment feature of the mga config, each summing the carriers the feature
-        weighs, see `priced_technologies`: the costs of every active component, the
-        fleet standing in a horizon, where the investment feature counts what the
-        horizon builds.
+        capex feature of the mga config, each summing the carriers the feature weighs,
+        see `priced_technologies`: the costs of every active component, the fleet
+        standing in a horizon.
         """
         with open(self.config) as file:
             features = yaml.safe_load(file)["mga"]["features"]

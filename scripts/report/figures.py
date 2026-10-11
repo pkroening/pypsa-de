@@ -78,16 +78,17 @@ FEATURE_PANELS: dict[str, tuple[str, str, float, str | None]] = {
 COST_OPTIMAL: str = "cost optimal"
 PERIOD: str = r"Investment period $a$"  # the axis of the horizons, without a unit
 READING_SLACK: str = "0.05"  # the slack chapter 4 reads the alternatives at
-# The axes of the design space of chapter 3, the annualized investments in the
-# technologies of the design flexibility, in its order and named as `capacity_bands`
+# The axes of the design space of chapter 3, the annualized capital costs of the
+# installed capacities of the technologies of the design flexibility, in its order and
+# named as `capacity_bands`
 INVESTMENTS: dict[str, str] = {
-    "invest_pv": CAPACITIES["capac_pv"],
-    "invest_wind": CAPACITIES["capac_wind"],
-    "invest_H2_El": CAPACITIES["capac_H2_El"],
-    "invest_turbine": CAPACITIES["capac_turbine"],
-    "invest_battery": CAPACITIES["capac_battery"],
+    "capex_pv": CAPACITIES["capac_pv"],
+    "capex_wind": CAPACITIES["capac_wind"],
+    "capex_H2_El": CAPACITIES["capac_H2_El"],
+    "capex_turbine": CAPACITIES["capac_turbine"],
+    "capex_battery": CAPACITIES["capac_battery"],
 }
-FLEXIBILITY: str = "flex_investment"  # the design flexibility of a pathway
+FLEXIBILITY: str = "flex_capex"  # the design flexibility of a pathway
 FLEXIBILITY_MAP: str = "Blues"  # one hue, apart from the oranges of the slacks
 # Undesirable red, desirable blue, white between, the blue of `design_flexibility`
 DESIRABILITY_MAP: str = "RdBu"
@@ -134,19 +135,29 @@ FEATURE_OBJECTIVES: dict[str, tuple[str, str]] = {
         r"Min.\ electricity imports",
     ),
 }
+# Per technology, the least and the most capacity, then the most built by a horizon
+# before the last, see `parse_horizon`
 FLEXIBILITY_OBJECTIVES: dict[str, tuple[str, str]] = {
     "min-capac_pv": ("capac_pv", r"Min.\ PV capacity"),
     "max-capac_pv": ("capac_pv", r"Max.\ PV capacity"),
-    "max-output_pv": ("output_pv", r"Max.\ PV generation"),
+    "max-capac_pv_2035": ("capac_pv", r"Max.\ PV capacity by 2035"),
+    "max-capac_pv_2040": ("capac_pv", r"Max.\ PV capacity by 2040"),
     "min-capac_wind": ("capac_wind", r"Min.\ wind capacity"),
     "max-capac_wind": ("capac_wind", r"Max.\ wind capacity"),
-    "max-output_wind": ("output_wind", r"Max.\ wind generation"),
+    "max-capac_wind_2035": ("capac_wind", r"Max.\ wind capacity by 2035"),
+    "max-capac_wind_2040": ("capac_wind", r"Max.\ wind capacity by 2040"),
     "min-capac_H2_El": ("capac_H2_El", r"Min.\ electrolysis capacity"),
     "max-capac_H2_El": ("capac_H2_El", r"Max.\ electrolysis capacity"),
+    "max-capac_H2_El_2035": ("capac_H2_El", r"Max.\ electrolysis capacity by 2035"),
+    "max-capac_H2_El_2040": ("capac_H2_El", r"Max.\ electrolysis capacity by 2040"),
     "min-capac_turbine": ("capac_turbine", r"Min.\ turbine capacity"),
     "max-capac_turbine": ("capac_turbine", r"Max.\ turbine capacity"),
+    "max-capac_turbine_2035": ("capac_turbine", r"Max.\ turbine capacity by 2035"),
+    "max-capac_turbine_2040": ("capac_turbine", r"Max.\ turbine capacity by 2040"),
     "min-capac_battery": ("capac_battery", r"Min.\ battery capacity"),
     "max-capac_battery": ("capac_battery", r"Max.\ battery capacity"),
+    "max-capac_battery_2035": ("capac_battery", r"Max.\ battery capacity by 2035"),
+    "max-capac_battery_2040": ("capac_battery", r"Max.\ battery capacity by 2040"),
 }
 
 # The technologies of the cost summary, see `rename_techs`, folded into what a page
@@ -674,7 +685,8 @@ def design_flexibility_at(results: Results, slack: str):
     """
     The design flexibility of chapter 3 of the cost optimum and every alternative found
     at `slack`, per investment period and in the order of `cost_bars`: the indicator
-    read at the investments of each pathway in the design space of that slack.
+    read at the annualized capital costs of each pathway in the design space of that
+    slack.
     """
     flexibility = results.features("DE")[FLEXIBILITY].unstack("horizon")
     horizons = results.study.x
@@ -688,7 +700,7 @@ def design_flexibility_at(results: Results, slack: str):
     drawn = flexibility.reindex(list(runs))[horizons]
     values = drawn.to_numpy(dtype=float)
 
-    fig, ax = subplots(width=0.8, height=0.9 * TEXT_WIDTH)
+    fig, ax = subplots(width=0.8, height=1.2 * TEXT_WIDTH)
     colors = colormaps[FLEXIBILITY_MAP]
     mesh = ax.pcolormesh(
         values, cmap=colors, vmin=0, vmax=1, edgecolors="white", linewidth=0.5

@@ -286,14 +286,13 @@ def objectives_features_at(results: Results, slack: str) -> tuple[str, pd.DataFr
 @table
 def objectives_flexibility(results: Results) -> dict[str, tuple]:
     """
-    The capacities and the generation spanning the design space, a table per slack,
-    see `per_slack`.
+    The capacities spanning the design space, a table per slack, see `per_slack`.
     """
     return per_slack(results, objectives_flexibility_at)
 
 
 def objectives_flexibility_at(results: Results, slack: str) -> tuple[str, pd.DataFrame]:
-    """The capacities and the generation spanning the design space."""
+    """The capacities spanning the design space."""
     return objective_table(results, FLEXIBILITY_OBJECTIVES, [slack])
 
 
