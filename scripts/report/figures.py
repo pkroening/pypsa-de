@@ -200,7 +200,10 @@ COST_GROUPS: dict[str, tuple[str, list[str]]] = {
         "transmission lines",
         ["transmission lines", "electricity distribution grid"],
     ),
-    "heat pumps": ("heat pump", ["air heat pump", "ground heat pump"]),
+    # A dark green of their own: the green of the workflow lies close to the power grid
+    # below them and, under simulated deuteranopia, to the boilers and the hydrogen
+    # turbines
+    "heat pumps": ("#0e5715", ["air heat pump", "ground heat pump"]),
     # What declines over the pathway
     "CHP": ("CHP", ["CHP"]),
     "biomass": (
