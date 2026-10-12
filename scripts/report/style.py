@@ -31,7 +31,7 @@ PREAMBLE = r"""
 \DeclareSIUnit{\watthour}{Wh}
 \DeclareSIUnit{\eur}{\text{\euro}}
 \DeclareSIUnit{\annum}{a}
-\DeclareSIUnit{\mrd}{Mrd.}
+\DeclareSIUnit{\mrd}{bn}
 \DeclareSIQualifier{\carbondioxide}{\ce{CO2}}
 \sisetup{qualifier-mode = phrase, qualifier-phrase = \,}
 \usepackage[version=3]{mhchem}
