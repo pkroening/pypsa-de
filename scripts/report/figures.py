@@ -55,7 +55,7 @@ FEATURE_PANELS: dict[str, tuple[str, str, float, str | None]] = {
         r"Carbon dioxide emissions",
         r"$M_{\ce{CO2},a,\text{DE}}$",
         1e6,
-        r"\unit{\mega\tonne\per\annum}",
+        r"\unit{\mega\tonne\carbondioxide\per\annum}",
     ),
     "land": (
         "Claimed land",
@@ -963,13 +963,20 @@ def reference_opex(results: Results):
     cost optimum per investment period, stacked by technology group, which sum to the
     operational costs of `reference_features`. Here, the group of the coal and lignite
     power plants holds almost only the coal and lignite bought, some of it still after
-    the plants retire, so it goes by the fuel, as natural gas and oil do.
+    the plants retire, so it goes by the fuel, as natural gas and oil do; the legend
+    names these four fuel groups after their purchases, as the thesis text does, so that
+    no fuel reads as one of the technologies that burn it.
     """
     return reference_costs(
         results,
         "marginal",
         r"Annual operational costs $O_{a,\text{DE}}$",
-        names={COAL_PLANTS: "coal and lignite"},
+        names={
+            COAL_PLANTS: "coal and lignite purchases",
+            "natural gas": "natural gas purchases",
+            "oil": "oil purchases",
+            "biomass": "biomass purchases",
+        },
     )
 
 

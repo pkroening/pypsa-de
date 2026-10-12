@@ -32,6 +32,8 @@ PREAMBLE = r"""
 \DeclareSIUnit{\eur}{\text{\euro}}
 \DeclareSIUnit{\annum}{a}
 \DeclareSIUnit{\mrd}{Mrd.}
+\DeclareSIQualifier{\carbondioxide}{\ce{CO2}}
+\sisetup{qualifier-mode = phrase, qualifier-phrase = \,}
 \usepackage[version=3]{mhchem}
 """
 

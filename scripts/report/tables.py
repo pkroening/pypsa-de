@@ -40,7 +40,7 @@ DAGGER_NOTE: str = (
 MISSING_NOTE: str = MISSING + " not solved"
 
 BILLION_EUROS: str = r"\unit{\mrd\eur\per\annum}"
-MEGATONNES: str = r"\unit{\mega\tonne\per\annum}"
+MEGATONNES: str = r"\unit{\mega\tonne\carbondioxide\per\annum}"
 TERAWATTHOURS: str = r"\unit{\tera\watthour\per\annum}"
 GIGAWATTS: str = r"\unit{\giga\watt}"
 GIGAWATTHOURS: str = r"\unit{\giga\watthour}"
@@ -135,13 +135,14 @@ REFERENCE_GROUPS: dict[str, list[tuple[str, str, str, float, str, int]]] = {
 }
 # The column labels left of the investment periods, centered over the two header rows
 LABELS: list[str] = ["Feature", "Symbol", "Unit"]
-# The measure a group's dimensionless rows share, in the unit column of its title row,
-# with the note under the table that explains it
-GROUP_UNITS: dict[str, tuple[str, str]] = {
+# The measure a group's dimensionless rows share, named in its title row, with the note
+# under the table that explains it; the maximum (n - 1)/n of the seven German nodes
+GROUP_MEASURES: dict[str, tuple[str, str]] = {
     "Regional inequality": (
-        "Gini",
-        r"Gini coefficient of the shares of the German nodes (\cref{eq:gini}): "
-        r"0 for equal shares, higher values for more unequal shares.",
+        "Gini coefficient",
+        r"Gini coefficient of the shares of the seven German nodes (\cref{eq:gini}): "
+        r"\num{0} for equal shares, up to \(6/7 \approx \num{0.86}\) if a single node "
+        r"has a nonzero share.",
     ),
 }
 # A period column as in the setup table of chapter 3: centered, all periods equally
@@ -150,11 +151,16 @@ GROUP_UNITS: dict[str, tuple[str, str]] = {
 PERIOD_COLUMN: str = r">{\centering\arraybackslash}p{3.25em}"
 # The space between two columns, narrower than the default of two \tabcolsep
 GAP: str = r"@{\hspace{6pt}}"
-# The note on the change column, of the first and the last period
+# The notes on the emissions row: what the model counts, and how a negative value reads
+CO2_NOTE: str = (
+    r"Carbon dioxide only, since PyPSA-DE models no other greenhouse gases"
+    r" (\cref{f:sssec:pypsa_de})."
+)
 NEGATIVE_NOTE: str = (
     r"Negative value: net removal of carbon dioxide from the atmosphere by direct air"
-    r" capture with storage (\cref{f:sssec:pypsa_de})."
+    r" capture with storage."
 )
+# The note on the change column, of the first and the last period
 CHANGE_NOTE: str = "Change from {first} to {last} relative to the {first} value."
 
 
@@ -213,23 +219,22 @@ def reference_features(results: Results) -> tuple[str, pd.DataFrame]:
     ]
     rows = {}
     for group, features in REFERENCE_GROUPS.items():
-        if group in GROUP_UNITS:
-            unit, note = GROUP_UNITS[group]
-            title = (
-                rf"\multicolumn{{{len(LABELS) - 1}}}{{@{{}}l}}{{{group}}}"
-                + f" & {unit}{mark(note)}"
-                + " &" * (columns + 1)
-            )
-        else:
-            title = rf"\multicolumn{{{width}}}{{@{{}}l}}{{{group}}}"
+        title = group
+        if group in GROUP_MEASURES:
+            measure, note = GROUP_MEASURES[group]
+            title += f" ({measure}){mark(note)}"
+        title = rf"\multicolumn{{{width}}}{{@{{}}l}}{{{title}}}"
         lines += [r"\midrule", title + r" \\", r"\midrule"]
         for feature, label, symbol, factor, unit, decimals in features:
             values = reference.loc[horizons, feature] / factor
             change = (values[last] - values[first]) / abs(values[first])
             rows[(group, label)] = {**values, "change / %": 100 * change}
-            if feature == "co2_emissions" and (values < 0).any():
-                # Read as Table 3.1 reads its negative share
-                label += mark(NEGATIVE_NOTE)
+            if feature == "co2_emissions":
+                note = CO2_NOTE
+                if (values < 0).any():
+                    # Read as Table 3.1 reads its negative share
+                    note += " " + NEGATIVE_NOTE
+                label += mark(note)
             cells = [label, symbol, unit, *(fixed(value, decimals) for value in values)]
             cells.append(percent_change(change))
             lines.append(" & ".join(cells) + r" \\")
