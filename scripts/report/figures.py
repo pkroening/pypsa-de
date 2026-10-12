@@ -75,7 +75,7 @@ FEATURE_PANELS: dict[str, tuple[str, str, float, str | None]] = {
         TERAWATTHOURS,
     ),
 }
-COST_OPTIMAL: str = "cost optimal"
+COST_OPTIMAL: str = "Cost-optimal"
 PERIOD: str = r"Investment period $a$"  # the axis of the horizons, without a unit
 READING_SLACK: str = "0.05"  # the slack chapter 4 reads the alternatives at
 # The axes of the design space of chapter 3, the annualized capital costs of the
@@ -108,7 +108,7 @@ PERIOD_COLORS: list[str] = ["#799f12", "#0548ab", "#ca41fc", "#ab0c1d"]
 FEATURE_OBJECTIVES: dict[str, tuple[str, str]] = {
     "min-capex": ("capex", r"Min.\ capital costs"),
     "min-opex": ("opex", r"Min.\ operational costs"),
-    "min-co2_emissions": ("co2_emissions", r"Min.\ \ce{CO2} emissions"),
+    "min-co2_emissions": ("co2_emissions", r"Min.\ carbon dioxide emissions"),
     "min-land": ("land", r"Min.\ land use"),
     "min-inequality_investment_capita_quadratic": (
         "inequality_investment_capita_gini",
@@ -745,6 +745,7 @@ def design_flexibility_at(results: Results, slack: str):
     ax.xaxis.tick_top()
     ax.xaxis.set_label_position("top")
     ax.set_xlabel(PERIOD)
+    ax.set_ylabel("Transition pathway")
     ax.tick_params(length=0)
     ax.grid(visible=False)
     # The cost optimum, the targeted features and the capacities apart
@@ -754,8 +755,10 @@ def design_flexibility_at(results: Results, slack: str):
         mesh, ax=ax, label=r"Design flexibility $\varPsi_{p,a}$", aspect=40
     )
     # A long colorbar is rasterized, which pgf writes as an image beside the figure that
-    # the thesis does not find
+    # the thesis does not find; the patches of the vector colorbar take the colour of
+    # their faces as edges so that no hairlines show between them
     bar.solids.set_rasterized(False)
+    bar.solids.set_edgecolor("face")
 
     return fig, drawn
 
@@ -851,6 +854,9 @@ def feature_heatmap_at(results: Results, slack: str):
     ax.set_yticks(np.arange(len(runs)) + 0.5, list(runs.values()))
     ax.invert_yaxis()
     ax.xaxis.tick_top()
+    ax.xaxis.set_label_position("top")
+    ax.set_xlabel("Considered feature")
+    ax.set_ylabel("Transition pathway")
     ax.tick_params(length=0)
     ax.grid(visible=False)
     # The cost optimum apart from the alternatives
@@ -858,8 +864,10 @@ def feature_heatmap_at(results: Results, slack: str):
     bar = fig.colorbar(mesh, ax=ax, aspect=40)
     bar.set_ticks([0, 1], labels=["least\ndesirable", "most\ndesirable"])
     # A long colorbar is rasterized, which pgf writes as an image beside the figure that
-    # the thesis does not find
+    # the thesis does not find; the patches of the vector colorbar take the colour of
+    # their faces as edges so that no hairlines show between them
     bar.solids.set_rasterized(False)
+    bar.solids.set_edgecolor("face")
 
     return fig, pd.concat({"value": drawn, "desirability": desirable}, axis=1)
 
