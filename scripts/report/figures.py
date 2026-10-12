@@ -946,7 +946,7 @@ def reference_capex(results: Results):
     return reference_costs(
         results,
         "capital",
-        r"Annualized capital costs $C_a$",
+        r"Annualized capital costs $C_{a,\text{DE}}$",
         rest=("biomass", OTHER_HEATING),
     )
 
@@ -963,7 +963,7 @@ def reference_opex(results: Results):
     return reference_costs(
         results,
         "marginal",
-        r"Annual operational costs $O_a$",
+        r"Annual operational costs $O_{a,\text{DE}}$",
         names={COAL_PLANTS: "coal and lignite"},
     )
 
