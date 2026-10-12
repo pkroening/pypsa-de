@@ -151,6 +151,10 @@ PERIOD_COLUMN: str = r">{\centering\arraybackslash}p{3.25em}"
 # The space between two columns, narrower than the default of two \tabcolsep
 GAP: str = r"@{\hspace{6pt}}"
 # The note on the change column, of the first and the last period
+NEGATIVE_NOTE: str = (
+    r"Negative value: net removal of carbon dioxide from the atmosphere by direct air"
+    r" capture with storage (\cref{f:sssec:pypsa_de})."
+)
 CHANGE_NOTE: str = "Change from {first} to {last} relative to the {first} value."
 
 
@@ -223,6 +227,9 @@ def reference_features(results: Results) -> tuple[str, pd.DataFrame]:
             values = reference.loc[horizons, feature] / factor
             change = (values[last] - values[first]) / abs(values[first])
             rows[(group, label)] = {**values, "change / %": 100 * change}
+            if feature == "co2_emissions" and (values < 0).any():
+                # Read as Table 3.1 reads its negative share
+                label += mark(NEGATIVE_NOTE)
             cells = [label, symbol, unit, *(fixed(value, decimals) for value in values)]
             cells.append(percent_change(change))
             lines.append(" & ".join(cells) + r" \\")
