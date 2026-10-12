@@ -714,7 +714,9 @@ def design_flexibility_at(results: Results, slack: str):
     drawn = flexibility.reindex(list(runs))[horizons]
     values = drawn.to_numpy(dtype=float)
 
-    fig, ax = subplots(width=0.8, height=1.2 * TEXT_WIDTH)
+    # Low enough for the figure and a six-line caption to share a page with a section
+    # heading in the appendix (text height 635.5 pt)
+    fig, ax = subplots(width=0.8, height=1.10 * TEXT_WIDTH)
     colors = colormaps[DESIRABILITY_MAP]
     mesh = ax.pcolormesh(
         values,
