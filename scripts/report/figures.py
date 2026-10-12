@@ -169,7 +169,7 @@ COAL_PLANTS: str = "coal and lignite power plants"
 # The technologies of the cost summary, see `rename_techs`, folded into what a page
 # holds, each group coloured after the carrier it names first. A stack holds them in
 # this order from the bottom: the groups that grow over the pathway, those that
-# decline, and synthetic fuels and carbon capture and storage on top
+# decline, and fuel synthesis and carbon capture and storage on top
 COST_GROUPS: dict[str, tuple[str, list[str]]] = {
     # Run-of-river, reservoirs and pumped hydro storage, see `rename_techs`; at the
     # bottom of a stack, since it stays the same over the pathway
@@ -242,8 +242,10 @@ COST_GROUPS: dict[str, tuple[str, list[str]]] = {
     # 15.8 from the groups of the operational costs under simulated protan and deutan
     "natural gas": ("#6f1fa7", ["gas primary"]),
     "oil": ("oil", ["oil primary"]),
-    # On top, since they grow while the groups below them decline
-    "synthetic fuels": (
+    # On top, since they grow while the groups below them decline. Named after the
+    # process, not the product: steam methane reforming and biomass to liquid belong
+    # here too, and SMR is most of the group in 2030
+    "fuel synthesis": (
         "Fischer-Tropsch",
         [
             "Fischer-Tropsch",
