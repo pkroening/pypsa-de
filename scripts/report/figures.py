@@ -218,8 +218,7 @@ COST_GROUPS: dict[str, tuple[str, list[str]]] = {
             "solid biomass for industry CC",
         ],
     ),
-    # Coloured after the gas boilers, the most of them; the orange of gas shows only in
-    # the operational costs, where the boilers cost next to nothing
+    # Coloured after the gas boilers, the most of them
     "boilers": ("gas boiler", ["gas boiler", "oil boiler", "biomass boiler"]),
     OTHER_HEATING: (
         "heat vent",
@@ -237,8 +236,11 @@ COST_GROUPS: dict[str, tuple[str, list[str]]] = {
     # the operational costs
     COAL_PLANTS: ("coal", ["coal", "lignite"]),
     # The fuels bought at German nodes, gas below oil and away from the red of carbon
-    # capture; the gas and oil stores go to the rest
-    "natural gas": ("gas", ["gas primary"]),
+    # capture; the gas and oil stores go to the rest. Natural gas takes a purple of its
+    # own, since the orange of gas read as the boilers of the capital costs: at least 15.7
+    # apart in OKLab (x 100) from every group of both cost figures under normal vision and
+    # 15.8 from the groups of the operational costs under simulated protan and deutan
+    "natural gas": ("#6f1fa7", ["gas primary"]),
     "oil": ("oil", ["oil primary"]),
     # On top, since they grow while the groups below them decline
     "synthetic fuels": (
