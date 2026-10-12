@@ -370,7 +370,9 @@ def capacity_bands(results: Results):
     handles, labels = axes.flat[0].get_legend_handles_labels()
     axes[-1, -1].axis("off")
     axes[-1, -1].legend(handles, labels, loc="center")
+    # The axis label under the last panel of each column, the one above the legend too
     axes[-1, 0].set_xlabel(PERIOD)
+    axes[-2, -1].set_xlabel(PERIOD)
 
     return fig, pd.concat(drawn).set_index(["feature", "slack"], append=True)
 
