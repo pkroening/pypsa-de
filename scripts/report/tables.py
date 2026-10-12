@@ -62,8 +62,8 @@ REFERENCE_GROUPS: dict[str, list[tuple[str, str, str, float, str, int]]] = {
             BILLION_EUROS,
             1,
         ),
-        ("capex", "Capital costs", r"\(C_{a,\text{DE}}\)", 1e9, BILLION_EUROS, 1),
-        ("opex", "Operational costs", r"\(O_{a,\text{DE}}\)", 1e9, BILLION_EUROS, 1),
+        ("capex", "Annualized capital costs", r"\(C_{a,\text{DE}}\)", 1e9, BILLION_EUROS, 1),
+        ("opex", "Annual operational costs", r"\(O_{a,\text{DE}}\)", 1e9, BILLION_EUROS, 1),
     ],
     "Environmental impacts": [
         (

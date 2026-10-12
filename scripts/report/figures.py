@@ -49,8 +49,8 @@ BILLION_EUROS: str = r"\unit{\mrd\eur\per\annum}"
 TERAWATTHOURS: str = r"\unit{\tera\watthour\per\annum}"
 FEATURE_PANELS: dict[str, tuple[str, str, float, str | None]] = {
     "cost": ("Total annualized costs", r"$\text{TAC}_{a,\text{DE}}$", 1e9, BILLION_EUROS),
-    "capex": ("Capital costs", r"$C_{a,\text{DE}}$", 1e9, BILLION_EUROS),
-    "opex": ("Operational costs", r"$O_{a,\text{DE}}$", 1e9, BILLION_EUROS),
+    "capex": ("Annualized capital costs", r"$C_{a,\text{DE}}$", 1e9, BILLION_EUROS),
+    "opex": ("Annual operational costs", r"$O_{a,\text{DE}}$", 1e9, BILLION_EUROS),
     "co2_emissions": (
         r"Carbon dioxide emissions",
         r"$M_{\ce{CO2},a,\text{DE}}$",
@@ -106,8 +106,8 @@ PAIR_LABEL_SIZE: float = 7.0
 PERIOD_COLORS: list[str] = ["#799f12", "#0548ab", "#ca41fc", "#ab0c1d"]
 # The objectives of a table, each with the feature it targets and its row label
 FEATURE_OBJECTIVES: dict[str, tuple[str, str]] = {
-    "min-capex": ("capex", r"Min.\ capital costs"),
-    "min-opex": ("opex", r"Min.\ operational costs"),
+    "min-capex": ("capex", r"Min.\ annualized capital costs"),
+    "min-opex": ("opex", r"Min.\ annual operational costs"),
     "min-co2_emissions": ("co2_emissions", r"Min.\ carbon dioxide emissions"),
     "min-land": ("land", r"Min.\ land use"),
     "min-inequality_investment_capita_quadratic": (
@@ -382,6 +382,9 @@ def feature_bands(results: Results):
     frame = results.features("DE")
     study = results.study
     fig, axes = subplots(height=1.15 * TEXT_WIDTH, nrows=4, ncols=3, sharex=True)
+    # The layout leaves out how far a title reaches beyond its panel, so a strip at the
+    # right edge keeps the longest title of the last column inside the figure
+    fig.get_layout_engine().set(rect=(0, 0, 0.97, 1))
     drawn = []
 
     # The panels in the rows of their families; the emissions and the land leave the
@@ -541,7 +544,7 @@ def feature_space_at(results: Results, slack: str):
         if column == 0:
             # Across, since a row is too low for its name written upward
             title, _, _, unit = FEATURE_PANELS[y]
-            name = textwrap.fill(title, 16)
+            name = textwrap.fill(title, 17)
             ax.set_ylabel(
                 name + ("\n/ " + unit if unit else ""),
                 rotation=0,
