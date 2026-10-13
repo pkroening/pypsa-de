@@ -11,7 +11,7 @@ from collections.abc import Callable
 
 import numpy as np
 import pandas as pd
-from matplotlib import colormaps, patheffects, rcParams
+from matplotlib import colormaps, rcParams
 from matplotlib import lines as mlines
 from matplotlib.patches import Patch, Rectangle
 from matplotlib.text import Text
@@ -122,8 +122,6 @@ PAIR_LABEL_SIZE: float = 7.0
 # overlap most; light-to-dark ramps, which would order the periods, set neighbouring
 # periods closer together and were rejected
 PERIOD_COLORS: list[str] = ["#ca41fc", "#0548ab", "#799f12", "#ab0c1d"]
-# A white outline that sets the mark of the cost optimum off from the marks around it
-HALO: list = [patheffects.withStroke(linewidth=3, foreground="white")]
 # The objectives of a table, each with the feature it targets and its row label
 FEATURE_OBJECTIVES: dict[str, tuple[str, str]] = {
     "min-capex": ("capex", r"Min.\ annualized capital costs"),
@@ -188,6 +186,16 @@ TARGETS: dict[str, tuple[str, dict, dict]] = {
         "Alternative targeting a feature",
         FEATURE_OBJECTIVES,
         {"marker": "o", "markersize": 3},
+    ),
+    "capacity": (
+        "Alternative targeting a capacity",
+        FLEXIBILITY_OBJECTIVES,
+        {
+            "marker": "o",
+            "markersize": 3.5,
+            "markerfacecolor": "none",
+            "markeredgewidth": 0.7,
+        },
     ),
 }
 
@@ -487,7 +495,13 @@ def design_space_at(results: Results, slack: str):
     """
     points = explored(installed_capital(results), slack)
 
-    return draw_design_space(points, results.study.x, CAPITAL), points
+    # Low enough for the first of these figures, its caption, a section heading and a
+    # three-line lead-in to share a page in the appendix (text height 635.5 pt)
+    fig = draw_design_space(
+        points, results.study.x, CAPITAL, proportional=True, height=1.05 * TEXT_WIDTH
+    )
+
+    return fig, points
 
 
 @figure
@@ -513,7 +527,9 @@ def design_space_slacks_in(results: Results, horizon: int):
     widest = explored(capital, max(study.slacks, key=float))
     reference = period.xs(OPTIMUM, level=RUN_LEVELS[:2]).iloc[0]
 
-    fig, axes, panels = pair_grid(INVESTMENTS, None, 1.05 * widest.max())
+    fig, axes, panels = pair_grid(
+        INVESTMENTS, None, 1.05 * widest.max(), proportional=True
+    )
     for ax, x, y in panels:
         for slack in study.slacks:
             style = slack_style(slack, study.slack_range)
@@ -564,22 +580,22 @@ def capacity_space_at(results: Results, slack: str):
     """
     capacities, units = installed_capacities(results)
     points = explored(capacities, slack)
+    fig = draw_design_space(points, results.study.x, "Capacity", CAPACITIES, units)
 
-    return draw_design_space(
-        points, results.study.x, "Capacity", CAPACITIES, units
-    ), points
+    return fig, points
 
 
 @figure
 def capacity_space_features(results: Results) -> dict[str, tuple]:
     """
     `capacity_space_in` at every slack of the study and in every investment period,
-    the alternatives targeting a feature marked, see `draw_pathways`: each under the
-    name of its slack, see `per_slack`, and its year, such as `_2_5_2030`.
+    the alternatives targeting a feature and those targeting a capacity marked, see
+    `draw_pathways`: each under the name of its slack, see `per_slack`, and its year,
+    such as `_2_5_2030`.
     """
     return {
         f"{slack_name(slack)}_{horizon}": capacity_space_in(
-            results, horizon, slack, marked=("feature",)
+            results, horizon, slack, marked=("feature", "capacity")
         )
         for slack in results.study.slacks
         for horizon in results.study.x
@@ -666,6 +682,7 @@ def draw_design_space(
     colors: list[str] = PERIOD_COLORS,
     limits: pd.Series | None = None,
     height: float = 1.1 * TEXT_WIDTH,
+    proportional: bool = False,
 ):
     """
     A grid of one panel per pair of technologies, see `pair_grid`, with the outline of
@@ -678,12 +695,12 @@ def draw_design_space(
     """
     if limits is None:
         limits = 1.05 * points.max()
-    fig, axes, panels = pair_grid(names, units, limits, height)
+    fig, axes, panels = pair_grid(names, units, limits, height, proportional)
     for ax, x, y in panels:
         if x == y:
             draw_ranges(ax, points, x, horizons, colors=colors)
             continue
-        draw_hulls(ax, points, x, y, horizons, halo=bool(marked), colors=colors)
+        draw_hulls(ax, points, x, y, horizons, colors=colors)
         if marked:
             draw_pathways(ax, points, x, y, horizons, marked, colors)
 
@@ -700,6 +717,7 @@ def pair_grid(
     units: dict[str, str] | None,
     limits: pd.Series,
     height: float = 1.1 * TEXT_WIDTH,
+    proportional: bool = False,
 ):
     """
     A full grid of one panel per pair of the technologies of `names`, `height` high, and
@@ -708,11 +726,14 @@ def pair_grid(
     left and y from the bottom as in the reference of `design_space_at`, so the diagonal
     rises to the right. A technology keeps one scale in its column and its row, from zero
     to its entry of `limits`, is named on its axes, over its unit where `units` gives
-    one, and the groups of `SUBSTITUTES` stand apart.
+    one, and the groups of `SUBSTITUTES` stand apart. With `proportional`, each column
+    and row is as wide as the range of its technology, so all axes share one scale, as
+    in Figure S1 of van Greevenbroek et al. (2025); this needs one unit on all axes.
     """
     dims = list(names)
     size = len(dims)
-    fig, axes = grouped_grid([len(group) for group in SUBSTITUTES], height)
+    sizes = [float(limits[d]) for d in dims] if proportional else None
+    fig, axes = grouped_grid([len(group) for group in SUBSTITUTES], height, sizes)
     panels = []
     for row, column in np.ndindex(size, size):
         ax = axes[row, column]
@@ -720,10 +741,18 @@ def pair_grid(
         ax.set_xlim(0, limits[x])
         ax.set_ylim(0, limits[y])
         # Wrapped, so that the long names keep the panels of equal size
-        if row == size - 1:
-            ax.set_xlabel(grid_label(names[x], 12, units and units[x]))
-        if column == 0:
-            ax.set_ylabel(grid_label(names[y], 16, units and units[y]))
+        xlabel = grid_label(names[x], 12, units and units[x])
+        ylabel = grid_label(names[y], 16, units and units[y])
+        if row == size - 1 and proportional:
+            # Slanted and level, as in the reference: a narrow column or a low row
+            # leaves no room for a name along its axis
+            ax.set_xlabel(xlabel, rotation=30, ha="right", rotation_mode="anchor")
+        elif row == size - 1:
+            ax.set_xlabel(xlabel)
+        if column == 0 and proportional:
+            ax.set_ylabel(ylabel, rotation=0, ha="right", va="center")
+        elif column == 0:
+            ax.set_ylabel(ylabel)
         panels.append((ax, x, y))
 
     return fig, axes, panels
@@ -766,19 +795,24 @@ def target_legend(fig, marked: tuple[str, ...]):
     fig.legend(handles, names, loc="outside upper center", ncols=len(marked))
 
 
-def grouped_grid(groups: list[int], height: float):
+def grouped_grid(groups: list[int], height: float, sizes: list[float] | None = None):
     """
     A full grid of panels sharing x down a column and y along a row, `height` high, its
     groups of panels, as many as `groups` counts, set apart by an empty column and an
     empty row `GROUP_GAP` panels wide; the rows run from the top, so the last group
-    leads them and the diagonal rises to the right.
+    leads them and the diagonal rises to the right. `sizes` sets the relative width of
+    each column, and the height of its mirrored row, all equal by default; the gaps are
+    then `GROUP_GAP` of the narrowest panel wide.
     """
-    widths, gaps = [], []
+    sizes = sizes or [1.0] * sum(groups)
+    gap = GROUP_GAP * min(sizes)
+    widths, gaps, start = [], [], 0
     for group in groups:
         if widths:
             gaps.append(len(widths))
-            widths.append(GROUP_GAP)
-        widths += [1.0] * group
+            widths.append(gap)
+        widths += sizes[start : start + group]
+        start += group
     size = len(widths)
     fig, grid = subplots(
         height=height,
@@ -939,14 +973,15 @@ def draw_hulls(
     horizons: list[int],
     linewidth: float = 1.2,
     markersize: float | None = None,
-    halo: bool = False,
     colors: list[str] = PERIOD_COLORS,
 ):
     """
     The outline of the convex hull of the explored pathways in the plane of `x` and
     `y`, one per investment period in `colors`, and the cost optimum of each period
-    marked, outlined in white where `halo` says, so that it shows among marked pathways.
+    marked; a single period marks its cost optimum in black, as the legend does, so that
+    it stands out among the marked pathways in the colour of the period.
     """
+    single = len(horizons) == 1
     for horizon, color in zip(horizons, colors):
         at = points.xs(horizon, level="horizon")
         outline = hull_polygon(at[[x, y]])
@@ -963,9 +998,8 @@ def draw_hulls(
             linestyle="none",
             marker="x",
             markersize=markersize,
-            color=color,
+            color="black" if single else color,
             zorder=3,
-            path_effects=HALO if halo else [],
         )
 
 
