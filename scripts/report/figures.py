@@ -762,9 +762,9 @@ def design_flexibility_at(results: Results, slack: str):
     drawn = flexibility.reindex(list(runs))[horizons]
     values = drawn.to_numpy(dtype=float)
 
-    # Low enough for the figure and a six-line caption to share a page with a section
-    # heading in the appendix (text height 635.5 pt)
-    fig, ax = subplots(width=0.8, height=1.10 * TEXT_WIDTH)
+    # Low enough for the figure and a seven-line caption to share a page with a section
+    # heading and a two-line lead-in in the appendix (text height 635.5 pt)
+    fig, ax = subplots(width=0.8, height=1.03 * TEXT_WIDTH)
     colors = colormaps[DESIRABILITY_MAP]
     mesh = ax.pcolormesh(
         values,
@@ -849,8 +849,10 @@ def feature_heatmap_at(results: Results, slack: str):
     desirable = desirable.fillna(0.5).where(drawn.notna())
 
     values = desirable.to_numpy(dtype=float)
-    # High enough for square cells under the upright feature names
-    fig, ax = subplots(height=1.1 * TEXT_WIDTH)
+    # Rows high enough for two-line labels under the upright feature names, low enough
+    # to share a page with a section heading and a two-line lead-in in the appendix, as
+    # `design_flexibility`
+    fig, ax = subplots(height=1.03 * TEXT_WIDTH)
     colors = colormaps[DESIRABILITY_MAP]
     mesh = ax.pcolormesh(
         values, cmap=colors, vmin=0, vmax=1, edgecolors="white", linewidth=0.5
