@@ -102,7 +102,7 @@ FLEXIBILITY: str = "flex_capex"  # the design flexibility of a pathway
 DESIRABILITY_MAP: str = "RdBu"
 # The features a pathway is better off holding more of; every other one is better low
 MORE_DESIRABLE: set[str] = {FLEXIBILITY}
-HEATMAP_SIZE: float = 7.0  # the type of `feature_heatmap`, whose cells are narrow
+HEATMAP_SIZE: float = 10.0  # the type of `feature_heatmap`, four digits to a cell
 # The type of `feature_pairs`, whose panels are too small for the text size
 PAIR_TICK_SIZE: float = 6.0
 PAIR_LABEL_SIZE: float = 7.0
@@ -132,7 +132,8 @@ FEATURE_OBJECTIVES: dict[str, tuple[str, str]] = {
     ),
     "min-imports_PE_net_carrier": (
         "imports_PE_net_carrier",
-        r"Min.\ imports of all carriers",
+        # Tied, so that `feature_heatmap` breaks the label before "all"
+        r"Min.\ imports of all~carriers",
     ),
     "min-imports_PE_fossil_net_carrier": (
         "imports_PE_fossil_net_carrier",
@@ -848,7 +849,8 @@ def feature_heatmap_at(results: Results, slack: str):
     desirable = desirable.fillna(0.5).where(drawn.notna())
 
     values = desirable.to_numpy(dtype=float)
-    fig, ax = subplots(height=0.8 * TEXT_WIDTH)
+    # High enough for square cells under the upright feature names
+    fig, ax = subplots(height=1.1 * TEXT_WIDTH)
     colors = colormaps[DESIRABILITY_MAP]
     mesh = ax.pcolormesh(
         values, cmap=colors, vmin=0, vmax=1, edgecolors="white", linewidth=0.5
@@ -901,23 +903,29 @@ def feature_heatmap_at(results: Results, slack: str):
     ax.set_xticks(
         np.arange(len(columns)) + 0.5, names, rotation=90, fontsize=HEATMAP_SIZE
     )
-    ax.set_yticks(np.arange(len(runs)) + 0.5, list(runs.values()))
+    # On two lines where long, so that the cells take the width
+    ax.set_yticks(
+        np.arange(len(runs)) + 0.5, [textwrap.fill(r, 20) for r in runs.values()]
+    )
     ax.invert_yaxis()
     ax.xaxis.tick_top()
-    ax.xaxis.set_label_position("top")
-    ax.set_xlabel("Considered feature")
     ax.tick_params(length=0)
     ax.grid(visible=False)
     # The cost optimum apart from the alternatives
     ax.axhline(1, color="white", linewidth=3)
-    bar = fig.colorbar(mesh, ax=ax, aspect=40)
-    bar.set_ticks([0, 1], labels=["least\ndesirable", "most\ndesirable"])
+    # Slim, its ends named along it
+    bar = fig.colorbar(mesh, ax=ax, aspect=40, pad=0.02)
+    bar.set_ticks([0, 1], labels=["least desirable", "most desirable"])
+    for label, end in zip(bar.ax.get_yticklabels(), ["bottom", "top"]):
+        label.set_rotation(90)
+        label.set_verticalalignment(end)
     # A long colorbar is rasterized, which pgf writes as an image beside the figure that
     # the thesis does not find; the patches of the vector colorbar take the colour of
     # their faces as edges so that no hairlines show between them
     bar.solids.set_rasterized(False)
     bar.solids.set_edgecolor("face")
-    table_rows(ax, "Transition pathway", ax.get_xticklabels()[0])
+    table_rows(ax, "Transition\npathway", ax.get_xticklabels()[0])
+    table_head(ax, "Considered feature")
 
     return fig, pd.concat({"value": drawn, "desirability": desirable}, axis=1)
 
@@ -944,6 +952,41 @@ def table_rows(ax, header: str, level: Text):
         xy=(0, 0),
         xycoords=(labels[0], level),
         ha="left",
+        va="bottom",
+        fontsize=rcParams["axes.labelsize"],
+    )
+
+
+def table_head(ax, title: str):
+    """
+    Rule off the head of a heatmap whose column labels stand upright, as in a table: a
+    line along the top of the cells out to where the row labels start, see
+    `table_rows`, and one up the left of the cells to the top of the column labels,
+    `title` upright beside it on the line the column labels stand on.
+    """
+    fig = ax.figure
+    fig.draw_without_rendering()
+    renderer = fig.canvas.get_renderer()
+    heads = ax.get_xticklabels()
+    tallest = max(heads, key=lambda head: head.get_window_extent(renderer).height)
+    rule = {"arrowstyle": "-", "linewidth": rcParams["axes.linewidth"]}
+    for start in [(ax.get_yticklabels()[0], "axes fraction"), ("axes fraction", tallest)]:
+        ax.annotate(
+            "",
+            xy=(0, 1),
+            xycoords="axes fraction",
+            xytext=(0, 1),
+            textcoords=start,
+            arrowprops=rule | {"color": "black", "shrinkA": 0, "shrinkB": 0},
+        )
+    ax.annotate(
+        title,
+        xy=(0, 0),
+        xycoords=("axes fraction", heads[0]),
+        xytext=(-rcParams["xtick.major.pad"], 0),
+        textcoords="offset points",
+        rotation=90,
+        ha="right",
         va="bottom",
         fontsize=rcParams["axes.labelsize"],
     )
