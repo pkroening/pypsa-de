@@ -1,0 +1,778 @@
+# SPDX-FileCopyrightText: Peter Kröning
+#
+# SPDX-License-Identifier: MIT
+"""
+The numbers the results chapter states besides its figures and tables, one set per
+section, each a row per value with its unit and what it measures, so that every number
+of the prose comes from a generated file: values read off what a figure or table shows,
+such as a ratio or a range (`DERIVED`), and values the study holds that no figure or
+table shows, such as the multiplier of a constraint or the flows of a carrier (`STUDY`).
+"""
+
+from collections.abc import Callable
+
+import pandas as pd
+import pypsa
+import yaml
+
+from scripts.report.data import (
+    ELECTRICITY,
+    OPTIMUM,
+    RUN_LEVELS,
+    Results,
+    by_run,
+    change,
+    envelope,
+    explored,
+    optimum,
+    run,
+)
+from scripts.report.figures import (
+    CAPACITIES,
+    FEATURE_OBJECTIVES,
+    FEATURE_PANELS,
+    FLEXIBILITY,
+    INVESTMENTS,
+    READING_SLACK,
+    installed_capital,
+    slack_name,
+)
+
+VALUES: dict[str, Callable] = {}
+
+DERIVED: str = "derived"  # read off what a figure or table shows
+STUDY: str = "study"  # held by the summaries or networks of the study alone
+# Germany's area on 31 December 2024 after the Statistisches Bundesamt (2025), in km²,
+# against which chapter 4 reads the claimed land
+GERMANY_AREA: float = 357_683.0
+HOURS: float = 8760.0  # of a year, to read an annual energy as a mean power
+CO2_ROW: str = "GlobalConstraint-co2_limit-DE"
+SUFFICIENCY_ROW: str = "GlobalConstraint-self_sufficiency-DE"
+ONSHORE: str = "onwind"
+OFFSHORE: list[str] = ["offwind-ac", "offwind-dc", "offwind-float"]
+# The alternatives chapter 4 groups as replacing fossil fuels, and the two it sets
+# apart from the other alternatives targeting the features in the design space
+FUEL_GROUP: list[str] = [
+    "min-opex",
+    "min-co2_emissions",
+    "min-imports_PE_net_carrier",
+    "min-imports_PE_fossil_net_carrier",
+]
+APART: list[str] = ["min-land", "min-inequality_investment_capita_quadratic"]
+INEQUALITY: list[str] = [o for o in FEATURE_OBJECTIVES if "inequality" in o]
+ELECTRICITY_IMPORTS: str = "imports_PE_electricity_net_carrier"
+NON_FOSSIL_IMPORTS: str = "imports_PE_synfuel_net_carrier"
+ALL_IMPORTS: str = "imports_PE_net_carrier"
+
+
+def values(func: Callable) -> Callable:
+    VALUES[func.__name__] = func
+    return func
+
+
+@values
+def values_cost_optimal(results: Results) -> pd.DataFrame:
+    """
+    The cost-optimal transition pathway: the multipliers of Germany's carbon dioxide
+    constraint, the land that onshore wind and solar parks claim, the growth of the
+    claimed land and of the capacities of `reference_features` from the first to the
+    last investment period, the claimed land against Germany's area, and the share of
+    electricity and non-fossil fuels in the imports of the last period.
+    """
+    reference = optimum(results.features("DE"))
+    horizons = results.study.x
+    first, last = horizons[0], horizons[-1]
+    co2 = results.constraint(CO2_ROW).xs(OPTIMUM, level=RUN_LEVELS[:2])
+    land = onshore_and_parks(results, claimed=True).xs(OPTIMUM, level=RUN_LEVELS[:2])
+    rows = []
+
+    for horizon in horizons:
+        rows.append(
+            entry(
+                f"co2_multiplier_{horizon}",
+                abs(co2.loc[horizon, "mu_max_eur"]),
+                "EUR/t",
+                STUDY,
+                f"Multiplier of Germany's carbon dioxide constraint in {horizon}, "
+                "nonzero where the constraint binds",
+            )
+        )
+    for horizon in horizons:
+        for part in land.columns:
+            rows.append(
+                entry(
+                    f"land_{part.replace(' ', '_')}_{horizon}",
+                    land.loc[horizon, part],
+                    "km2",
+                    STUDY,
+                    f"Land claimed by {part} in {horizon}",
+                )
+            )
+    rows += [
+        entry(
+            "land_growth",
+            reference.loc[last, "land"] / reference.loc[first, "land"],
+            "-",
+            DERIVED,
+            f"Claimed land in {last} over the claimed land in {first}",
+        ),
+        entry(
+            f"land_{last}_share_of_germany",
+            100 * reference.loc[last, "land"] / GERMANY_AREA,
+            "%",
+            DERIVED,
+            f"Claimed land in {last} against Germany's area of {GERMANY_AREA:.0f} km2",
+        ),
+    ]
+    for feature, name in CAPACITIES.items():
+        rows.append(
+            entry(
+                f"{feature}_growth",
+                reference.loc[last, feature] / reference.loc[first, feature],
+                "-",
+                DERIVED,
+                f"Capacity of {plain(name)} in {last} over the one in {first}",
+            )
+        )
+    imports = reference.loc[last]
+    rows.append(
+        entry(
+            f"imports_{last}_share_electricity_non_fossil",
+            100
+            * (imports[ELECTRICITY_IMPORTS] + imports[NON_FOSSIL_IMPORTS])
+            / imports[ALL_IMPORTS],
+            "%",
+            DERIVED,
+            f"Imports of electricity and non-fossil fuels in {last} against the "
+            "imports of all carriers",
+        )
+    )
+
+    return collected(rows)
+
+
+@values
+def values_ranges(results: Results) -> pd.DataFrame:
+    """
+    The capacity and feature ranges: the extremes against the cost optimum, how far the
+    wind capacity maximizations reach the installable potentials, what the capacity
+    minimizations build and replace, when the capacity maximizations build and how
+    their turbines run, the emissions, the claimed land and the inequality of the
+    alternatives chapter 4 names, and the highest electricity imports as a mean power.
+    """
+    frame = results.features("DE")
+    reference = optimum(frame)
+    horizons = results.study.x
+    first, last = horizons[0], horizons[-1]
+    widest = max(results.study.slacks, key=float)
+    widest_name = slack_name(widest)
+    reading = READING_SLACK
+    reading_name = slack_name(reading)
+    rows = []
+
+    # The extremes of `capacity_bands` against the cost optimum
+    for feature, bound, slack in [
+        ("capac_pv", "max", widest),
+        ("capac_wind", "min", widest),
+        ("capac_H2_El", "max", reading),
+        ("capac_turbine", "max", reading),
+        ("capac_battery", "max", reading),
+    ]:
+        extreme = envelope(frame, feature, slack).loc[last, bound]
+        name = CAPACITIES[feature]
+        rows.append(
+            entry(
+                f"{feature}_{bound}_{slack_name(slack)}_{last}_over_optimum",
+                extreme / reference.loc[last, feature],
+                "-",
+                DERIVED,
+                f"{'Highest' if bound == 'max' else 'Lowest'} capacity of "
+                f"{plain(name)} in {last} at {percent(slack)} over the cost-optimal one",
+            )
+        )
+
+    # The wind capacity maximizations against the installable potentials, which bound
+    # the sum of the extendable vintages of a node under perfect foresight, in the run
+    # of the most wind capacity at the reading slack in each of the last two periods
+    at_reading = frame.xs(reading, level="slack")["capac_wind"]
+    for horizon in horizons[-2:]:
+        objective = at_reading.xs(horizon, level="horizon").idxmax()
+        wind = wind_against_potential(
+            results.network(horizon, objective, reading), horizon
+        )
+        for part, held in wind.items():
+            for measure, text in [
+                ("potential", f"Installable potential of {part} wind in Germany"),
+                ("extendable", f"German {part} wind capacity built from {first} on"),
+                ("fleet", f"German {part} wind capacity built before {first}"),
+            ]:
+                rows.append(
+                    entry(
+                        f"wind_{part}_{measure}_{horizon}",
+                        held[measure],
+                        "GW",
+                        STUDY,
+                        f"{text} in {horizon}, in {objective} at {percent(reading)}",
+                    )
+                )
+
+    # What the wind capacity minimization builds after the first period
+    for slack in results.study.slacks:
+        minimized = run(frame, "min-capac_wind", slack)
+        for feature, part in [
+            ("capac_wind_on", "onshore"),
+            ("capac_wind_off", "offshore"),
+        ]:
+            rows.append(
+                entry(
+                    f"wind_min_{part}_largest_growth_{slack_name(slack)}",
+                    minimized[feature].diff().loc[horizons[1:]].max() / 1e3,
+                    "GW",
+                    STUDY,
+                    f"Largest growth of the {part} wind capacity from one period to "
+                    f"the next after {first} in the wind capacity minimization at "
+                    f"{percent(slack)}; at or below zero where it does not grow",
+                )
+            )
+
+    # What replaces electrolysis and turbines in their capacity minimizations
+    electrolysis = run(frame, "min-capac_H2_El", reading)
+    for horizon in horizons[1:]:
+        produced = (
+            electrolysis.loc[horizon, "output_H2_El"]
+            - reference.loc[horizon, "output_H2_El"]
+        ) / 1e6
+        imported = (
+            electrolysis.loc[horizon, NON_FOSSIL_IMPORTS]
+            - reference.loc[horizon, NON_FOSSIL_IMPORTS]
+        ) / 1e6
+        rows += [
+            entry(
+                f"electrolysis_min_output_change_{horizon}",
+                produced,
+                "TWh/a",
+                STUDY,
+                f"Change of the hydrogen output of electrolysis in {horizon} in the "
+                f"electrolysis capacity minimization at {percent(reading)}",
+            ),
+            entry(
+                f"electrolysis_min_non_fossil_imports_change_{horizon}",
+                imported,
+                "TWh/a",
+                STUDY,
+                f"Change of the imports of non-fossil fuels in {horizon} in the "
+                f"electrolysis capacity minimization at {percent(reading)}",
+            ),
+            entry(
+                f"electrolysis_min_replaced_share_{horizon}",
+                100 * imported / -produced,
+                "%",
+                STUDY,
+                f"Growth of the imports of non-fossil fuels against the fall of the "
+                f"hydrogen output of electrolysis in {horizon}",
+            ),
+        ]
+    generated = generation(results)
+    optimal = generated.xs(OPTIMUM, level=RUN_LEVELS[:2])
+    turbines = generated.xs(("min-capac_turbine", reading), level=RUN_LEVELS[:2])
+    for horizon in horizons[1:]:
+        for part in generated.columns:
+            rows.append(
+                entry(
+                    f"turbine_min_{part.lower()}_generation_change_{horizon}",
+                    turbines.loc[horizon, part] - optimal.loc[horizon, part],
+                    "TWh/a",
+                    STUDY,
+                    f"Change of the electricity the {part} generate in {horizon} in "
+                    f"the turbine capacity minimization at {percent(reading)}",
+                )
+            )
+    capacities = onshore_and_parks(results)
+    batteries = capacities.xs(("min-capac_battery", reading), level=RUN_LEVELS[:2])
+    without = capacities.xs(OPTIMUM, level=RUN_LEVELS[:2])
+    for part in capacities.columns:
+        rows.append(
+            entry(
+                f"battery_min_{part.replace(' ', '_')}_change_{last}",
+                batteries.loc[last, part] - without.loc[last, part],
+                "GW",
+                STUDY,
+                f"Change of the {part} capacity in {last} in the battery capacity "
+                f"minimization at {percent(reading)}",
+            )
+        )
+
+    # When the maximizations of electrolysis, turbines and batteries build, and how
+    # much the turbines then run
+    for feature in ["capac_H2_El", "capac_turbine", "capac_battery"]:
+        built = run(frame, f"max-{feature}", reading)[feature]
+        rows.append(
+            entry(
+                f"{feature}_max_{reading_name}_built_in_{last}",
+                100 * (built[last] - built[horizons[-2]]) / built[last],
+                "%",
+                DERIVED,
+                f"Share of the capacity of {plain(CAPACITIES[feature])} in {last} "
+                f"that its capacity maximization at {percent(reading)} adds in {last}",
+            )
+        )
+    running = generated.xs(("max-capac_turbine", reading), level=RUN_LEVELS[:2])
+    rows.append(
+        entry(
+            f"turbine_max_{reading_name}_{last}_generation_over_optimum",
+            running.loc[last, "turbines"] / optimal.loc[last, "turbines"],
+            "-",
+            STUDY,
+            f"Electricity of the turbines in {last} in the turbine capacity "
+            f"maximization at {percent(reading)} over the cost-optimal one",
+        )
+    )
+
+    # The emissions
+    minimized = run(frame, "min-co2_emissions", widest)["co2_emissions"]
+    lowered = reference["co2_emissions"] - minimized
+    rows += [
+        entry(
+            f"co2_min_{widest_name}_largest_reduction",
+            lowered.max() / 1e6,
+            "Mt/a",
+            DERIVED,
+            f"Largest reduction of the carbon dioxide emissions against the cost "
+            f"optimum in any period in the carbon dioxide minimization at "
+            f"{percent(widest)}, in {lowered.idxmax()}",
+        ),
+        entry(
+            "co2_optimum_decrease",
+            (
+                reference.loc[first, "co2_emissions"]
+                - reference.loc[last, "co2_emissions"]
+            )
+            / 1e6,
+            "Mt/a",
+            DERIVED,
+            f"Decrease of the cost-optimal carbon dioxide emissions from {first} to "
+            f"{last}",
+        ),
+    ]
+
+    # The claimed land
+    land = onshore_and_parks(results, claimed=True)
+    unclaimed = land.xs(OPTIMUM, level=RUN_LEVELS[:2])
+    for slack in results.study.slacks:
+        lowest = land.xs(("min-land", slack), level=RUN_LEVELS[:2])
+        for part in land.columns:
+            rows.append(
+                entry(
+                    f"land_min_{part.replace(' ', '_')}_land_change_{last}_"
+                    f"{slack_name(slack)}",
+                    lowest.loc[last, part] - unclaimed.loc[last, part],
+                    "km2",
+                    STUDY,
+                    f"Change of the land claimed by {part} in {last} in the land-use "
+                    f"minimization at {percent(slack)}",
+                )
+            )
+    rows.append(
+        entry(
+            f"land_max_{widest_name}_{last}_share_of_germany",
+            100 * envelope(frame, "land", widest).loc[last, "max"] / GERMANY_AREA,
+            "%",
+            DERIVED,
+            f"Highest claimed land in {last} at {percent(widest)} against Germany's "
+            f"area of {GERMANY_AREA:.0f} km2",
+        )
+    )
+
+    # The inequality
+    gini = "inequality_land_yield_gini"
+    rows.append(
+        entry(
+            f"land_min_{reading_name}_{last}_land_gini_over_optimum",
+            run(frame, "min-land", reading).loc[last, gini] / reference.loc[last, gini],
+            "-",
+            DERIVED,
+            f"Gini coefficient of land use in {last} in the land-use minimization at "
+            f"{percent(reading)} over the cost-optimal one",
+        )
+    )
+    equalized = frame.xs("min-inequality_onwind_yield_quadratic", level="objective")[
+        "inequality_onwind_potential_gini"
+    ]
+    for bound in ["min", "max"]:
+        rows.append(
+            entry(
+                f"onwind_inequality_min_potential_gini_{bound}",
+                equalized.agg(bound),
+                "-",
+                STUDY,
+                f"{'Lowest' if bound == 'min' else 'Highest'} Gini coefficient of "
+                "onshore wind per installable potential in any period and at any "
+                "slack in the minimization of the inequality of onshore wind",
+            )
+        )
+
+    # The electricity imports
+    imports = explored(frame, widest)[ELECTRICITY_IMPORTS].xs(last, level="horizon")
+    objective, slack = imports.idxmax()
+    rows.append(
+        entry(
+            f"electricity_imports_max_{last}_mean_power",
+            imports.max() / HOURS / 1e3,
+            "GW",
+            DERIVED,
+            f"Highest electricity imports in {last}, in {objective} at "
+            f"{percent(slack)}, as a mean power over the {HOURS:.0f} hours of a year",
+        )
+    )
+
+    return collected(rows)
+
+
+@values
+def values_design_space(results: Results) -> pd.DataFrame:
+    """
+    The design space at the reading slack in the last investment period: the ranges of
+    PV, wind and their sum, what the battery capacity maximization leaves of
+    electrolysis and turbines, how far the alternatives targeting the features move
+    from the cost optimum but the two chapter 4 sets apart, and the land-use
+    minimization, one of these two.
+    """
+    capital = explored(installed_capital(results), READING_SLACK)
+    last = results.study.x[-1]
+    reading = percent(READING_SLACK)
+    points = capital.xs(last, level="horizon")
+    reference = points.loc[OPTIMUM]
+    spans = points.max() - points.min()
+    both = points["capex_pv"] + points["capex_wind"]
+    rows = [
+        entry(
+            f"pv_capital_range_{last}",
+            spans["capex_pv"],
+            "bn EUR/a",
+            DERIVED,
+            f"Range of the annualized capital costs of PV in {last} at {reading}",
+        ),
+        entry(
+            f"wind_capital_range_{last}",
+            spans["capex_wind"],
+            "bn EUR/a",
+            DERIVED,
+            f"Range of the annualized capital costs of wind in {last} at {reading}",
+        ),
+        entry(
+            f"pv_and_wind_capital_range_{last}",
+            both.max() - both.min(),
+            "bn EUR/a",
+            DERIVED,
+            f"Range of the sum of the annualized capital costs of PV and wind in "
+            f"{last} at {reading}",
+        ),
+    ]
+    batteries = points.loc[("max-capac_battery", READING_SLACK)]
+    for technology in ["capex_H2_El", "capex_turbine"]:
+        name = INVESTMENTS[technology]
+        rows.append(
+            entry(
+                f"battery_max_{technology}_over_optimum_{last}",
+                batteries[technology] / reference[technology],
+                "-",
+                DERIVED,
+                f"Annualized capital costs of {name.lower()} in {last} in the battery "
+                f"capacity maximization at {reading} over the cost-optimal ones",
+            )
+        )
+
+    objectives = points.index.get_level_values("objective")
+    close = points[objectives.isin(list(FEATURE_OBJECTIVES)) & ~objectives.isin(APART)]
+    wind = 100 * (close["capex_wind"] / reference["capex_wind"] - 1)
+    others = [t for t in INVESTMENTS if t != "capex_wind"]
+    moved = ((close[others] - reference[others]).abs() / spans[others]).max(axis=1)
+    rows += [
+        entry(
+            f"feature_alternatives_wind_change_max_{last}",
+            wind.abs().max(),
+            "%",
+            DERIVED,
+            f"Largest change of the annualized capital costs of wind in {last} "
+            f"against the cost optimum in an alternative targeting a feature, but "
+            f"{' and '.join(APART)}, at up to {reading}, in "
+            f"{' at '.join(map(str, wind.abs().idxmax()))}",
+        ),
+        entry(
+            f"feature_alternatives_other_change_max_{last}",
+            moved.max(),
+            "-",
+            DERIVED,
+            f"Largest change of the annualized capital costs of PV, electrolysis, "
+            f"turbines or batteries in {last} in these alternatives, as a share of the "
+            f"range of the technology at {reading}",
+        ),
+    ]
+    land = points.loc[("min-land", READING_SLACK)]
+    rows += [
+        entry(
+            f"land_min_wind_change_{last}",
+            100 * (land["capex_wind"] / reference["capex_wind"] - 1),
+            "%",
+            DERIVED,
+            f"Change of the annualized capital costs of wind in {last} in the "
+            f"land-use minimization at {reading}",
+        ),
+        entry(
+            f"land_min_battery_change_{last}",
+            land["capex_battery"] - reference["capex_battery"],
+            "bn EUR/a",
+            DERIVED,
+            f"Change of the annualized capital costs of batteries in {last} in the "
+            f"land-use minimization at {reading}",
+        ),
+        entry(
+            f"land_min_turbine_change_{last}",
+            land["capex_turbine"] - reference["capex_turbine"],
+            "bn EUR/a",
+            DERIVED,
+            f"Change of the annualized capital costs of turbines in {last} in the "
+            f"land-use minimization at {reading}",
+        ),
+    ]
+
+    return collected(rows)
+
+
+@values
+def values_flexibility(results: Results) -> pd.DataFrame:
+    """
+    The flexibility indicators behind the design flexibility at the reading slack:
+    those of PV and wind in the last period of the PV capacity maximization, and that
+    of PV against the lowest one of the other technologies in the cost optimum of the
+    first two periods.
+    """
+    frame = results.features("DE")
+    horizons = results.study.x
+    last = horizons[-1]
+    reading = percent(READING_SLACK)
+    indicator = {t: f"{FLEXIBILITY}_{t.removeprefix('capex_')}" for t in INVESTMENTS}
+    technology_of = {column: t for t, column in indicator.items()}
+    rows = []
+
+    maximized = run(frame, "max-capac_pv", READING_SLACK).loc[last]
+    for technology in ["capex_pv", "capex_wind"]:
+        name = INVESTMENTS[technology]
+        rows.append(
+            entry(
+                f"pv_max_indicator_{technology.removeprefix('capex_')}_{last}",
+                maximized[indicator[technology]],
+                "-",
+                STUDY,
+                f"Flexibility indicator of {plain(name)} in {last} in the PV capacity "
+                f"maximization at {reading}",
+            )
+        )
+    # The optimum is measured against every slack apart, see `design_flexibility_at`
+    measured = frame.xs(("", READING_SLACK), level=RUN_LEVELS[:2])
+    for horizon in horizons[:2]:
+        held = measured.loc[horizon, list(indicator.values())]
+        others = held.drop(indicator["capex_pv"])
+        lowest = plain(INVESTMENTS[technology_of[others.idxmin()]])
+        rows += [
+            entry(
+                f"optimum_indicator_pv_{horizon}",
+                held[indicator["capex_pv"]],
+                "-",
+                STUDY,
+                f"Flexibility indicator of PV in the cost optimum in {horizon} at "
+                f"{reading}",
+            ),
+            entry(
+                f"optimum_indicator_others_min_{horizon}",
+                others.min(),
+                "-",
+                STUDY,
+                f"Lowest flexibility indicator of the other technologies in the cost "
+                f"optimum in {horizon} at {reading}, of {lowest}",
+            ),
+        ]
+
+    return collected(rows)
+
+
+@values
+def values_tradeoffs(results: Results) -> pd.DataFrame:
+    """
+    The feature trade-offs: how far the alternatives targeting the features move the
+    features off the cost optimum, as the means over the investment periods that
+    `feature_heatmap` shows, relative to the magnitude of the optimum's mean; the
+    electricity imports of the land-use minimization in the last period; and the
+    multiplier of Germany's self-sufficiency constraint in that alternative.
+    """
+    frame = results.features("DE")
+    last = results.study.x[-1]
+    means = frame.groupby(level=RUN_LEVELS[:2]).mean()
+    moved = 100 * (means - means.loc[OPTIMUM]) / means.loc[OPTIMUM].abs()
+    titles = {feature: title for feature, (title, *_) in FEATURE_PANELS.items()}
+    rows = []
+
+    def moving(objective: str, slack: str, feature: str) -> dict:
+        """The change of the period mean of `feature` in one alternative."""
+        return entry(
+            f"{objective}_{slack_name(slack)}_{feature}_change",
+            moved.loc[(objective, slack), feature],
+            "%",
+            DERIVED,
+            f"Change of the mean of the {titles[feature].lower()} over the periods in "
+            f"{objective} at {percent(slack)}",
+        )
+
+    for objective in FUEL_GROUP[:1] + FUEL_GROUP[2:]:
+        rows.append(moving(objective, READING_SLACK, "co2_emissions"))
+    for objective in FUEL_GROUP:
+        rows += [
+            moving(objective, READING_SLACK, "land"),
+            moving(objective, READING_SLACK, "capex"),
+        ]
+    for feature in ["land", *[FEATURE_OBJECTIVES[o][0] for o in INEQUALITY]]:
+        rows.append(moving("min-land", READING_SLACK, feature))
+    rows.append(moving("min-land", READING_SLACK, ELECTRICITY_IMPORTS))
+    rows.append(
+        entry(
+            f"min-land_{slack_name(READING_SLACK)}_{ELECTRICITY_IMPORTS}_change_{last}",
+            100
+            * change(frame, ELECTRICITY_IMPORTS).loc[("min-land", READING_SLACK, last)],
+            "%",
+            DERIVED,
+            f"Change of the electricity imports in {last} in the land-use minimization "
+            f"at {percent(READING_SLACK)}",
+        )
+    )
+    sufficiency = results.constraint(SUFFICIENCY_ROW)
+    for slack in results.study.slacks:
+        held = sufficiency.loc[("min-land", slack, last)]
+        rows += [
+            entry(
+                f"min-land_{slack_name(slack)}_self_sufficiency_active_{last}",
+                held["active"],
+                "-",
+                STUDY,
+                f"Whether Germany's self-sufficiency constraint binds in {last} in the "
+                f"land-use minimization at {percent(slack)}, one where it does",
+            ),
+            entry(
+                f"min-land_{slack_name(slack)}_self_sufficiency_multiplier_{last}",
+                abs(held["mu_max_eur"]),
+                "EUR/MWh",
+                STUDY,
+                f"Multiplier of Germany's self-sufficiency constraint in {last} in the "
+                f"land-use minimization at {percent(slack)}",
+            ),
+        ]
+    for objective in INEQUALITY:
+        rows.append(moving(objective, READING_SLACK, "cost"))
+    rows.append(
+        moving("min-inequality_investment_capita_quadratic", READING_SLACK, "land")
+    )
+    for slack in [s for s in results.study.slacks if s != READING_SLACK]:
+        for objective in FUEL_GROUP:
+            rows.append(moving(objective, slack, "land"))
+
+    return collected(rows)
+
+
+def onshore_and_parks(results: Results, claimed: bool = False) -> pd.DataFrame:
+    """
+    The capacities of onshore wind and of solar parks per run and horizon in GW, the
+    German generators of the carriers the land feature weighs, or the land they claim
+    in km², by the weights of the land feature.
+    """
+    land = feature_weights(results, "land", "Generator")
+    capacities = results.nodal_capacities("DE").xs("Generator", level="component")
+    carriers = capacities.index.get_level_values("carrier")
+    if claimed:
+        capacities = capacities.mul(carriers.map(land).fillna(0.0).to_numpy(), axis=0)
+    else:
+        capacities = capacities / 1e3
+    parts = {
+        "onshore wind": capacities[carriers == ONSHORE].sum(),
+        "solar parks": capacities[carriers.isin(set(land) - {ONSHORE})].sum(),
+    }
+
+    return by_run(pd.DataFrame(parts).T)
+
+
+def generation(results: Results) -> pd.DataFrame:
+    """
+    The electricity German turbines and CHPs generate per run and horizon, in TWh a
+    year: what the carriers of the turbine capacity and every CHP supply to the
+    electricity buses.
+    """
+    turbines = feature_weights(results, "capac_turbine", "Link")
+    balance = results.nodal_energy_balance("DE")
+    balance = balance[balance.index.get_level_values("bus_carrier").isin(ELECTRICITY)]
+    carriers = balance.index.get_level_values("carrier")
+    parts = {
+        "turbines": balance[carriers.isin(list(turbines))].sum() / 1e6,
+        "CHPs": balance[carriers.str.contains("CHP")].sum() / 1e6,
+    }
+
+    return by_run(pd.DataFrame(parts).T)
+
+
+def wind_against_potential(
+    network: pypsa.Network, horizon: int
+) -> dict[str, dict[str, float]]:
+    """
+    The German wind generators active in `horizon`, onshore and offshore, in GW: the
+    installable potential, which every vintage of a node carries and which bounds the
+    sum of the extendable vintages under perfect foresight, what these vintages hold,
+    and the fleet that stands besides them.
+    """
+    generators = network.generators
+    german = generators[generators.bus.str.startswith("DE")]
+    active = german[
+        (german.build_year <= horizon) & (german.build_year + german.lifetime > horizon)
+    ]
+    held = {}
+    for part, carriers in [("onshore", [ONSHORE]), ("offshore", OFFSHORE)]:
+        wind = active[active.carrier.isin(carriers)]
+        extendable = wind[wind.p_nom_extendable]
+        held[part] = {
+            "potential": extendable[extendable.build_year == horizon].p_nom_max.sum()
+            / 1e3,
+            "extendable": extendable.p_nom_opt.sum() / 1e3,
+            "fleet": wind[~wind.p_nom_extendable].p_nom_opt.sum() / 1e3,
+        }
+
+    return held
+
+
+def feature_weights(results: Results, feature: str, component: str) -> dict[str, float]:
+    """The weights per carrier of a static feature of the mga config."""
+    with open(results.config) as file:
+        features = yaml.safe_load(file)["mga"]["features"]
+
+    return features[feature]["weights"]["static"][component]["p_nom"]
+
+
+def plain(name: str) -> str:
+    """A technology named as the running text names it, lowercase but an abbreviation."""
+    return name if name.isupper() else name.lower()
+
+
+def percent(slack: str) -> str:
+    """A slack written as the prose writes it, such as `5 %`."""
+    return f"{float(slack) * 100:g} %"
+
+
+def entry(key: str, value: float, unit: str, kind: str, description: str) -> dict:
+    """A row of a set of values."""
+    return {
+        "key": key,
+        "value": float(value),
+        "unit": unit,
+        "kind": kind,
+        "description": description,
+    }
+
+
+def collected(rows: list[dict]) -> pd.DataFrame:
+    """The rows of a set of values as one frame, a row per value."""
+    return pd.DataFrame(rows).set_index("key")

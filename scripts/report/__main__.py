@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: MIT
 """
-Write the figures and tables of the report off the frozen results of the study.
+Write the figures, tables and values of the report off the frozen results of the study.
 
     pixi run --frozen -e dev python -m scripts.report [name ...]
 
@@ -10,7 +10,8 @@ A figure lands in the report's results folder as pgf with a png beside it, or as
 where it holds too many points for pgf, a table as a booktabs tabular, either with its
 frame as csv beside it; a pdf preview of a figure goes under the results of the study.
 A figure or table of several parts, such as one per investment period or slack, writes
-each under its name and the part. Without a name, every figure and table is written.
+each under its name and the part. A set of the values the prose states besides the
+figures and tables lands as a csv alone. Without a name, everything is written.
 """
 
 import argparse
@@ -23,6 +24,7 @@ from scripts.report import style
 from scripts.report.data import Results
 from scripts.report.figures import FIGURES, PDF_FIGURES
 from scripts.report.tables import TABLES
+from scripts.report.values import VALUES
 
 logger = logging.getLogger(__name__)
 
@@ -32,7 +34,7 @@ OUTPUT: str = "02-data/04-results"
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("names", nargs="*", help="figures and tables to write")
+    parser.add_argument("names", nargs="*", help="figures, tables and values to write")
     parser.add_argument("--list", action="store_true", help="name what can be written")
     parser.add_argument("--results", type=Path, default=Path("results/mga/perfect-V4"))
     parser.add_argument("--config", type=Path, default=Path("config/config.mga.yaml"))
@@ -43,10 +45,11 @@ def main():
     if args.list:
         print("figures:", *FIGURES, sep="\n  ")
         print("tables:", *TABLES, sep="\n  ")
+        print("values:", *VALUES, sep="\n  ")
         return
 
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    unknown = set(args.names) - set(FIGURES) - set(TABLES)
+    unknown = set(args.names) - set(FIGURES) - set(TABLES) - set(VALUES)
     if unknown:
         parser.error(f"unknown: {', '.join(sorted(unknown))}, see --list")
 
@@ -83,6 +86,12 @@ def main():
             stem = f"{name}_{part}" if part != "" else name
             (output / f"{stem}.tex").write_text(tex)
             data.to_csv(output / f"{stem}.csv")
+
+    for name, collect in VALUES.items():
+        if args.names and name not in args.names:
+            continue
+        logger.info(f"values {name}")
+        collect(results).to_csv(output / f"{name}.csv")
 
 
 if __name__ == "__main__":

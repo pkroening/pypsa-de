@@ -54,13 +54,23 @@ class Results:
         `mu_max_eur` against the multiplier the run reads for the German row, empty
         where that one is not read as binding.
         """
+        return self.constraint(COST_ROW.format(region=region))
+
+    @cache
+    def constraint(self, name: str) -> pd.DataFrame:
+        """
+        The measures of the row `name` of the constraint summary, such as
+        `GlobalConstraint-co2_limit-DE`, a row per run and horizon, see
+        `evaluate_constraints`: whether it binds and its multipliers, see `cost_row`;
+        empty where a run holds no such row.
+        """
         summary = pd.read_csv(
             self.csvs / "constraints.csv",
             index_col=[0, 1, 2],
             header=list(range(len(LEVELS))),
         )
         summary.columns = clean_columns(summary.columns)
-        row = summary.xs(COST_ROW.format(region=region), level="constraint")
+        row = summary.xs(name, level="constraint")
 
         return by_run(row.droplevel("carrier"))
 
@@ -112,6 +122,51 @@ class Results:
         at = summary.index.get_level_values("location").str.startswith(region)
 
         return summary[at]
+
+    def nodal_capacities(self, region: str) -> pd.DataFrame:
+        """
+        The rows of the capacity summary at the nodes of `region`, a row per component,
+        node and carrier, in MW, or MWh for a store.
+        """
+        summary = pd.read_csv(
+            self.csvs / "nodal_capacities.csv",
+            index_col=[0, 1, 2],
+            header=list(range(len(LEVELS))),
+        )
+        summary.columns = clean_columns(summary.columns)
+        at = summary.index.get_level_values("location").str.startswith(region)
+
+        return summary[at]
+
+    def nodal_energy_balance(self, region: str) -> pd.DataFrame:
+        """
+        The rows of the energy balance summary at the nodes of `region`, a row per
+        component, carrier, node and bus carrier, in MWh a year, positive where a flow
+        supplies its bus.
+        """
+        summary = pd.read_csv(
+            self.csvs / "nodal_energy_balance.csv",
+            index_col=[0, 1, 2, 3],
+            header=list(range(len(LEVELS))),
+        )
+        summary.columns = clean_columns(summary.columns)
+        at = summary.index.get_level_values("location").str.startswith(region)
+
+        return summary[at]
+
+    def network(
+        self, horizon: int, objective: str = "", slack: str = ""
+    ) -> pypsa.Network:
+        """
+        The solved network of a run in the investment period `horizon`, the cost
+        optimum where no objective is named.
+        """
+        suffix = f"_{objective}_{slack}" if objective else ""
+        path = next(
+            (self.csvs.parent / "networks").glob(f"base_s_*_{horizon}{suffix}.nc")
+        )
+
+        return pypsa.Network(path)
 
     @cache
     def electricity_balance(self, horizon: int, region: str = "DE") -> pd.DataFrame:
