@@ -34,6 +34,7 @@ from scripts.report.figures import (
     FLEXIBILITY,
     INVESTMENTS,
     READING_SLACK,
+    installed_capacities,
     installed_capital,
     slack_name,
 )
@@ -431,12 +432,175 @@ def values_ranges(results: Results) -> pd.DataFrame:
 @values
 def values_design_space(results: Results) -> pd.DataFrame:
     """
-    The design space at the reading slack in the last investment period: the ranges of
-    PV, wind and their sum, what the battery capacity maximization leaves of
-    electrolysis and turbines, how far the alternatives targeting the features move
+    The explored pathways at the reading slack, mostly in the last investment period.
+    In capacities, as Section 4.2.2 reads them: what the PV capacity maximization and
+    minimization build of PV and wind, what the maximizations of electrolysis, turbines
+    and batteries leave of the other two and of PV and wind, where the cost optimum lies
+    in the ranges of PV and wind, how far the alternatives targeting the features move
     from the cost optimum but the two chapter 4 sets apart, and the land-use
-    minimization, one of these two.
+    minimization, one of these two. In annualized capital costs, the design space of
+    Section 4.2.3: the ranges of PV, wind and their sum, which the appendix states, and
+    how far the alternatives targeting the features move there.
     """
+    return collected(capacity_rows(results) + capital_rows(results))
+
+
+def capacity_rows(results: Results) -> list:
+    """The values of `values_design_space` in installed capacities."""
+    capacities, _ = installed_capacities(results)
+    every = explored(capacities, READING_SLACK)
+    last = results.study.x[-1]
+    reading = percent(READING_SLACK)
+    built = every.xs(last, level="horizon")
+    optimal = built.loc[OPTIMUM]
+    widths = built.max() - built.min()
+    flexible = ["capac_H2_El", "capac_turbine", "capac_battery"]
+    # The technologies as the descriptions name them inside a sentence
+    named = {
+        "capac_pv": "PV",
+        "capac_wind": "wind",
+        "capac_H2_El": "electrolysis",
+        "capac_turbine": "turbine",
+        "capac_battery": "battery",
+    }
+
+    pv_max = built.loc[("max-capac_pv", READING_SLACK)]
+    pv_min = built.loc[("min-capac_pv", READING_SLACK)]
+    rows = [
+        entry(
+            f"pv_max_capac_pv_{last}",
+            pv_max["capac_pv"],
+            "GW",
+            DERIVED,
+            f"PV capacity in {last} in the PV capacity maximization at {reading}",
+        ),
+        entry(
+            f"pv_max_capac_wind_change_{last}",
+            100 * (pv_max["capac_wind"] / optimal["capac_wind"] - 1),
+            "%",
+            DERIVED,
+            f"Change of the wind capacity in {last} in the PV capacity maximization "
+            f"at {reading} against the cost optimum",
+        ),
+        entry(
+            f"pv_min_capac_wind_over_highest_{last}",
+            pv_min["capac_wind"] / built["capac_wind"].max(),
+            "-",
+            DERIVED,
+            f"Wind capacity in {last} in the PV capacity minimization at {reading} "
+            f"over the highest wind capacity of the explored pathways",
+        ),
+    ]
+
+    batteries = built.loc[("max-capac_battery", READING_SLACK)]
+    for technology in ["capac_H2_El", "capac_turbine"]:
+        rows.append(
+            entry(
+                f"battery_max_{technology}_over_optimum_{last}",
+                batteries[technology] / optimal[technology],
+                "-",
+                DERIVED,
+                f"{named[technology].capitalize()} capacity in {last} in the battery "
+                f"capacity maximization at {reading} over the cost-optimal one",
+            )
+        )
+    # The alternative highest in one of the three technologies against the cost optimum
+    # in the other two, in every period from the second on
+    for horizon in results.study.x[1:]:
+        period = every.xs(horizon, level="horizon")
+        reference = period.loc[OPTIMUM]
+        ratios = [
+            period.loc[period[technology].idxmax(), other] / reference[other]
+            for technology in flexible
+            for other in flexible
+            if other != technology
+        ]
+        rows.append(
+            entry(
+                f"flexible_max_others_over_optimum_max_{horizon}",
+                max(ratios),
+                "-",
+                DERIVED,
+                f"Largest capacity of electrolysis, turbines or batteries in {horizon} "
+                f"at {reading} over the cost-optimal one, in the alternatives with the "
+                f"highest capacity of one of the other two",
+            )
+        )
+    maximized = built.loc[[(f"max-{t}", READING_SLACK) for t in flexible]]
+    generators = ["capac_pv", "capac_wind"]
+    shares = (maximized[generators] - optimal[generators]).abs() / widths[generators]
+    rows.append(
+        entry(
+            f"flexible_max_pv_wind_change_max_{last}",
+            shares.max().max(),
+            "-",
+            DERIVED,
+            f"Largest change of the PV or wind capacity in {last} against the cost "
+            f"optimum in the maximizations of electrolysis, turbines and batteries at "
+            f"{reading}, as a share of the range of the technology",
+        )
+    )
+    for technology in generators:
+        rows.append(
+            entry(
+                f"optimum_{technology}_position_{last}",
+                (optimal[technology] - built[technology].min()) / widths[technology],
+                "-",
+                DERIVED,
+                f"Position of the cost-optimal {named[technology]} capacity in "
+                f"{last} in the range of the explored pathways at {reading}, from 0 at "
+                f"the lowest to 1 at the highest",
+            )
+        )
+
+    objectives = built.index.get_level_values("objective")
+    close = built[objectives.isin(list(FEATURE_OBJECTIVES)) & ~objectives.isin(APART)]
+    wind = 100 * (close["capac_wind"] / optimal["capac_wind"] - 1)
+    others = [t for t in CAPACITIES if t != "capac_wind"]
+    moved = ((close[others] - optimal[others]).abs() / widths[others]).max(axis=1)
+    land = built.loc[("min-land", READING_SLACK)]
+    rows += [
+        entry(
+            f"feature_alternatives_capac_wind_change_max_{last}",
+            wind.abs().max(),
+            "%",
+            DERIVED,
+            f"Largest change of the wind capacity in {last} against the cost optimum "
+            f"in an alternative targeting a feature, but {' and '.join(APART)}, at up "
+            f"to {reading}, in {' at '.join(map(str, wind.abs().idxmax()))}",
+        ),
+        entry(
+            f"feature_alternatives_capac_other_change_max_{last}",
+            moved.max(),
+            "-",
+            DERIVED,
+            f"Largest change of the PV, electrolysis, turbine or battery capacity in "
+            f"{last} in these alternatives, as a share of the range of the technology "
+            f"at {reading}",
+        ),
+        entry(
+            f"land_min_capac_wind_change_{last}",
+            100 * (land["capac_wind"] / optimal["capac_wind"] - 1),
+            "%",
+            DERIVED,
+            f"Change of the wind capacity in {last} in the land-use minimization at "
+            f"{reading} against the cost optimum",
+        ),
+        entry(
+            f"land_min_capac_battery_change_{last}",
+            100 * (land["capac_battery"] / optimal["capac_battery"] - 1),
+            "%",
+            DERIVED,
+            f"Change of the battery capacity in {last} in the land-use minimization at "
+            f"{reading} against the cost optimum",
+        ),
+    ]
+
+    return rows
+
+
+def capital_rows(results: Results) -> list:
+    """The values of `values_design_space` in annualized capital costs."""
     capital = explored(installed_capital(results), READING_SLACK)
     last = results.study.x[-1]
     reading = percent(READING_SLACK)
@@ -468,19 +632,6 @@ def values_design_space(results: Results) -> pd.DataFrame:
             f"{last} at {reading}",
         ),
     ]
-    batteries = points.loc[("max-capac_battery", READING_SLACK)]
-    for technology in ["capex_H2_El", "capex_turbine"]:
-        name = INVESTMENTS[technology]
-        rows.append(
-            entry(
-                f"battery_max_{technology}_over_optimum_{last}",
-                batteries[technology] / reference[technology],
-                "-",
-                DERIVED,
-                f"Annualized capital costs of {name.lower()} in {last} in the battery "
-                f"capacity maximization at {reading} over the cost-optimal ones",
-            )
-        )
 
     objectives = points.index.get_level_values("objective")
     close = points[objectives.isin(list(FEATURE_OBJECTIVES)) & ~objectives.isin(APART)]
@@ -508,35 +659,8 @@ def values_design_space(results: Results) -> pd.DataFrame:
             f"range of the technology at {reading}",
         ),
     ]
-    land = points.loc[("min-land", READING_SLACK)]
-    rows += [
-        entry(
-            f"land_min_wind_change_{last}",
-            100 * (land["capex_wind"] / reference["capex_wind"] - 1),
-            "%",
-            DERIVED,
-            f"Change of the annualized capital costs of wind in {last} in the "
-            f"land-use minimization at {reading}",
-        ),
-        entry(
-            f"land_min_battery_change_{last}",
-            land["capex_battery"] - reference["capex_battery"],
-            "bn EUR/a",
-            DERIVED,
-            f"Change of the annualized capital costs of batteries in {last} in the "
-            f"land-use minimization at {reading}",
-        ),
-        entry(
-            f"land_min_turbine_change_{last}",
-            land["capex_turbine"] - reference["capex_turbine"],
-            "bn EUR/a",
-            DERIVED,
-            f"Change of the annualized capital costs of turbines in {last} in the "
-            f"land-use minimization at {reading}",
-        ),
-    ]
 
-    return collected(rows)
+    return rows
 
 
 @values

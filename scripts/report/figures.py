@@ -476,22 +476,6 @@ def design_space(results: Results) -> dict[str, tuple]:
     return per_slack(results, design_space_at)
 
 
-@figure
-def design_space_features(results: Results) -> dict[str, tuple]:
-    """
-    `design_space_in` at every slack of the study and in every investment period, the
-    alternatives targeting a feature marked, see `draw_pathways`: each under the name
-    of its slack, see `per_slack`, and its year, such as `_2_5_2030`.
-    """
-    return {
-        f"{slack_name(slack)}_{horizon}": design_space_in(
-            results, horizon, slack, marked=("feature",)
-        )
-        for slack in results.study.slacks
-        for horizon in results.study.x
-    }
-
-
 def design_space_at(results: Results, slack: str):
     """
     The design space of chapter 3 at `slack` projected onto every pair of its
@@ -502,32 +486,6 @@ def design_space_at(results: Results, slack: str):
     points = explored(installed_capital(results), slack)
 
     return draw_design_space(points, results.study.x, CAPITAL), points
-
-
-def design_space_in(
-    results: Results, horizon: int, slack: str, marked: tuple[str, ...] = ()
-):
-    """
-    `design_space_at` in the investment period `horizon` alone, in its colour, on the
-    scales of every period, so that the periods compare; the alternatives whose
-    objectives target what `marked` names are marked, see `TARGETS`.
-    """
-    capital = explored(installed_capital(results), slack)
-    points = capital.xs(horizon, level="horizon", drop_level=False)
-    color = PERIOD_COLORS[results.study.x.index(horizon)]
-    # Low enough for the figure and a six-line caption to share a page with a section
-    # heading and a two-line lead-in in the appendix (text height 635.5 pt)
-    fig = draw_design_space(
-        points,
-        [horizon],
-        CAPITAL,
-        marked=marked,
-        colors=[color],
-        limits=1.05 * capital.max(),
-        height=1.05 * TEXT_WIDTH,
-    )
-
-    return fig, points
 
 
 @figure
@@ -602,14 +560,69 @@ def capacity_space_at(results: Results, slack: str):
     `design_space_at` over the capacities of the technologies in place of their
     annualized capital costs, each in the unit of `capacity_bands`.
     """
-    scales = {f: in_report_unit(results.units.get(f)) for f in CAPACITIES}
-    capacities = explored(results.features("DE"), slack)[list(CAPACITIES)].dropna()
-    points = capacities / pd.Series({f: factor for f, (factor, _) in scales.items()})
-    units = {f: unit for f, (_, unit) in scales.items()}
+    capacities, units = installed_capacities(results)
+    points = explored(capacities, slack)
 
     return draw_design_space(
         points, results.study.x, "Capacity", CAPACITIES, units
     ), points
+
+
+@figure
+def capacity_space_features(results: Results) -> dict[str, tuple]:
+    """
+    `capacity_space_in` at every slack of the study and in every investment period,
+    the alternatives targeting a feature marked, see `draw_pathways`: each under the
+    name of its slack, see `per_slack`, and its year, such as `_2_5_2030`.
+    """
+    return {
+        f"{slack_name(slack)}_{horizon}": capacity_space_in(
+            results, horizon, slack, marked=("feature",)
+        )
+        for slack in results.study.slacks
+        for horizon in results.study.x
+    }
+
+
+def capacity_space_in(
+    results: Results, horizon: int, slack: str, marked: tuple[str, ...] = ()
+):
+    """
+    `capacity_space_at` in the investment period `horizon` alone, in its colour, on the
+    scales of every period, so that the periods compare; the alternatives whose
+    objectives target what `marked` names are marked, see `TARGETS`.
+    """
+    capacities, units = installed_capacities(results)
+    every = explored(capacities, slack)
+    points = every.xs(horizon, level="horizon", drop_level=False)
+    color = PERIOD_COLORS[results.study.x.index(horizon)]
+    # Low enough for the figure and a six-line caption to share a page with a section
+    # heading and a two-line lead-in in the appendix (text height 635.5 pt)
+    fig = draw_design_space(
+        points,
+        [horizon],
+        "Capacity",
+        CAPACITIES,
+        units,
+        marked=marked,
+        colors=[color],
+        limits=1.05 * every.max(),
+        height=1.05 * TEXT_WIDTH,
+    )
+
+    return fig, points
+
+
+def installed_capacities(results: Results) -> tuple[pd.DataFrame, dict[str, str]]:
+    """
+    The installed capacities of the technologies of the design space in every run, each
+    in the unit of `capacity_bands`, and these units.
+    """
+    scales = {f: in_report_unit(results.units.get(f)) for f in CAPACITIES}
+    capacities = results.features("DE")[list(CAPACITIES)].dropna()
+    points = capacities / pd.Series({f: factor for f, (factor, _) in scales.items()})
+
+    return points, {f: unit for f, (_, unit) in scales.items()}
 
 
 def installed_capital(results: Results) -> pd.DataFrame:
