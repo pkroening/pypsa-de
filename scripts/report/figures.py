@@ -115,11 +115,13 @@ HEATMAP_SIZE: float = 10.0  # the type of `feature_heatmap`, four digits to a ce
 PAIR_TICK_SIZE: float = 6.0
 PAIR_LABEL_SIZE: float = 7.0
 # One colour per investment period, every pair far apart, since all periods share a
-# panel: green, blue, purple and red, in the order of their hues, chosen in OKLCH apart
-# from the oranges of the slacks to keep the closest pair as far apart as possible;
-# every pair at least 31 apart in OKLab (x 100) under normal vision and 15 under each
-# simulated colour blindness, each at least 3:1 against white
-PERIOD_COLORS: list[str] = ["#799f12", "#0548ab", "#ca41fc", "#ab0c1d"]
+# panel: purple, blue, green and red, chosen in OKLCH apart from the oranges of the
+# slacks to keep the closest pair as far apart as possible; every pair at least 31 apart
+# in OKLab (x 100) under normal vision and 15 under each simulated colour blindness,
+# each at least 3:1 against white. Green and red go to 2040 and 2045, whose hulls
+# overlap most; light-to-dark ramps, which would order the periods, set neighbouring
+# periods closer together and were rejected
+PERIOD_COLORS: list[str] = ["#ca41fc", "#0548ab", "#799f12", "#ab0c1d"]
 # A white outline that sets the mark of the cost optimum off from the marks around it
 HALO: list = [patheffects.withStroke(linewidth=3, foreground="white")]
 # The objectives of a table, each with the feature it targets and its row label
