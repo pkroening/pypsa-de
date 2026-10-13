@@ -11,9 +11,10 @@ from collections.abc import Callable
 
 import numpy as np
 import pandas as pd
-from matplotlib import colormaps
+from matplotlib import colormaps, rcParams
 from matplotlib import lines as mlines
 from matplotlib.patches import Rectangle
+from matplotlib.text import Text
 from matplotlib.ticker import MaxNLocator
 
 from scripts._helpers import rename_techs
@@ -88,6 +89,13 @@ INVESTMENTS: dict[str, str] = {
     "capex_turbine": CAPACITIES["capac_turbine"],
     "capex_battery": CAPACITIES["capac_battery"],
 }
+# The technologies of the design space in the groups that substitute each other, see
+# chapter 4, in the order of `INVESTMENTS`; `draw_design_space` sets them apart
+SUBSTITUTES: list[list[str]] = [
+    ["capex_pv", "capex_wind"],
+    ["capex_H2_El", "capex_turbine", "capex_battery"],
+]
+GROUP_GAP: float = 0.3  # the gap between two groups, in panels, on top of the usual one
 FLEXIBILITY: str = "flex_capex"  # the design flexibility of a pathway
 # Undesirable red, desirable blue, white between; `design_flexibility` spans it from the
 # least to the greatest design flexibility
@@ -135,29 +143,30 @@ FEATURE_OBJECTIVES: dict[str, tuple[str, str]] = {
         r"Min.\ electricity imports",
     ),
 }
-# Per technology, the least and the most capacity, then the most built by a horizon
-# before the last, see `parse_horizon`
+# Per technology, in the alphabetical order of the labels: the most capacity built by
+# each horizon in turn, then the least, see `parse_horizon`; an objective without a
+# horizon sums every period, up to 2045
 FLEXIBILITY_OBJECTIVES: dict[str, tuple[str, str]] = {
-    "min-capac_pv": ("capac_pv", r"Min.\ PV capacity"),
-    "max-capac_pv": ("capac_pv", r"Max.\ PV capacity"),
     "max-capac_pv_2035": ("capac_pv", r"Max.\ PV capacity by 2035"),
     "max-capac_pv_2040": ("capac_pv", r"Max.\ PV capacity by 2040"),
-    "min-capac_wind": ("capac_wind", r"Min.\ wind capacity"),
-    "max-capac_wind": ("capac_wind", r"Max.\ wind capacity"),
+    "max-capac_pv": ("capac_pv", r"Max.\ PV capacity by 2045"),
+    "min-capac_pv": ("capac_pv", r"Min.\ PV capacity by 2045"),
     "max-capac_wind_2035": ("capac_wind", r"Max.\ wind capacity by 2035"),
     "max-capac_wind_2040": ("capac_wind", r"Max.\ wind capacity by 2040"),
-    "min-capac_H2_El": ("capac_H2_El", r"Min.\ electrolysis capacity"),
-    "max-capac_H2_El": ("capac_H2_El", r"Max.\ electrolysis capacity"),
+    "max-capac_wind": ("capac_wind", r"Max.\ wind capacity by 2045"),
+    "min-capac_wind": ("capac_wind", r"Min.\ wind capacity by 2045"),
     "max-capac_H2_El_2035": ("capac_H2_El", r"Max.\ electrolysis capacity by 2035"),
     "max-capac_H2_El_2040": ("capac_H2_El", r"Max.\ electrolysis capacity by 2040"),
-    "min-capac_turbine": ("capac_turbine", r"Min.\ turbine capacity"),
-    "max-capac_turbine": ("capac_turbine", r"Max.\ turbine capacity"),
+    "max-capac_H2_El": ("capac_H2_El", r"Max.\ electrolysis capacity by 2045"),
+    "min-capac_H2_El": ("capac_H2_El", r"Min.\ electrolysis capacity by 2045"),
     "max-capac_turbine_2035": ("capac_turbine", r"Max.\ turbine capacity by 2035"),
     "max-capac_turbine_2040": ("capac_turbine", r"Max.\ turbine capacity by 2040"),
-    "min-capac_battery": ("capac_battery", r"Min.\ battery capacity"),
-    "max-capac_battery": ("capac_battery", r"Max.\ battery capacity"),
+    "max-capac_turbine": ("capac_turbine", r"Max.\ turbine capacity by 2045"),
+    "min-capac_turbine": ("capac_turbine", r"Min.\ turbine capacity by 2045"),
     "max-capac_battery_2035": ("capac_battery", r"Max.\ battery capacity by 2035"),
     "max-capac_battery_2040": ("capac_battery", r"Max.\ battery capacity by 2040"),
+    "max-capac_battery": ("capac_battery", r"Max.\ battery capacity by 2045"),
+    "min-capac_battery": ("capac_battery", r"Min.\ battery capacity by 2045"),
 }
 
 # The heating that is neither heat pumps nor boilers, a group of its own for the
@@ -478,15 +487,14 @@ def draw_design_space(points: pd.DataFrame, horizons: list[int], quantity: str):
     A full grid of one panel per pair of technologies, the outline of the convex hull
     of the explored pathways in each investment period and the cost optimum of each
     period marked; the diagonal holds the range of a technology alone. A technology
-    keeps one scale in its column and its row, `quantity` names what the axes measure.
+    keeps one scale in its column and its row, `quantity` names what the axes measure,
+    and the groups of `SUBSTITUTES` stand apart.
     """
     dims = list(INVESTMENTS)
     limits = 1.05 * points.max()
 
     size = len(dims)
-    fig, axes = subplots(
-        height=1.1 * TEXT_WIDTH, nrows=size, ncols=size, sharex="col", sharey="row"
-    )
+    fig, axes = grouped_grid([len(group) for group in SUBSTITUTES], 1.1 * TEXT_WIDTH)
     # Both axes run through the technologies in the same order, x from the left and y
     # from the bottom as in the reference, so the diagonal rises to the right
     for row, column in np.ndindex(size, size):
@@ -508,6 +516,36 @@ def draw_design_space(points: pd.DataFrame, horizons: list[int], quantity: str):
     period_legend(fig, axes[-1, 1], horizons, axis_label(quantity, BILLION_EUROS))
 
     return fig
+
+
+def grouped_grid(groups: list[int], height: float):
+    """
+    A full grid of panels sharing x down a column and y along a row, `height` high, its
+    groups of panels, as many as `groups` counts, set apart by an empty column and an
+    empty row `GROUP_GAP` panels wide; the rows run from the top, so the last group
+    leads them and the diagonal rises to the right.
+    """
+    widths, gaps = [], []
+    for group in groups:
+        if widths:
+            gaps.append(len(widths))
+            widths.append(GROUP_GAP)
+        widths += [1.0] * group
+    size = len(widths)
+    fig, grid = subplots(
+        height=height,
+        nrows=size,
+        ncols=size,
+        sharex="col",
+        sharey="row",
+        gridspec_kw={"width_ratios": widths, "height_ratios": widths[::-1]},
+    )
+    # The row of a gap mirrors its column
+    rows = [size - 1 - gap for gap in gaps]
+    for ax in {*grid[rows, :].flat, *grid[:, gaps].flat}:
+        ax.remove()
+
+    return fig, np.delete(np.delete(grid, rows, axis=0), gaps, axis=1)
 
 
 @figure
@@ -756,7 +794,6 @@ def design_flexibility_at(results: Results, slack: str):
     ax.xaxis.tick_top()
     ax.xaxis.set_label_position("top")
     ax.set_xlabel(PERIOD)
-    ax.set_ylabel("Transition pathway")
     ax.tick_params(length=0)
     ax.grid(visible=False)
     # The cost optimum, the targeted features and the capacities apart
@@ -770,6 +807,8 @@ def design_flexibility_at(results: Results, slack: str):
     # their faces as edges so that no hairlines show between them
     bar.solids.set_rasterized(False)
     bar.solids.set_edgecolor("face")
+    # On the line of the axis title, apart from the rows it heads
+    table_rows(ax, "Transition pathway", ax.xaxis.label)
 
     return fig, drawn
 
@@ -867,7 +906,6 @@ def feature_heatmap_at(results: Results, slack: str):
     ax.xaxis.tick_top()
     ax.xaxis.set_label_position("top")
     ax.set_xlabel("Considered feature")
-    ax.set_ylabel("Transition pathway")
     ax.tick_params(length=0)
     ax.grid(visible=False)
     # The cost optimum apart from the alternatives
@@ -879,8 +917,36 @@ def feature_heatmap_at(results: Results, slack: str):
     # their faces as edges so that no hairlines show between them
     bar.solids.set_rasterized(False)
     bar.solids.set_edgecolor("face")
+    table_rows(ax, "Transition pathway", ax.get_xticklabels()[0])
 
     return fig, pd.concat({"value": drawn, "desirability": desirable}, axis=1)
+
+
+def table_rows(ax, header: str, level: Text):
+    """
+    Set the rows of a heatmap as the first column of a table: the labels flush left and
+    `header` above them, on the line of the text `level`, in place of an axis title. How
+    wide the labels are is known once LaTeX has set them, so the figure is drawn first.
+    """
+    fig = ax.figure
+    fig.draw_without_rendering()
+    renderer = fig.canvas.get_renderer()
+    labels = ax.get_yticklabels()
+    widest = max(label.get_window_extent(renderer).width for label in labels)
+    # The pad, in points, runs from the axis to where every label now starts
+    ax.yaxis.set_tick_params(pad=rcParams["ytick.major.pad"] + widest * 72 / fig.dpi)
+    for label in labels:
+        label.set_horizontalalignment("left")
+    # Where the labels start and on the foot of `level`, as large as the axis title it
+    # replaces
+    ax.annotate(
+        header,
+        xy=(0, 0),
+        xycoords=(labels[0], level),
+        ha="left",
+        va="bottom",
+        fontsize=rcParams["axes.labelsize"],
+    )
 
 
 @figure
