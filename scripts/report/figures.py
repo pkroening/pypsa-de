@@ -11,16 +11,23 @@ from collections.abc import Callable
 
 import numpy as np
 import pandas as pd
-from matplotlib import colormaps, rcParams
+from matplotlib import colormaps, patheffects, rcParams
 from matplotlib import lines as mlines
-from matplotlib.patches import Rectangle
+from matplotlib.patches import Patch, Rectangle
 from matplotlib.text import Text
 from matplotlib.ticker import MaxNLocator
 
 from scripts._helpers import rename_techs
 from scripts.mga.hull import hull_polygon
 from scripts.mga.plot import slack_style
-from scripts.report.data import OPTIMUM, Results, envelope, explored, optimum
+from scripts.report.data import (
+    OPTIMUM,
+    RUN_LEVELS,
+    Results,
+    envelope,
+    explored,
+    optimum,
+)
 from scripts.report.style import (
     TEXT_HEIGHT,
     TEXT_WIDTH,
@@ -89,6 +96,7 @@ INVESTMENTS: dict[str, str] = {
     "capex_turbine": CAPACITIES["capac_turbine"],
     "capex_battery": CAPACITIES["capac_battery"],
 }
+CAPITAL: str = axis_label(r"Annualized capital costs $u_{p,a,s}$", BILLION_EUROS)
 # The technologies of the design space in the groups that substitute each other, see
 # chapter 4, in the order of `INVESTMENTS`; `draw_design_space` sets them apart
 SUBSTITUTES: list[list[str]] = [
@@ -112,6 +120,8 @@ PAIR_LABEL_SIZE: float = 7.0
 # every pair at least 31 apart in OKLab (x 100) under normal vision and 15 under each
 # simulated colour blindness, each at least 3:1 against white
 PERIOD_COLORS: list[str] = ["#799f12", "#0548ab", "#ca41fc", "#ab0c1d"]
+# A white outline that sets the mark of the cost optimum off from the marks around it
+HALO: list = [patheffects.withStroke(linewidth=3, foreground="white")]
 # The objectives of a table, each with the feature it targets and its row label
 FEATURE_OBJECTIVES: dict[str, tuple[str, str]] = {
     "min-capex": ("capex", r"Min.\ annualized capital costs"),
@@ -168,6 +178,15 @@ FLEXIBILITY_OBJECTIVES: dict[str, tuple[str, str]] = {
     "max-capac_battery_2040": ("capac_battery", r"Max.\ battery capacity by 2040"),
     "max-capac_battery": ("capac_battery", r"Max.\ battery capacity by 2045"),
     "min-capac_battery": ("capac_battery", r"Min.\ battery capacity by 2045"),
+}
+# How `draw_pathways` marks an alternative by what its objective targets: the name in
+# the legend, the objectives and the mark, a dot for a feature
+TARGETS: dict[str, tuple[str, dict, dict]] = {
+    "feature": (
+        "Alternative targeting a feature",
+        FEATURE_OBJECTIVES,
+        {"marker": "o", "markersize": 3},
+    ),
 }
 
 # The heating that is neither heat pumps nor boilers, a group of its own for the
@@ -457,6 +476,22 @@ def design_space(results: Results) -> dict[str, tuple]:
     return per_slack(results, design_space_at)
 
 
+@figure
+def design_space_features(results: Results) -> dict[str, tuple]:
+    """
+    `design_space_in` at every slack of the study and in every investment period, the
+    alternatives targeting a feature marked, see `draw_pathways`: each under the name
+    of its slack, see `per_slack`, and its year, such as `_2_5_2030`.
+    """
+    return {
+        f"{slack_name(slack)}_{horizon}": design_space_in(
+            results, horizon, slack, marked=("feature",)
+        )
+        for slack in results.study.slacks
+        for horizon in results.study.x
+    }
+
+
 def design_space_at(results: Results, slack: str):
     """
     The design space of chapter 3 at `slack` projected onto every pair of its
@@ -464,59 +499,256 @@ def design_space_at(results: Results, slack: str):
     annualized capital costs of the capacities of each technology installed in a
     period, see `draw_design_space` and `Results.capital_costs`.
     """
-    capital = explored(results.capital_costs("DE"), slack)[list(INVESTMENTS)]
-    points = capital.dropna() / 1e9
-    quantity = r"Annualized capital costs $u_{p,a,s}$"
+    points = explored(installed_capital(results), slack)
 
-    return draw_design_space(points, results.study.x, quantity), points
+    return draw_design_space(points, results.study.x, CAPITAL), points
+
+
+def design_space_in(
+    results: Results, horizon: int, slack: str, marked: tuple[str, ...] = ()
+):
+    """
+    `design_space_at` in the investment period `horizon` alone, in its colour, on the
+    scales of every period, so that the periods compare; the alternatives whose
+    objectives target what `marked` names are marked, see `TARGETS`.
+    """
+    capital = explored(installed_capital(results), slack)
+    points = capital.xs(horizon, level="horizon", drop_level=False)
+    color = PERIOD_COLORS[results.study.x.index(horizon)]
+    # Low enough for the figure and a six-line caption to share a page with a section
+    # heading and a two-line lead-in in the appendix (text height 635.5 pt)
+    fig = draw_design_space(
+        points,
+        [horizon],
+        CAPITAL,
+        marked=marked,
+        colors=[color],
+        limits=1.05 * capital.max(),
+        height=1.05 * TEXT_WIDTH,
+    )
+
+    return fig, points
+
+
+@figure
+def design_space_slacks(results: Results) -> dict[str, tuple]:
+    """`design_space_slacks_in` in every investment period, see `per_period`."""
+    return per_period(results, design_space_slacks_in)
+
+
+def design_space_slacks_in(results: Results, horizon: int):
+    """
+    The design space of `design_space` in the investment period `horizon` at every slack
+    of the study, layered as `capacity_bands` layers the slacks: the convex hull of the
+    pathways explored at each slack filled, a tighter slack in front, and the cost
+    optimum marked; the diagonal holds the range of a technology alone. The scales are
+    those of `design_space` at the widest slack, the same in every period.
+    """
+    study = results.study
+    capital = installed_capital(results)
+    period = capital.xs(horizon, level="horizon", drop_level=False)
+    points = pd.concat(
+        {slack: explored(period, slack) for slack in study.slacks}, names=["explored"]
+    )
+    widest = explored(capital, max(study.slacks, key=float))
+    reference = period.xs(OPTIMUM, level=RUN_LEVELS[:2]).iloc[0]
+
+    fig, axes, panels = pair_grid(INVESTMENTS, None, 1.05 * widest.max())
+    for ax, x, y in panels:
+        for slack in study.slacks:
+            style = slack_style(slack, study.slack_range)
+            at = points.loc[slack]
+            if x == y:
+                span = [at[x].min(), at[x].max()]
+                ax.plot(span, span, linewidth=3, solid_capstyle="butt", **style)
+                continue
+            outline = hull_polygon(at[[x, y]])
+            ax.fill(outline[x], outline[y], **style)
+        if x != y:
+            ax.plot(
+                reference[x],
+                reference[y],
+                linestyle="none",
+                marker="x",
+                color="black",
+                zorder=3,
+            )
+
+    fig.supylabel(CAPITAL, fontsize="medium")
+    handles = [
+        Patch(color=slack_style(s, study.slack_range)["color"]) for s in study.slacks
+    ]
+    marker = mlines.Line2D([], [], linestyle="none", marker="x", color="black")
+    fig.legend(
+        [*handles, marker],
+        [*map(slack_tex, study.slacks), COST_OPTIMAL],
+        loc="outside lower center",
+        ncols=len(handles) + 1,
+        title=CAPITAL,
+        title_fontsize="medium",
+    )
+
+    return fig, points
+
+
+@figure
+def capacity_space(results: Results) -> dict[str, tuple]:
+    """`capacity_space_at` at every slack of the study, see `per_slack`."""
+    return per_slack(results, capacity_space_at)
+
+
+def capacity_space_at(results: Results, slack: str):
+    """
+    `design_space_at` over the capacities of the technologies in place of their
+    annualized capital costs, each in the unit of `capacity_bands`.
+    """
+    scales = {f: in_report_unit(results.units.get(f)) for f in CAPACITIES}
+    capacities = explored(results.features("DE"), slack)[list(CAPACITIES)].dropna()
+    points = capacities / pd.Series({f: factor for f, (factor, _) in scales.items()})
+    units = {f: unit for f, (_, unit) in scales.items()}
+
+    return draw_design_space(
+        points, results.study.x, "Capacity", CAPACITIES, units
+    ), points
+
+
+def installed_capital(results: Results) -> pd.DataFrame:
+    """
+    The annualized capital costs of the installed capacities of every run, the axes of
+    the design space, in billion euros a year, see `Results.capital_costs`.
+    """
+    return results.capital_costs("DE")[list(INVESTMENTS)].dropna() / 1e9
 
 
 def per_slack(results: Results, draw: Callable) -> dict[str, tuple]:
     """
     What `draw` makes of every slack of the study, a figure or a table, each under
-    its name and the percentage of the slack, the decimal point written as an
-    underscore, such as `_2_5`.
+    its name and the name of the slack, see `slack_name`.
     """
-    return {
-        f"{float(slack) * 100:g}".replace(".", "_"): draw(results, slack)
-        for slack in results.study.slacks
-    }
+    return {slack_name(slack): draw(results, slack) for slack in results.study.slacks}
 
 
-def draw_design_space(points: pd.DataFrame, horizons: list[int], quantity: str):
+def slack_name(slack: str) -> str:
     """
-    A full grid of one panel per pair of technologies, the outline of the convex hull
-    of the explored pathways in each investment period and the cost optimum of each
-    period marked; the diagonal holds the range of a technology alone. A technology
-    keeps one scale in its column and its row, `quantity` names what the axes measure,
-    and the groups of `SUBSTITUTES` stand apart.
+    The percentage of a slack, the decimal point written as an underscore, such as
+    `2_5`, which the files of the slack end in.
     """
-    dims = list(INVESTMENTS)
-    limits = 1.05 * points.max()
+    return f"{float(slack) * 100:g}".replace(".", "_")
 
+
+def per_period(results: Results, draw: Callable) -> dict[str, tuple]:
+    """What `draw` makes of every investment period of the study, each under its year."""
+    return {str(horizon): draw(results, horizon) for horizon in results.study.x}
+
+
+def draw_design_space(
+    points: pd.DataFrame,
+    horizons: list[int],
+    label: str,
+    names: dict[str, str] = INVESTMENTS,
+    units: dict[str, str] | None = None,
+    marked: tuple[str, ...] = (),
+    colors: list[str] = PERIOD_COLORS,
+    limits: pd.Series | None = None,
+    height: float = 1.1 * TEXT_WIDTH,
+):
+    """
+    A grid of one panel per pair of technologies, see `pair_grid`, with the outline of
+    the convex hull of the explored pathways in each investment period and the cost
+    optimum of each period marked, in `colors`, the alternatives whose objectives target
+    what `marked` names too, see `draw_pathways`; the diagonal holds the range of a
+    technology alone. `label` names what the axes measure, `names` and `units` what
+    each axis measures, and `limits` where the axes end, by default just beyond the
+    points.
+    """
+    if limits is None:
+        limits = 1.05 * points.max()
+    fig, axes, panels = pair_grid(names, units, limits, height)
+    for ax, x, y in panels:
+        if x == y:
+            draw_ranges(ax, points, x, horizons, colors=colors)
+            continue
+        draw_hulls(ax, points, x, y, horizons, halo=bool(marked), colors=colors)
+        if marked:
+            draw_pathways(ax, points, x, y, horizons, marked, colors)
+
+    fig.supylabel(label, fontsize="medium")
+    period_legend(fig, axes[-1, 1], horizons, label)
+    if marked:
+        target_legend(fig, marked)
+
+    return fig
+
+
+def pair_grid(
+    names: dict[str, str],
+    units: dict[str, str] | None,
+    limits: pd.Series,
+    height: float = 1.1 * TEXT_WIDTH,
+):
+    """
+    A full grid of one panel per pair of the technologies of `names`, `height` high, and
+    the panels with the technologies of their x and y axes, the same one on the
+    diagonal. Both axes run through the technologies in the order of `names`, x from the
+    left and y from the bottom as in the reference of `design_space_at`, so the diagonal
+    rises to the right. A technology keeps one scale in its column and its row, from zero
+    to its entry of `limits`, is named on its axes, over its unit where `units` gives
+    one, and the groups of `SUBSTITUTES` stand apart.
+    """
+    dims = list(names)
     size = len(dims)
-    fig, axes = grouped_grid([len(group) for group in SUBSTITUTES], 1.1 * TEXT_WIDTH)
-    # Both axes run through the technologies in the same order, x from the left and y
-    # from the bottom as in the reference, so the diagonal rises to the right
+    fig, axes = grouped_grid([len(group) for group in SUBSTITUTES], height)
+    panels = []
     for row, column in np.ndindex(size, size):
         ax = axes[row, column]
         x, y = dims[column], dims[size - 1 - row]
-        if x == y:
-            draw_ranges(ax, points, x, horizons)
-        else:
-            draw_hulls(ax, points, x, y, horizons)
         ax.set_xlim(0, limits[x])
         ax.set_ylim(0, limits[y])
         # Wrapped, so that the long names keep the panels of equal size
         if row == size - 1:
-            ax.set_xlabel(textwrap.fill(INVESTMENTS[x], 12))
+            ax.set_xlabel(grid_label(names[x], 12, units and units[x]))
         if column == 0:
-            ax.set_ylabel(textwrap.fill(INVESTMENTS[y], 16))
+            ax.set_ylabel(grid_label(names[y], 16, units and units[y]))
+        panels.append((ax, x, y))
 
-    fig.supylabel(axis_label(quantity, BILLION_EUROS), fontsize="medium")
-    period_legend(fig, axes[-1, 1], horizons, axis_label(quantity, BILLION_EUROS))
+    return fig, axes, panels
 
-    return fig
+
+def grid_label(name: str, width: int, unit: str | None) -> str:
+    """A name wrapped at `width` characters, over its unit where given."""
+    return textwrap.fill(name, width) + (f"\n/ {unit}" if unit else "")
+
+
+def draw_pathways(
+    ax,
+    points: pd.DataFrame,
+    x: str,
+    y: str,
+    horizons: list[int],
+    marked: tuple[str, ...],
+    colors: list[str] = PERIOD_COLORS,
+):
+    """
+    The explored alternatives in the plane of `x` and `y` whose objectives target what
+    `marked` names, each marked as `TARGETS` says, in the colour of its investment period.
+    """
+    objectives = points.index.get_level_values("objective")
+    for target in marked:
+        _, targeted, style = TARGETS[target]
+        alternatives = points[objectives.isin(list(targeted))]
+        for horizon, color in zip(horizons, colors):
+            at = alternatives.xs(horizon, level="horizon")
+            ax.plot(at[x], at[y], linestyle="none", color=color, zorder=2.5, **style)
+
+
+def target_legend(fig, marked: tuple[str, ...]):
+    """The marks of `draw_pathways` named above the grid, in black."""
+    handles = [
+        mlines.Line2D([], [], linestyle="none", color="black", **TARGETS[target][2])
+        for target in marked
+    ]
+    names = [TARGETS[target][0] for target in marked]
+    fig.legend(handles, names, loc="outside upper center", ncols=len(marked))
 
 
 def grouped_grid(groups: list[int], height: float):
@@ -667,13 +899,18 @@ def feature_name(feature: str) -> str:
 
 
 def draw_ranges(
-    ax, points: pd.DataFrame, x: str, horizons: list[int], linewidth: float = 1.2
+    ax,
+    points: pd.DataFrame,
+    x: str,
+    horizons: list[int],
+    linewidth: float = 1.2,
+    colors: list[str] = PERIOD_COLORS,
 ):
     """
-    The range of `x` in each investment period, on the line where both axes agree, an
-    earlier and mostly narrower period on top of a later one.
+    The range of `x` in each investment period, in `colors`, on the line where both axes
+    agree, an earlier and mostly narrower period on top of a later one.
     """
-    for i, (horizon, color) in enumerate(zip(horizons, PERIOD_COLORS)):
+    for i, (horizon, color) in enumerate(zip(horizons, colors)):
         at = points.xs(horizon, level="horizon")
         span = [at[x].min(), at[x].max()]
         ax.plot(span, span, color=color, linewidth=linewidth, zorder=3 - 0.1 * i)
@@ -687,12 +924,15 @@ def draw_hulls(
     horizons: list[int],
     linewidth: float = 1.2,
     markersize: float | None = None,
+    halo: bool = False,
+    colors: list[str] = PERIOD_COLORS,
 ):
     """
     The outline of the convex hull of the explored pathways in the plane of `x` and
-    `y`, one per investment period, and the cost optimum of each period marked.
+    `y`, one per investment period in `colors`, and the cost optimum of each period
+    marked, outlined in white where `halo` says, so that it shows among marked pathways.
     """
-    for horizon, color in zip(horizons, PERIOD_COLORS):
+    for horizon, color in zip(horizons, colors):
         at = points.xs(horizon, level="horizon")
         outline = hull_polygon(at[[x, y]])
         # Closed, unless the pathways of the period lie on a line
@@ -710,6 +950,7 @@ def draw_hulls(
             markersize=markersize,
             color=color,
             zorder=3,
+            path_effects=HALO if halo else [],
         )
 
 
