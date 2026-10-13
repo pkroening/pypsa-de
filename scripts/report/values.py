@@ -32,6 +32,7 @@ from scripts.report.figures import (
     FEATURE_OBJECTIVES,
     FEATURE_PANELS,
     FLEXIBILITY,
+    FLEXIBILITY_OBJECTIVES,
     INVESTMENTS,
     READING_SLACK,
     installed_capacities,
@@ -668,8 +669,10 @@ def values_flexibility(results: Results) -> pd.DataFrame:
     """
     The flexibility indicators behind the design flexibility at the reading slack:
     those of PV and wind in the last period of the PV capacity maximization, and that
-    of PV against the lowest one of the other technologies in the cost optimum of the
-    first two periods.
+    of PV against the lowest one of the other technologies in the cost optimum of every
+    period. Then the means over the periods, as the last column of
+    `design_flexibility` shows them: the range of the alternatives targeting the
+    features and how many alternatives targeting capacities stay below the optimum.
     """
     frame = results.features("DE")
     horizons = results.study.x
@@ -694,7 +697,7 @@ def values_flexibility(results: Results) -> pd.DataFrame:
         )
     # The optimum is measured against every slack apart, see `design_flexibility_at`
     measured = frame.xs(("", READING_SLACK), level=RUN_LEVELS[:2])
-    for horizon in horizons[:2]:
+    for horizon in horizons:
         held = measured.loc[horizon, list(indicator.values())]
         others = held.drop(indicator["capex_pv"])
         lowest = plain(INVESTMENTS[technology_of[others.idxmin()]])
@@ -716,6 +719,45 @@ def values_flexibility(results: Results) -> pd.DataFrame:
                 f"optimum in {horizon} at {reading}, of {lowest}",
             ),
         ]
+
+    means = frame[FLEXIBILITY].unstack("horizon")[horizons].mean(axis=1)
+    optimum = means.loc[("", READING_SLACK)]
+    features = means.reindex([(o, READING_SLACK) for o in FEATURE_OBJECTIVES]).dropna()
+    capacities = means.reindex([(o, READING_SLACK) for o in FLEXIBILITY_OBJECTIVES])
+    rows += [
+        entry(
+            "optimum_flexibility_mean",
+            optimum,
+            "-",
+            DERIVED,
+            f"Design flexibility of the cost optimum averaged over the periods at "
+            f"{reading}",
+        ),
+        entry(
+            "feature_alternatives_flexibility_mean_min",
+            features.min(),
+            "-",
+            DERIVED,
+            f"Lowest design flexibility averaged over the periods of an alternative "
+            f"targeting a feature at {reading}, in {features.idxmin()[0]}",
+        ),
+        entry(
+            "feature_alternatives_flexibility_mean_max",
+            features.max(),
+            "-",
+            DERIVED,
+            f"Highest design flexibility averaged over the periods of an alternative "
+            f"targeting a feature at {reading}, in {features.idxmax()[0]}",
+        ),
+        entry(
+            "capacity_alternatives_below_optimum",
+            int((capacities < optimum).sum()),
+            f"of {capacities.notna().sum()}",
+            DERIVED,
+            f"Alternatives targeting capacities whose design flexibility averaged over "
+            f"the periods stays below that of the cost optimum at {reading}",
+        ),
+    ]
 
     return collected(rows)
 
