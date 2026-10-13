@@ -85,6 +85,7 @@ FEATURE_PANELS: dict[str, tuple[str, str, float, str | None]] = {
 }
 COST_OPTIMAL: str = "Cost-optimal"
 PERIOD: str = r"Investment period $a$"  # the axis of the horizons, without a unit
+MEAN: str = "Mean"  # the column that averages the investment periods
 READING_SLACK: str = "0.05"  # the slack chapter 4 reads the alternatives at
 # The axes of the design space of chapter 3, the annualized capital costs of the
 # installed capacities of the technologies of the design flexibility, in its order and
@@ -1038,7 +1039,8 @@ def design_flexibility_at(results: Results, slack: str):
     at `slack`, per investment period and in the order of `cost_bars`: the indicator
     read at the annualized capital costs of each pathway in the design space of that
     slack, coloured as the design flexibility of `feature_heatmap`: from the least value
-    of the figure in red to the greatest in blue.
+    of the figure in red to the greatest in blue. A last column, set apart, averages
+    each pathway over the periods, as `feature_heatmap` averages every feature.
     """
     flexibility = results.features("DE")[FLEXIBILITY].unstack("horizon")
     horizons = results.study.x
@@ -1050,17 +1052,20 @@ def design_flexibility_at(results: Results, slack: str):
         ).items()
     }
     drawn = flexibility.reindex(list(runs))[horizons]
+    # A run that did not solve keeps no mean, as it keeps no value per period
+    drawn[MEAN] = drawn.mean(axis=1, skipna=False)
     values = drawn.to_numpy(dtype=float)
+    periods = values[:, : len(horizons)]
 
     # Low enough for the figure and a seven-line caption to share a page with a section
     # heading and a two-line lead-in in the appendix (text height 635.5 pt)
-    fig, ax = subplots(width=0.8, height=1.03 * TEXT_WIDTH)
+    fig, ax = subplots(width=0.9, height=1.03 * TEXT_WIDTH)
     colors = colormaps[DESIRABILITY_MAP]
     mesh = ax.pcolormesh(
         values,
         cmap=colors,
-        vmin=np.nanmin(values),
-        vmax=np.nanmax(values),
+        vmin=np.nanmin(periods),
+        vmax=np.nanmax(periods),
         edgecolors="white",
         linewidth=0.5,
     )
@@ -1079,17 +1084,21 @@ def design_flexibility_at(results: Results, slack: str):
             va="center",
             color="white" if dark else "black",
         )
-    ax.set_xticks(np.arange(len(horizons)) + 0.5, horizons)
+    ax.set_xticks(np.arange(len(horizons) + 1) + 0.5, [*horizons, MEAN])
     ax.set_yticks(np.arange(len(runs)) + 0.5, list(runs.values()))
     ax.invert_yaxis()
     ax.xaxis.tick_top()
     ax.xaxis.set_label_position("top")
     ax.set_xlabel(PERIOD)
+    # Over the periods alone, not the mean beside them
+    ax.xaxis.label.set_x(len(horizons) / 2 / (len(horizons) + 1))
     ax.tick_params(length=0)
     ax.grid(visible=False)
     # The cost optimum, the targeted features and the capacities apart
     for boundary in (1, 1 + len(FEATURE_OBJECTIVES)):
         ax.axhline(boundary, color="white", linewidth=3)
+    # The mean apart from the periods it averages
+    ax.axvline(len(horizons), color="white", linewidth=3)
     bar = fig.colorbar(
         mesh, ax=ax, label=r"Design flexibility $\varPsi_{p,a}$", aspect=40
     )
