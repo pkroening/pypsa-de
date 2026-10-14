@@ -15,6 +15,7 @@ import pandas as pd
 import pypsa
 import yaml
 
+from scripts.regional.components import in_country
 from scripts.report.data import (
     ELECTRICITY,
     OPTIMUM,
@@ -62,6 +63,15 @@ FUEL_GROUP: list[str] = [
 ]
 APART: list[str] = ["min-land", "min-inequality_investment_capita_quadratic"]
 INEQUALITY: list[str] = [o for o in FEATURE_OBJECTIVES if "inequality" in o]
+# The nominal attribute that the annualized capital costs of a component class are paid
+# on
+NOMINAL: dict[str, str] = {
+    "Generator": "p_nom_opt",
+    "Line": "s_nom_opt",
+    "Link": "p_nom_opt",
+    "Store": "e_nom_opt",
+    "StorageUnit": "p_nom_opt",
+}
 ELECTRICITY_IMPORTS: str = "imports_PE_electricity_net_carrier"
 NON_FOSSIL_IMPORTS: str = "imports_PE_synfuel_net_carrier"
 ALL_IMPORTS: str = "imports_PE_net_carrier"
@@ -329,6 +339,28 @@ def values_ranges(results: Results) -> pd.DataFrame:
             f"maximization at {percent(reading)} over the cost-optimal one",
         )
     )
+    # How the electrolysis and the batteries of their maximizations run
+    produced = run(frame, "max-capac_H2_El", reading)["output_H2_El"]
+    discharged = battery_discharge(results)
+    rows += [
+        entry(
+            f"electrolysis_max_{reading_name}_{last}_output_over_optimum",
+            produced.loc[last] / reference.loc[last, "output_H2_El"],
+            "-",
+            STUDY,
+            f"Hydrogen output of electrolysis in {last} in the electrolysis capacity "
+            f"maximization at {percent(reading)} over the cost-optimal one",
+        ),
+        entry(
+            f"battery_max_{reading_name}_{last}_discharge_over_optimum",
+            discharged.loc[("max-capac_battery", reading, last)]
+            / discharged.loc[(*OPTIMUM, last)],
+            "-",
+            STUDY,
+            f"Electricity the batteries discharge in {last} in the battery capacity "
+            f"maximization at {percent(reading)} over the cost-optimal one",
+        ),
+    ]
 
     # The emissions
     minimized = run(frame, "min-co2_emissions", widest)["co2_emissions"]
@@ -610,6 +642,25 @@ def capacity_rows(results: Results) -> list:
             f"{reading} against the cost optimum",
         ),
     ]
+    # The alternatives replacing fossil fuels against the cost-optimal capacities
+    # rather than the ranges
+    fuel = built.loc[[(objective, READING_SLACK) for objective in FUEL_GROUP]]
+    for technology in ["capac_H2_El", "capac_pv"]:
+        changes = 100 * (fuel[technology] / optimal[technology] - 1)
+        for bound, extreme in [("min", changes.min()), ("max", changes.max())]:
+            rows.append(
+                entry(
+                    f"fuel_group_{technology}_change_{bound}_{last}",
+                    extreme,
+                    "%",
+                    DERIVED,
+                    f"{'Smallest' if bound == 'min' else 'Largest'} change of the "
+                    f"{named[technology]} capacity in {last} against the cost optimum "
+                    f"in the minimizations of the annual operational costs, the "
+                    f"emissions, the imports of all carriers and the fossil imports at "
+                    f"{reading}",
+                )
+            )
 
     return rows
 
@@ -687,6 +738,9 @@ def values_flexibility(results: Results) -> pd.DataFrame:
     period. Then the means over the periods, as the last column of
     `design_flexibility` shows them: the range of the alternatives targeting the
     features and how many alternatives targeting capacities stay below the optimum.
+    Last, the narrowest and the widest range of a technology in annualized capital
+    costs in the last period, which weigh the technologies in the mean width of a
+    slice, see `design_space`.
     """
     frame = results.features("DE")
     horizons = results.study.x
@@ -772,6 +826,25 @@ def values_flexibility(results: Results) -> pd.DataFrame:
             f"the periods stays below that of the cost optimum at {reading}",
         ),
     ]
+
+    capital = explored(installed_capital(results), READING_SLACK)
+    points = capital.xs(last, level="horizon")
+    spans = points.max() - points.min()
+    for bound, span, technology in [
+        ("min", spans.min(), spans.idxmin()),
+        ("max", spans.max(), spans.idxmax()),
+    ]:
+        rows.append(
+            entry(
+                f"capital_range_{bound}_{last}",
+                span,
+                "bn EUR/a",
+                DERIVED,
+                f"{'Narrowest' if bound == 'min' else 'Widest'} range of the "
+                f"annualized capital costs of a technology in {last} at {reading}, of "
+                f"{plain(INVESTMENTS[technology])}",
+            )
+        )
 
     return collected(rows)
 
@@ -860,6 +933,44 @@ def values_tradeoffs(results: Results) -> pd.DataFrame:
     return collected(rows)
 
 
+@values
+def values_limitations(results: Results) -> pd.DataFrame:
+    """
+    The limitations: how far the budget of the reading slack on the total annualized
+    costs of the last investment period, which hold the capacities of the earlier
+    periods as well, reaches against what that period decides itself in the cost
+    optimum, the annualized capital costs of the German capacities built in it and its
+    annual operational costs.
+    """
+    reference = optimum(results.features("DE"))
+    last = results.study.x[-1]
+    built = capital_built_in(results.network(last), last)
+    budget = float(READING_SLACK) * reference.loc[last, "cost"] / 1e9
+    decided = built + reference.loc[last, "opex"] / 1e9
+    rows = [
+        entry(
+            f"capital_new_{last}",
+            built,
+            "bn EUR/a",
+            STUDY,
+            f"Annualized capital costs of the German capacities built in {last} in the "
+            "cost optimum",
+        ),
+        entry(
+            f"slack_budget_over_new_and_opex_{last}",
+            100 * budget / decided,
+            "%",
+            STUDY,
+            f"Budget of the relative slack of {percent(READING_SLACK)} on the total "
+            f"annualized costs of {last} against the annualized capital costs of the "
+            f"capacities built in {last} and the annual operational costs of {last}, "
+            "in the cost optimum",
+        ),
+    ]
+
+    return collected(rows)
+
+
 def onshore_and_parks(results: Results, claimed: bool = False) -> pd.DataFrame:
     """
     The capacities of onshore wind and of solar parks per run and horizon in GW, the
@@ -879,6 +990,38 @@ def onshore_and_parks(results: Results, claimed: bool = False) -> pd.DataFrame:
     }
 
     return by_run(pd.DataFrame(parts).T)
+
+
+def battery_discharge(results: Results) -> pd.Series:
+    """
+    The electricity German batteries discharge per run and horizon, in TWh a year: what
+    the dischargers of the stores the battery capacity weighs supply to the electricity
+    buses.
+    """
+    balance = results.nodal_energy_balance("DE")
+    balance = balance[balance.index.get_level_values("bus_carrier").isin(ELECTRICITY)]
+    carriers = balance.index.get_level_values("carrier")
+    dischargers = ["battery discharger", "home battery discharger"]
+    parts = {"batteries": balance[carriers.isin(dischargers)].sum() / 1e6}
+
+    return by_run(pd.DataFrame(parts).T)["batteries"]
+
+
+def capital_built_in(network: pypsa.Network, horizon: int) -> float:
+    """
+    The annualized capital costs of the German capacities built in `horizon`, in
+    billion euros a year, Germany holding its components the way the cost rows group
+    them, see `in_country`.
+    """
+    total = 0.0
+    for component, nominal in NOMINAL.items():
+        static = network.components[component].static
+        if static.empty or "build_year" not in static:
+            continue
+        built = in_country(network, component, "DE") & (static["build_year"] == horizon)
+        total += (static["capital_cost"] * static[nominal])[built].sum()
+
+    return total / 1e9
 
 
 def generation(results: Results) -> pd.DataFrame:
