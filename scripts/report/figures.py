@@ -199,6 +199,13 @@ TARGETS: dict[str, tuple[str, dict, dict]] = {
         },
     ),
 }
+# The spacing of `period_legend` and `target_legend`, closer than the defaults, so that
+# a row fits the text width
+LEGEND_SPACING: dict[str, float] = {
+    "handlelength": 1.5,
+    "handletextpad": 0.4,
+    "columnspacing": 1.0,
+}
 
 # The heating that is neither heat pumps nor boilers, a group of its own for the
 # resistive heaters of `electricity_balance`
@@ -706,7 +713,7 @@ def draw_design_space(
             draw_pathways(ax, points, x, y, horizons, marked, colors)
 
     fig.supylabel(label, fontsize="medium")
-    period_legend(fig, axes[-1, 1], horizons, label)
+    period_legend(fig, axes[-1, 1], horizons, label, room=bool(marked))
     if marked:
         target_legend(fig, marked)
 
@@ -787,13 +794,23 @@ def draw_pathways(
 
 
 def target_legend(fig, marked: tuple[str, ...]):
-    """The marks of `draw_pathways` named above the grid, in black."""
+    """
+    The cost optimum and the marks of `draw_pathways` named below the grid, in black, in
+    the blank row that `period_legend` leaves under the periods.
+    """
+    marker = mlines.Line2D([], [], linestyle="none", marker="x", color="black")
     handles = [
         mlines.Line2D([], [], linestyle="none", color="black", **TARGETS[target][2])
         for target in marked
     ]
     names = [TARGETS[target][0] for target in marked]
-    fig.legend(handles, names, loc="outside upper center", ncols=len(marked))
+    fig.legend(
+        [marker, *handles],
+        [COST_OPTIMAL, *names],
+        loc="outside lower center",
+        ncols=len(marked) + 1,
+        **LEGEND_SPACING,
+    )
 
 
 def grouped_grid(groups: list[int], height: float, sizes: list[float] | None = None):
@@ -1004,26 +1021,35 @@ def draw_hulls(
         )
 
 
-def period_legend(fig, ax, horizons: list[int], quantity: str | None):
+def period_legend(
+    fig, ax, horizons: list[int], quantity: str | None, room: bool = False
+):
     """
     The periods, and the cost optimum of each, below the grid, titled by what the x
     axes measure, `quantity`, in place of a label of the figure, which the legend would
-    overlap; the periods are named in front of their colours.
+    overlap; the periods are named in front of their colours. With `room`, the cost
+    optimum is left to `target_legend`, in a blank row under the periods, since the
+    layout sets every legend at the foot of a figure in the same place and makes room
+    for the highest one only.
     """
     handles, labels = ax.get_legend_handles_labels()
-    marker = mlines.Line2D([], [], linestyle="none", marker="x", color="black")
     name = mlines.Line2D([], [], linestyle="none")
+    handles, labels = [name, *handles], [rf"{PERIOD}:", *labels]
+    if room:
+        # A blank entry under each, as the legend fills a column before the next
+        handles = [h for handle in handles for h in (handle, name)]
+        labels = [t for label in labels for t in (label, "")]
+    else:
+        marker = mlines.Line2D([], [], linestyle="none", marker="x", color="black")
+        handles, labels = [*handles, marker], [*labels, COST_OPTIMAL]
     fig.legend(
-        [name, *handles, marker],
-        [rf"{PERIOD}:", *labels, COST_OPTIMAL],
+        handles,
+        labels,
         loc="outside lower center",
-        ncols=len(horizons) + 2,
+        ncols=len(horizons) + (1 if room else 2),
         title=quantity,
         title_fontsize="medium",
-        # Closer than the defaults, so that the row fits the text width
-        handlelength=1.5,
-        handletextpad=0.4,
-        columnspacing=1.0,
+        **LEGEND_SPACING,
     )
 
 
