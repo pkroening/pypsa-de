@@ -1057,9 +1057,9 @@ def design_flexibility_at(results: Results, slack: str):
     values = drawn.to_numpy(dtype=float)
     periods = values[:, : len(horizons)]
 
-    # Low enough for the figure and a seven-line caption to share a page with a section
+    # Low enough for the figure and an eight-line caption to share a page with a section
     # heading and a two-line lead-in in the appendix (text height 635.5 pt)
-    fig, ax = subplots(width=0.9, height=1.03 * TEXT_WIDTH)
+    fig, ax = subplots(width=0.9, height=0.99 * TEXT_WIDTH)
     colors = colormaps[DESIRABILITY_MAP]
     mesh = ax.pcolormesh(
         values,
@@ -1115,28 +1115,41 @@ def design_flexibility_at(results: Results, slack: str):
 
 @figure
 def feature_heatmap(results: Results) -> dict[str, tuple]:
-    """`feature_heatmap_at` at every slack of the study, see `per_slack`."""
-    return per_slack(results, feature_heatmap_at)
+    """
+    `feature_heatmap_at` at every slack of the study, see `per_slack`, and in the last
+    investment period alone at every slack, under the name of its slack and its year,
+    such as `_2_5_2045`.
+    """
+    last = results.study.x[-1]
+    return per_slack(results, feature_heatmap_at) | {
+        f"{slack_name(slack)}_{last}": feature_heatmap_at(results, slack, last)
+        for slack in results.study.slacks
+    }
 
 
-def feature_heatmap_at(results: Results, slack: str):
+def feature_heatmap_at(results: Results, slack: str, horizon: int | None = None):
     """
     The features of chapter 3 of the cost optimum and the alternatives of the feature
-    objectives found at `slack`, each the mean over the investment periods, after the
-    decision-maker heatmap of the study: a cell is coloured by where its value lies
-    between the least and the most desirable value of its column, and the feature an
-    alternative targets is framed.
+    objectives found at `slack`, each the mean over the investment periods or, where
+    `horizon` names one, its value in that period, after the decision-maker heatmap of
+    the study: a cell is coloured by where its value lies between the least and the
+    most desirable value of its column, and the feature an alternative targets is
+    framed.
     """
     columns = [*FEATURE_PANELS, FLEXIBILITY]
-    means = results.features("DE")[columns].groupby(level=["objective", "slack"]).mean()
+    features = results.features("DE")[columns]
+    if horizon is None:
+        shown = features.groupby(level=["objective", "slack"]).mean()
+    else:
+        shown = features.xs(horizon, level="horizon")
     # The optimum is measured against every slack apart, see `cost_optimal_pathway`
-    means.loc[OPTIMUM, FLEXIBILITY] = means.loc[("", slack), FLEXIBILITY]
+    shown.loc[OPTIMUM, FLEXIBILITY] = shown.loc[("", slack), FLEXIBILITY]
     runs = {OPTIMUM: COST_OPTIMAL} | {
         (objective, slack): label
         for objective, (_, label) in FEATURE_OBJECTIVES.items()
     }
     factors = {f: factor for f, (_, _, factor, _) in FEATURE_PANELS.items()}
-    drawn = means.reindex(list(runs))[columns] / pd.Series(factors | {FLEXIBILITY: 1.0})
+    drawn = shown.reindex(list(runs))[columns] / pd.Series(factors | {FLEXIBILITY: 1.0})
 
     # Where a value lies between the least and the most desirable one of its column; a
     # column every pathway holds alike is neither
@@ -1156,6 +1169,7 @@ def feature_heatmap_at(results: Results, slack: str):
     mesh = ax.pcolormesh(
         values, cmap=colors, vmin=0, vmax=1, edgecolors="white", linewidth=0.5
     )
+    largest = drawn.abs().max()
     for (row, column), score in np.ndenumerate(values):
         value = drawn.iat[row, column]
         if not np.isfinite(value):
@@ -1170,7 +1184,7 @@ def feature_heatmap_at(results: Results, slack: str):
             )
             continue
         # The shares below one with two decimals, everything else whole
-        decimals = 2 if abs(high.iloc[column]) <= 1 else 0
+        decimals = 2 if largest.iloc[column] <= 1 else 0
         text = f"{value:.{decimals}f}"
         if float(text) == 0:
             text = f"{0:.{decimals}f}"
@@ -1179,7 +1193,9 @@ def feature_heatmap_at(results: Results, slack: str):
         ax.text(
             column + 0.5,
             row + 0.5,
-            text,
+            # A minus sign, which pgf sets in math mode, not a hyphen, such as for the
+            # negative emissions of the last period
+            text.replace("-", "\N{MINUS SIGN}"),
             ha="center",
             va="center",
             fontsize=HEATMAP_SIZE,

@@ -333,6 +333,11 @@ def values_ranges(results: Results) -> pd.DataFrame:
     # The emissions
     minimized = run(frame, "min-co2_emissions", widest)["co2_emissions"]
     lowered = reference["co2_emissions"] - minimized
+    # The cumulative emissions the carbon dioxide minimization targets, each period
+    # counted for the years up to the next one and the last for as many as the one
+    # before, as `prepare_perfect_foresight` weighs them
+    years = pd.Series(horizons, index=horizons).diff().shift(-1).ffill()
+    cumulative = run(frame, "min-co2_emissions", reading)["co2_emissions"] @ years
     rows += [
         entry(
             f"co2_min_{widest_name}_largest_reduction",
@@ -354,6 +359,15 @@ def values_ranges(results: Results) -> pd.DataFrame:
             DERIVED,
             f"Decrease of the cost-optimal carbon dioxide emissions from {first} to "
             f"{last}",
+        ),
+        entry(
+            f"co2_min_{reading_name}_cumulative_reduction",
+            100 * (1 - cumulative / (reference["co2_emissions"] @ years)),
+            "%",
+            DERIVED,
+            f"Reduction of the cumulative carbon dioxide emissions over the transition "
+            f"pathway against the cost optimum in the carbon dioxide minimization at "
+            f"{percent(reading)}",
         ),
     ]
 
@@ -768,7 +782,7 @@ def values_tradeoffs(results: Results) -> pd.DataFrame:
     The feature trade-offs: how far the alternatives targeting the features move the
     features off the cost optimum, as the means over the investment periods that
     `feature_heatmap` shows, relative to the magnitude of the optimum's mean; the
-    electricity imports of the land-use minimization in the last period; and the
+    electricity imports of the land-use minimization in every period; and the
     multiplier of Germany's self-sufficiency constraint in that alternative.
     """
     frame = results.features("DE")
@@ -799,17 +813,20 @@ def values_tradeoffs(results: Results) -> pd.DataFrame:
     for feature in ["land", *[FEATURE_OBJECTIVES[o][0] for o in INEQUALITY]]:
         rows.append(moving("min-land", READING_SLACK, feature))
     rows.append(moving("min-land", READING_SLACK, ELECTRICITY_IMPORTS))
-    rows.append(
-        entry(
-            f"min-land_{slack_name(READING_SLACK)}_{ELECTRICITY_IMPORTS}_change_{last}",
-            100
-            * change(frame, ELECTRICITY_IMPORTS).loc[("min-land", READING_SLACK, last)],
-            "%",
-            DERIVED,
-            f"Change of the electricity imports in {last} in the land-use minimization "
-            f"at {percent(READING_SLACK)}",
+    # Per period as well, of which only the last one is drawn, see `feature_heatmap`
+    imports = change(frame, ELECTRICITY_IMPORTS)
+    for horizon in results.study.x:
+        rows.append(
+            entry(
+                f"min-land_{slack_name(READING_SLACK)}_{ELECTRICITY_IMPORTS}_change_"
+                f"{horizon}",
+                100 * imports.loc[("min-land", READING_SLACK, horizon)],
+                "%",
+                DERIVED if horizon == last else STUDY,
+                f"Change of the electricity imports in {horizon} in the land-use "
+                f"minimization at {percent(READING_SLACK)}",
+            )
         )
-    )
     sufficiency = results.constraint(SUFFICIENCY_ROW)
     for slack in results.study.slacks:
         held = sufficiency.loc[("min-land", slack, last)]
