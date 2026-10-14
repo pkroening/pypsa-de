@@ -246,7 +246,8 @@ def values_ranges(results: Results) -> pd.DataFrame:
     wind capacity maximizations reach the installable potentials and how far the
     highest wind capacity exceeds the cost optimum, what the capacity minimizations
     build and replace, when the capacity maximizations build and how
-    their turbines run, the emissions, the claimed land and the inequality of the
+    their turbines run, how far the alternatives targeting the features lower these
+    features, the emissions, the claimed land and the inequality of the
     alternatives chapter 4 names, and the highest electricity imports as a mean power.
     """
     frame = results.features("DE")
@@ -461,6 +462,41 @@ def values_ranges(results: Results) -> pd.DataFrame:
             f"maximization at {percent(reading)} over the cost-optimal one",
         ),
     ]
+
+    # How far each alternative targeting a feature lowers this feature in its best
+    # period at the reading slack, as `objectives_features` shows it: the two
+    # minimizations the feature ranges set apart, and the lowest of the others
+    reduced = {}
+    for objective, (feature, _) in FEATURE_OBJECTIVES.items():
+        found = run(frame, objective, reading)
+        if found is not None:
+            moved = (found[feature] - reference[feature]) / reference[feature].abs()
+            reduced[objective] = -100 * moved.min()
+    reduced = pd.Series(reduced)
+    apart = ["min-capex", "min-co2_emissions"]
+    others = reduced.drop(apart)
+    rows += [
+        entry(
+            f"{objective}_{reading_name}_largest_reduction",
+            reduced[objective],
+            "%",
+            DERIVED,
+            f"Largest reduction of the targeted feature against the cost optimum in "
+            f"any period in {objective} at {percent(reading)}",
+        )
+        for objective in apart
+    ]
+    rows.append(
+        entry(
+            f"feature_objectives_{reading_name}_lowest_largest_reduction",
+            others.min(),
+            "%",
+            DERIVED,
+            f"Lowest of the largest reductions of the targeted feature in any period "
+            f"among the other alternatives targeting the features at "
+            f"{percent(reading)}, in {others.idxmin()}",
+        )
+    )
 
     # The emissions
     minimized = run(frame, "min-co2_emissions", widest)["co2_emissions"]
