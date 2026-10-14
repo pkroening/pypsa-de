@@ -10,6 +10,7 @@ table shows, such as the multiplier of a constraint or the flows of a carrier (`
 """
 
 from collections.abc import Callable
+from functools import cache
 
 import pandas as pd
 import pypsa
@@ -88,8 +89,9 @@ def values_cost_optimal(results: Results) -> pd.DataFrame:
     The cost-optimal transition pathway: the multipliers of Germany's carbon dioxide
     constraint, the land that onshore wind and solar parks claim, the growth of the
     claimed land and of the capacities of `reference_features` from the first to the
-    last investment period, the claimed land against Germany's area, and the share of
-    electricity and non-fossil fuels in the imports of the last period.
+    last investment period, the claimed land against Germany's area, the share of
+    electricity and non-fossil fuels in the imports of the last period, and the wind
+    expansion of the last period against the nodal potentials.
     """
     reference = optimum(results.features("DE"))
     horizons = results.study.x
@@ -146,6 +148,80 @@ def values_cost_optimal(results: Results) -> pd.DataFrame:
                 f"Capacity of {plain(name)} in {last} over the one in {first}",
             )
         )
+    # The wind expansion against the nodal potentials in the last period: the nodes
+    # whose onshore wind reaches the installable potential, the nodes that get no new
+    # onshore wind and whether these lie south of the others, the onshore potential left
+    # unused, and how much of the offshore potential is built
+    nodal = wind_per_node(results, last)
+    onshore = nodal.loc["onshore"]
+    offshore = nodal.loc["offshore"]
+    filled = onshore.extendable >= (1 - 1e-3) * onshore.potential
+    untouched = onshore.extendable < 1e-2
+    unused = (onshore.potential - onshore.extendable).clip(lower=0).sum()
+    rows += [
+        entry(
+            f"wind_onshore_nodes_{last}",
+            len(onshore),
+            "-",
+            STUDY,
+            f"German nodes with an installable potential of onshore wind in {last}",
+        ),
+        entry(
+            f"wind_onshore_nodes_at_potential_{last}",
+            filled.sum(),
+            "-",
+            STUDY,
+            f"German nodes whose onshore wind capacity built from {first} on reaches "
+            f"the installable potential in {last}",
+        ),
+        entry(
+            f"wind_onshore_nodes_without_expansion_{last}",
+            untouched.sum(),
+            "-",
+            STUDY,
+            f"German nodes with no onshore wind capacity built from {first} on in "
+            f"{last}",
+        ),
+        entry(
+            f"wind_onshore_unexpanded_nodes_southernmost_{last}",
+            onshore.latitude[untouched].max() < onshore.latitude[~untouched].min(),
+            "-",
+            STUDY,
+            f"Whether the nodes with no onshore wind capacity built from {first} on "
+            f"lie south of every other German node in {last}, one where they do",
+        ),
+        entry(
+            f"wind_onshore_unused_potential_{last}",
+            unused,
+            "GW",
+            STUDY,
+            f"Installable potential of onshore wind in Germany left unused in {last}",
+        ),
+        entry(
+            f"wind_onshore_unused_potential_share_{last}",
+            100 * unused / onshore.potential.sum(),
+            "%",
+            STUDY,
+            f"Installable potential of onshore wind in Germany left unused in {last} "
+            "against the whole potential",
+        ),
+        entry(
+            f"wind_offshore_potential_built_share_{last}",
+            100 * offshore.extendable.sum() / offshore.potential.sum(),
+            "%",
+            STUDY,
+            f"Offshore wind capacity built from {first} on in {last} against the "
+            "installable potential",
+        ),
+        entry(
+            f"wind_offshore_nodes_below_potential_{last}",
+            (offshore.extendable < (1 - 1e-3) * offshore.potential).sum(),
+            "-",
+            STUDY,
+            f"German nodes whose offshore wind capacity built from {first} on stays "
+            f"below the installable potential in {last}",
+        ),
+    ]
     imports = reference.loc[last]
     rows.append(
         entry(
@@ -167,8 +243,9 @@ def values_cost_optimal(results: Results) -> pd.DataFrame:
 def values_ranges(results: Results) -> pd.DataFrame:
     """
     The capacity and feature ranges: the extremes against the cost optimum, how far the
-    wind capacity maximizations reach the installable potentials, what the capacity
-    minimizations build and replace, when the capacity maximizations build and how
+    wind capacity maximizations reach the installable potentials and how far the
+    highest wind capacity exceeds the cost optimum, what the capacity minimizations
+    build and replace, when the capacity maximizations build and how
     their turbines run, the emissions, the claimed land and the inequality of the
     alternatives chapter 4 names, and the highest electricity imports as a mean power.
     """
@@ -227,6 +304,29 @@ def values_ranges(results: Results) -> pd.DataFrame:
                         f"{text} in {horizon}, in {objective} at {percent(reading)}",
                     )
                 )
+
+    # The highest wind capacity of the last period against the cost optimum: the gap
+    # against the potential the optimum leaves unused, see `values_cost_optimal`
+    highest = envelope(frame, "capac_wind", reading).loc[last, "max"] / 1e3
+    nodal = wind_per_node(results, last)
+    rows += [
+        entry(
+            f"wind_max_{reading_name}_{last}_over_optimum_gap",
+            highest - reference.loc[last, "capac_wind"] / 1e3,
+            "GW",
+            DERIVED,
+            f"Highest wind capacity in {last} at {percent(reading)} minus the "
+            "cost-optimal one",
+        ),
+        entry(
+            f"wind_unused_potential_{last}",
+            (nodal.potential - nodal.extendable).clip(lower=0).sum(),
+            "GW",
+            STUDY,
+            "Installable potential of onshore and offshore wind in Germany that the "
+            f"cost-optimal transition pathway leaves unused in {last}",
+        ),
+    ]
 
     # What the wind capacity minimization builds after the first period
     for slack in results.study.slacks:
@@ -1040,6 +1140,41 @@ def generation(results: Results) -> pd.DataFrame:
     }
 
     return by_run(pd.DataFrame(parts).T)
+
+
+@cache
+def wind_per_node(results: Results, horizon: int) -> pd.DataFrame:
+    """
+    The German wind generators active in `horizon` in the cost optimum, per part
+    (onshore, offshore) and node, in GW: the installable potential of the node, which
+    every vintage carries and which bounds the sum of the extendable vintages under
+    perfect foresight, what these vintages hold, the fleet that stands besides them,
+    and the latitude of the node.
+    """
+    network = results.network(horizon)
+    generators = network.generators
+    german = generators[generators.bus.str.startswith("DE")]
+    active = german[
+        (german.build_year <= horizon) & (german.build_year + german.lifetime > horizon)
+    ]
+    parts = []
+    for part, carriers in [("onshore", [ONSHORE]), ("offshore", OFFSHORE)]:
+        wind = active[active.carrier.isin(carriers)]
+        extendable = wind[wind.p_nom_extendable]
+        held = pd.DataFrame(
+            {
+                "potential": extendable[extendable.build_year == horizon]
+                .groupby("bus")
+                .p_nom_max.sum(),
+                "extendable": extendable.groupby("bus").p_nom_opt.sum(),
+                "fleet": wind[~wind.p_nom_extendable].groupby("bus").p_nom_opt.sum(),
+            }
+        ).fillna(0.0)
+        held /= 1e3
+        held["latitude"] = network.buses.loc[held.index, "y"]
+        parts.append(pd.concat({part: held}, names=["part"]))
+
+    return pd.concat(parts)
 
 
 def wind_against_potential(
