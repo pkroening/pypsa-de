@@ -48,6 +48,15 @@ CAPACITIES: dict[str, str] = {
     "capac_turbine": "Turbines",
     "capac_battery": "Batteries",
 }
+# The length of a GWh of batteries against a GW on the shared scale of the capacity
+# axes, see `pair_grid`: a tenth, so that the batteries span about 1.2 times the mean
+# width of electrolysis and turbines at every slack, as in the design space in
+# annualized capital costs
+CAPACITY_SCALES: dict[str, float] = {"capac_battery": 0.1}
+# The label of these axes, which name the technologies alone, as one scale needs
+CAPACITY: str = axis_label(
+    "Capacity", r"\unit{\giga\watt} (batteries / \unit{\giga\watthour})"
+)
 # The features of Table 4.1 but the capacities, in its order, each with its panel title,
 # its symbol in chapter 3, the factor a value is divided by and the unit it is then
 # written in, none for the Gini coefficients
@@ -584,11 +593,12 @@ def capacity_space(results: Results) -> dict[str, tuple]:
 def capacity_space_at(results: Results, slack: str):
     """
     `design_space_at` over the capacities of the technologies in place of their
-    annualized capital costs, each in the unit of `capacity_bands`.
+    annualized capital costs, see `draw_capacity_space`.
     """
-    capacities, units = installed_capacities(results)
+    capacities, _ = installed_capacities(results)
     points = explored(capacities, slack)
-    fig = draw_design_space(points, results.study.x, "Capacity", CAPACITIES, units)
+    # Low enough for the grid to be about as high as wide, so that x and y share a scale
+    fig = draw_capacity_space(points, results.study.x, height=TEXT_WIDTH)
 
     return fig, points
 
@@ -618,18 +628,15 @@ def capacity_space_in(
     scales of every period, so that the periods compare; the alternatives whose
     objectives target what `marked` names are marked, see `TARGETS`.
     """
-    capacities, units = installed_capacities(results)
+    capacities, _ = installed_capacities(results)
     every = explored(capacities, slack)
     points = every.xs(horizon, level="horizon", drop_level=False)
     color = PERIOD_COLORS[results.study.x.index(horizon)]
     # Low enough for the figure and a six-line caption to share a page with a section
     # heading and a two-line lead-in in the appendix (text height 635.5 pt)
-    fig = draw_design_space(
+    fig = draw_capacity_space(
         points,
         [horizon],
-        "Capacity",
-        CAPACITIES,
-        units,
         marked=marked,
         colors=[color],
         limits=1.05 * every.max(),
@@ -637,6 +644,30 @@ def capacity_space_in(
     )
 
     return fig, points
+
+
+def draw_capacity_space(points: pd.DataFrame, horizons: list[int], **kwargs):
+    """
+    `draw_design_space` over the capacities of `installed_capacities`, each in the unit
+    of `capacity_bands`, on one scale but for the batteries, see `CAPACITY_SCALES`; the
+    ticks may step by 150 too, since two labels 100 apart overlap in the narrow column
+    of electrolysis.
+    """
+    fig = draw_design_space(
+        points,
+        horizons,
+        CAPACITY,
+        CAPACITIES,
+        proportional=True,
+        scales=CAPACITY_SCALES,
+        **kwargs,
+    )
+    steps = [1, 1.5, 2, 2.5, 5, 10]
+    for ax in fig.axes:
+        ax.xaxis.set_major_locator(MaxNLocator("auto", steps=steps))
+        ax.yaxis.set_major_locator(MaxNLocator("auto", steps=steps))
+
+    return fig
 
 
 def installed_capacities(results: Results) -> tuple[pd.DataFrame, dict[str, str]]:
@@ -691,6 +722,7 @@ def draw_design_space(
     limits: pd.Series | None = None,
     height: float = 1.1 * TEXT_WIDTH,
     proportional: bool = False,
+    scales: dict[str, float] | None = None,
 ):
     """
     A grid of one panel per pair of technologies, see `pair_grid`, with the outline of
@@ -703,7 +735,7 @@ def draw_design_space(
     """
     if limits is None:
         limits = 1.05 * points.max()
-    fig, axes, panels = pair_grid(names, units, limits, height, proportional)
+    fig, axes, panels = pair_grid(names, units, limits, height, proportional, scales)
     for ax, x, y in panels:
         if x == y:
             draw_ranges(ax, points, x, horizons, colors=colors)
@@ -726,6 +758,7 @@ def pair_grid(
     limits: pd.Series,
     height: float = 1.1 * TEXT_WIDTH,
     proportional: bool = False,
+    scales: dict[str, float] | None = None,
 ):
     """
     A full grid of one panel per pair of the technologies of `names`, `height` high, and
@@ -736,11 +769,15 @@ def pair_grid(
     to its entry of `limits`, is named on its axes, over its unit where `units` gives
     one, and the groups of `SUBSTITUTES` stand apart. With `proportional`, each column
     and row is as wide as the range of its technology, so all axes share one scale, as
-    in Figure S1 of van Greevenbroek et al. (2025); this needs one unit on all axes.
+    in Figure S1 of van Greevenbroek et al. (2025); this needs one unit on all axes, or
+    the length of a unit against the others in `scales` for an axis of another unit.
     """
     dims = list(names)
     size = len(dims)
-    sizes = [float(limits[d]) for d in dims] if proportional else None
+    scales = scales or {}
+    sizes = (
+        [float(limits[d]) * scales.get(d, 1.0) for d in dims] if proportional else None
+    )
     fig, axes = grouped_grid([len(group) for group in SUBSTITUTES], height, sizes)
     panels = []
     for row, column in np.ndindex(size, size):
